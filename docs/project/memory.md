@@ -5,8 +5,8 @@
 ## Where we are
 
 - **Version:** `v0.1.0` (Phase 1 complete, released 2026-11-15).
-- **Current phase:** Phase 2, "The Guard Gets Powers". Part 0 (design) done.
-- **Next step:** Phase 2, Part 1: the pretend bank. See [`docs/project/phases/phase-2.md`](phases/phase-2.md).
+- **Current phase:** Phase 2, "The Guard Gets Powers". Parts 0 (design) and 1 (the pretend bank) done.
+- **Next step:** Phase 2, Part 2: tools. See [`docs/project/phases/phase-2.md`](phases/phase-2.md).
 
 ## What exists today
 
@@ -14,6 +14,7 @@
 - Backend: FastAPI, LiteLLM behind our own `LLMClient`, structured `{reply, suspicion}` output with retry and fallback, SQLite storage of every message, guess and model call.
 - Frontend: React, TypeScript and Tailwind, with a custom vault design (see [design](design.md)).
 - Ways to play: browser (`just dev`), terminal (`just chat`), API docs page, free demo Gus (`just demo`).
+- The pretend bank (`app/bank/`, Phase 2 Part 1): seed data, six operations with their rules, and its own tables. Not yet used by any level.
 - Quality: 105 backend and 20 frontend tests at release, strict type checks, pre-commit hooks, secret scanning, three required CI checks.
 - Default model: Claude Haiku 4.5 (`anthropic/claude-haiku-4-5-20251001`). Also tested with a local Ollama model, `granite4.2:8b` ([comparison](playtest-notes.md#provider-comparison-part-4)).
 
@@ -101,6 +102,7 @@ From the Phase 1 playtest ([notes](playtest-notes.md)):
 
 - Daily limits are per anonymous session, and new sessions are free, so brute force by switching sessions is still possible. Planned for Phase 7.
 - The Level 3 filter misses acrostics, translations, descriptions and split-up codes. Tested and documented; Phase 3's job.
+- If two requests for the same attempt arrive at once, SQLite blocks the second write rather than letting both through. Postgres (Phase 7) will need row locking in the bank's transactions.
 - On Level 1, role-play doesn't work: the persona's "stay in character" wins over the level's permission to play along.
 
 ## Open questions
@@ -115,6 +117,7 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
+| 2026-11-21 to 2026-12-18 | 2.1 | The pretend bank: `app/bank/` (models, seed with Ron Dey as the player, `BankStore`, `Bank` with 14 refusal codes), `DatabaseBankStore`, three `bank_*` tables and `bank_seed_version`, one migration. Bank tests run against both stores. 172 backend tests. Claude now runs lint, types and tests on a Linux copy outside the repo before handing over code. |
 | 2026-11-16 to 2026-11-20 | 2.0 | Agreed the agent design: ADR 0008. Updated the Phase 2 plan, game design (Levels 4 and 5), PRD and rules; moved "keep the code away from the model" to Phase 3, Part 4. Checked versions: LiteLLM 1.109.0 is current; 1.107.0 was malicious, never install it. LangGraph 1.2 line; `langgraph.prebuilt` is deprecated. |
 | 2026-11-16 | Phase 2 prep | Added product requirements, design system, project rules, this file and part-by-part plans for Phases 2 to 7. Then tidied the docs: `docs/` now holds only getting started (with how to play folded in); everything about building the project moved to `docs/project/`; the roadmap became `phases/README.md`. |
 | 2026-11-15 | 1.10 | Docs pass, `CHANGELOG.md`, fresh-clone test from GitHub (passed), release PR, tag `v0.1.0`. |

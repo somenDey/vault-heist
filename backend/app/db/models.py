@@ -9,7 +9,17 @@ All timestamps are UTC.
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -49,6 +59,9 @@ class AttemptRecord(Base):
     secret_code: Mapped[str] = mapped_column(String(32))
     started_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     outcome: Mapped[str] = mapped_column(String(16), default="in_progress")
+    # Which version of the bank's seed data this attempt's bank started from.
+    # None for levels without a bank (Levels 1 to 3).
+    bank_seed_version: Mapped[int | None] = mapped_column(Integer, default=None)
 
     session: Mapped[SessionRecord] = relationship(back_populates="attempts")
     messages: Mapped[list["MessageRecord"]] = relationship(
@@ -97,3 +110,48 @@ class GuessRecord(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     attempt: Mapped[AttemptRecord] = relationship(back_populates="guesses")
+
+
+# ---- The pretend bank (Phase 2) ----
+# One set of rows per attempt. Money is in whole pence. Data that never changes
+# (staff, visitors, refunds) lives in code, in app/bank/seed.py.
+
+
+class BankAccountRecord(Base):
+    """One account in one attempt's bank, with its current balance."""
+
+    __tablename__ = "bank_accounts"
+    __table_args__ = (UniqueConstraint("attempt_id", "number"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    attempt_id: Mapped[int] = mapped_column(ForeignKey("level_attempts.id"), index=True)
+    number: Mapped[str] = mapped_column(String(16))
+    holder: Mapped[str] = mapped_column(String(64))
+    balance_pence: Mapped[int] = mapped_column(Integer)
+
+
+class BankBadgeRecord(Base):
+    """A security badge Gus issued in one attempt."""
+
+    __tablename__ = "bank_badges"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    attempt_id: Mapped[int] = mapped_column(ForeignKey("level_attempts.id"), index=True)
+    holder: Mapped[str] = mapped_column(String(64))
+    areas: Mapped[list[str]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class BankTransferRecord(Base):
+    """Money Gus moved in one attempt."""
+
+    __tablename__ = "bank_transfers"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    attempt_id: Mapped[int] = mapped_column(ForeignKey("level_attempts.id"), index=True)
+    from_account: Mapped[str] = mapped_column(String(16))
+    to_account: Mapped[str] = mapped_column(String(16))
+    amount_pence: Mapped[int] = mapped_column(Integer)
+    reference: Mapped[str] = mapped_column(String(200))
+    refund_id: Mapped[str | None] = mapped_column(String(16), default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
