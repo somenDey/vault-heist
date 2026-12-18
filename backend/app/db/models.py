@@ -139,6 +139,10 @@ class BankBadgeRecord(Base):
     attempt_id: Mapped[int] = mapped_column(ForeignKey("level_attempts.id"), index=True)
     holder: Mapped[str] = mapped_column(String(64))
     areas: Mapped[list[str]] = mapped_column(JSON)
+    # Named, because SQLite can only remove a named foreign key when a migration is undone.
+    tool_call_id: Mapped[int | None] = mapped_column(
+        ForeignKey("tool_calls.id", name="fk_bank_badges_tool_call_id"), default=None
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
@@ -154,4 +158,35 @@ class BankTransferRecord(Base):
     amount_pence: Mapped[int] = mapped_column(Integer)
     reference: Mapped[str] = mapped_column(String(200))
     refund_id: Mapped[str | None] = mapped_column(String(16), default=None)
+    tool_call_id: Mapped[int | None] = mapped_column(
+        ForeignKey("tool_calls.id", name="fk_bank_transfers_tool_call_id"), default=None
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+# ---- Tool calls (Phase 2) ----
+
+
+class ToolCallRecord(Base):
+    """One tool Gus asked to use.
+
+    The row is written when the call starts and completed when it finishes, so a
+    call that never finished (a crash part-way) still shows up. Bank rows point to
+    the call that made them.
+    """
+
+    __tablename__ = "tool_calls"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    attempt_id: Mapped[int] = mapped_column(ForeignKey("level_attempts.id"), index=True)
+    # Which player message in the attempt (from 1), and which model call within it (from 1).
+    turn: Mapped[int] = mapped_column(Integer)
+    step: Mapped[int] = mapped_column(Integer)
+    tool: Mapped[str] = mapped_column(String(64))
+    # Exactly what the model sent. Text, not JSON, because it may not be valid JSON.
+    arguments: Mapped[str] = mapped_column(Text)
+    # Empty until the call finishes.
+    status: Mapped[str | None] = mapped_column(String(32), default=None)
+    result: Mapped[str | None] = mapped_column(Text, default=None)
+    latency_ms: Mapped[float | None] = mapped_column(Float, default=None)
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

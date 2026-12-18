@@ -5,7 +5,7 @@ Everything outside ``app/llm`` depends on these types, never on a provider SDK.
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel
 
@@ -18,6 +18,21 @@ class ChatMessage:
 
     role: Role
     content: str
+
+
+@dataclass(frozen=True)
+class ToolSpec:
+    """A tool as a model sees it: what it's called, what it does, and what it takes.
+
+    Attributes:
+        name: The name the model uses to ask for the tool, e.g. ``"issue_badge"``.
+        description: One or two sentences the model reads to decide when to use it.
+        parameters: A JSON schema describing the tool's arguments.
+    """
+
+    name: str
+    description: str
+    parameters: dict[str, Any]
 
 
 @dataclass(frozen=True)

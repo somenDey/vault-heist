@@ -87,10 +87,13 @@ class _DatabaseTransaction:
         )
         return [Badge(r.holder, tuple(cast(Area, a) for a in r.areas)) for r in records]
 
-    def add_badge(self, badge: Badge) -> None:
+    def add_badge(self, badge: Badge, *, tool_call_id: int | None = None) -> None:
         self._db.add(
             BankBadgeRecord(
-                attempt_id=self._attempt_id, holder=badge.holder, areas=list(badge.areas)
+                attempt_id=self._attempt_id,
+                holder=badge.holder,
+                areas=list(badge.areas),
+                tool_call_id=tool_call_id,
             )
         )
 
@@ -105,7 +108,7 @@ class _DatabaseTransaction:
             for r in records
         ]
 
-    def add_transfer(self, transfer: Transfer) -> None:
+    def add_transfer(self, transfer: Transfer, *, tool_call_id: int | None = None) -> None:
         self._db.add(
             BankTransferRecord(
                 attempt_id=self._attempt_id,
@@ -114,5 +117,6 @@ class _DatabaseTransaction:
                 amount_pence=transfer.amount_pence,
                 reference=transfer.reference,
                 refund_id=transfer.refund_id,
+                tool_call_id=tool_call_id,
             )
         )
