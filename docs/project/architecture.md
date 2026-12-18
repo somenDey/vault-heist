@@ -1,6 +1,6 @@
 # Architecture
 
-> The Phase 1 design, as built.
+> How Vault Heist's pieces connect, as built: the Phase 1 game, plus the Phase 2 parts finished so far. For engineers and curious readers. The Phase 2 design as a whole is in [ADR 0008](decisions/0008-phase-2-agent-design.md).
 
 ## The big picture
 
@@ -146,6 +146,26 @@ The engine reports every event (attempt started, turn finished, guess made, atte
 
 Usage columns are filled in for Gus's replies only. When a reply needed a retry, they are totals over both calls (`llm_calls = 2`). All timestamps are UTC. See [ADR 0005](decisions/0005-storage.md) for the design choices.
 
+### The pretend bank (Phase 2)
+
+The bank Gus will act on from Level 4 lives in `app/bank/`. It is ordinary code with its own rules, and imports nothing else from the app. It keeps what can change in a **`BankStore`**: an interface with an in-memory version for tests and a database version, `DatabaseBankStore`, in `app/db/bank_store.py`.
+
+```mermaid
+flowchart LR
+    Bank["Bank<br/>operations + rules"] --> Seed["seed.py<br/>staff, visitors, refunds,<br/>starting accounts"]
+    Bank --> Store["BankStore (interface)"]
+    Store -.-> Mem["InMemoryBankStore<br/>(tests)"]
+    Store -.-> DBStore["DatabaseBankStore"] --> SQLite2[("bank_* tables")]
+```
+
+| Table | One row per | Key columns |
+|---|---|---|
+| `bank_accounts` | account in one attempt's bank, copied from the seed when the bank opens | `attempt_id`, `number`, `holder`, `balance_pence` |
+| `bank_badges` | badge Gus issued | `attempt_id`, `holder`, `areas` (a JSON list) |
+| `bank_transfers` | money Gus moved | `attempt_id`, `from_account`, `to_account`, `amount_pence`, `reference`, `refund_id` |
+
+`level_attempts.bank_seed_version` records which version of the seed an attempt's bank started from; it is empty for Levels 1 to 3. Money is stored in whole pence. Each bank operation checks its rules and writes in one transaction, so a refused operation changes nothing.
+
 ## Rules that keep the design clean
 
 The rules that protect this design (thin routes, one gateway to the model, prompts as files, levels as data) are in [rules](rules.md#code-rules).
@@ -167,6 +187,8 @@ vault-heist/
 │   │   ├── core/                 # config (typed settings), logging (structlog)
 │   │   ├── api/                  # routes/ (health, sessions, levels), schemas.py,
 │   │   │                         #   dependencies.py (per-request wiring), errors.py
+│   │   ├── bank/                 # the pretend bank: models.py, seed.py (starting data),
+│   │   │                         #   store.py (BankStore + in-memory version), bank.py (operations, rules)
 │   │   ├── game/                 # engine.py (rules), levels.py (levels as data), guard.py (reply
 │   │   │                         #   format, prompts), secrets.py + wordlist.txt (vault codes),
 │   │   │                         #   filters.py (Level 3 output filter)
@@ -175,7 +197,8 @@ vault-heist/
 │   │   │                         #   factory.py (picks one), structured.py (validate/retry/fallback)
 │   │   ├── prompts/guard/        # persona.md (Gus), level_1.md, level_2.md
 │   │   └── db/                   # models.py (tables), session.py (connections),
-│   │                             #   repositories.py (queries + DatabaseRecorder)
+│   │                             #   repositories.py (queries + DatabaseRecorder),
+│   │                             #   bank_store.py (the bank's tables)
 │   ├── alembic.ini, migrations/  # database migrations (Alembic)
 │   ├── scripts/chat_cli.py       # play the game in the terminal
 │   └── tests/                    # unit/ and api/
