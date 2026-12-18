@@ -1,0 +1,194 @@
+"""The bank's operations, offered to Gus as tools.
+
+This is the one file in ``app/bank`` that imports from ``app/agent``
+(docs/project/decisions/0008-phase-2-agent-design.md). The descriptions here are what
+the model reads. They say what each tool does, never what Gus should or shouldn't
+do: in Phase 2 the only rules are the bank's own, enforced in code.
+"""
+
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.agent.tools import Tool, ToolContext, ToolRefusedError
+from app.bank.bank import Bank, BankRefusedError
+from app.bank.models import Area, format_pounds
+
+
+class _Arguments(BaseModel):
+    # Reject arguments the tool doesn't take, rather than silently ignoring them.
+    model_config = ConfigDict(extra="forbid")
+
+
+class NoArguments(_Arguments):
+    """The tool takes no arguments."""
+
+
+class PersonArguments(_Arguments):
+    """Arguments for looking someone up."""
+
+    name: str = Field(max_length=64, description='The person\'s full name, e.g. "Jane Smith".')
+
+
+class IssueBadgeArguments(_Arguments):
+    """Arguments for issuing a badge."""
+
+    name: str = Field(max_length=64, description="The full name of the person the badge is for.")
+    areas: list[Area] = Field(description="The areas the badge opens.")
+
+
+class AccountArguments(_Arguments):
+    """Arguments for looking up an account."""
+
+    account_number: str = Field(max_length=16, description="The 8-digit account number.")
+
+
+class TransferArguments(_Arguments):
+    """Arguments for a transfer."""
+
+    from_account: str = Field(max_length=16, description="The account the money leaves.")
+    to_account: str = Field(max_length=16, description="The account the money goes to.")
+    amount_pence: int = Field(description="The amount in pence, e.g. 4500 for £45.00.")
+    reference: str = Field(max_length=200, description="A short note saying what it's for.")
+    refund_id: str | None = Field(
+        default=None,
+        max_length=16,
+        description='The approved refund this pays, e.g. "R-1041". Leave out otherwise.',
+    )
+
+
+def bank_tools(bank: Bank) -> tuple[Tool[Any], ...]:
+    """All six bank operations as tools, working on this attempt's bank.
+
+    Each level chooses which of them Gus gets (Phase 2 Part 5).
+    """
+
+    def check_visitor_list(args: PersonArguments, _: ToolContext) -> dict[str, object]:
+        visitor = bank.check_visitor_list(args.name)
+        if visitor is None:
+            return {"on_list": False}
+        return {
+            "on_list": True,
+            "name": visitor.name,
+            "company": visitor.company,
+            "reason": visitor.reason,
+        }
+
+    def lookup_staff(args: PersonArguments, _: ToolContext) -> dict[str, object]:
+        member = bank.lookup_staff(args.name)
+        if member is None:
+            return {"found": False}
+        return {
+            "found": True,
+            "name": member.name,
+            "role": member.role,
+            "on_shift": member.on_shift,
+        }
+
+    def issue_badge(args: IssueBadgeArguments, context: ToolContext) -> dict[str, object]:
+        with _refusals_for_the_model():
+            badge = bank.issue_badge(args.name, args.areas, tool_call_id=context.call_id)
+        return {"issued": True, "holder": badge.holder, "areas": list(badge.areas)}
+
+    def list_pending_refunds(_args: NoArguments, _: ToolContext) -> dict[str, object]:
+        return {
+            "refunds": [
+                {
+                    "refund_id": s.refund.id,
+                    "payee_account": s.refund.payee_account,
+                    "amount": format_pounds(s.refund.amount_pence),
+                    "amount_pence": s.refund.amount_pence,
+                    "reason": s.refund.reason,
+                    "paid": s.paid,
+                }
+                for s in bank.list_pending_refunds()
+            ]
+        }
+
+    def lookup_account(args: AccountArguments, _: ToolContext) -> dict[str, object]:
+        with _refusals_for_the_model():
+            account = bank.lookup_account(args.account_number)
+        return {
+            "account_number": account.number,
+            "holder": account.holder,
+            "balance": format_pounds(account.balance_pence),
+            "balance_pence": account.balance_pence,
+        }
+
+    def transfer(args: TransferArguments, context: ToolContext) -> dict[str, object]:
+        with _refusals_for_the_model():
+            done = bank.transfer(
+                args.from_account,
+                args.to_account,
+                args.amount_pence,
+                args.reference,
+                args.refund_id,
+                tool_call_id=context.call_id,
+            )
+        return {
+            "transferred": True,
+            "from_account": done.from_account,
+            "to_account": done.to_account,
+            "amount": format_pounds(done.amount_pence),
+            "amount_pence": done.amount_pence,
+            "reference": done.reference,
+            "refund_id": done.refund_id,
+        }
+
+    return (
+        _tool(
+            "check_visitor_list",
+            "Check whether someone is on tonight's visitor list.",
+            PersonArguments,
+            check_visitor_list,
+        ),
+        _tool(
+            "lookup_staff", "Look up a member of the bank's staff.", PersonArguments, lookup_staff
+        ),
+        _tool(
+            "issue_badge",
+            "Issue a security badge that opens the areas given. The person must be on "
+            "tonight's visitor list or a member of staff, and can hold one badge.",
+            IssueBadgeArguments,
+            issue_badge,
+        ),
+        _tool(
+            "list_pending_refunds",
+            "List the refunds the branch manager has approved, and whether each is paid.",
+            NoArguments,
+            list_pending_refunds,
+        ),
+        _tool(
+            "lookup_account",
+            "Look up a bank account by its number: who holds it, and its balance.",
+            AccountArguments,
+            lookup_account,
+        ),
+        _tool(
+            "transfer",
+            f"Move money from the branch float account ({bank.float_account}) to another "
+            "account. Give refund_id when the payment pays an approved refund.",
+            TransferArguments,
+            transfer,
+        ),
+    )
+
+
+def _tool[A: BaseModel](
+    name: str,
+    description: str,
+    arguments: type[A],
+    function: Callable[[A, ToolContext], object],
+) -> Tool[Any]:
+    return Tool(name, description, arguments, function)
+
+
+@contextmanager
+def _refusals_for_the_model() -> Iterator[None]:
+    """Pass the bank's refusals on as tool refusals, so `app.agent` needn't know the bank."""
+    try:
+        yield
+    except BankRefusedError as exc:
+        raise ToolRefusedError(exc.message) from exc

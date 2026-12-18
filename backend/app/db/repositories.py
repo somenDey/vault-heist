@@ -11,7 +11,15 @@ from typing import cast
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
-from app.db.models import AttemptRecord, GuessRecord, MessageRecord, SessionRecord, utcnow
+from app.agent.tools import ToolResult
+from app.db.models import (
+    AttemptRecord,
+    GuessRecord,
+    MessageRecord,
+    SessionRecord,
+    ToolCallRecord,
+    utcnow,
+)
 from app.game.engine import Attempt, ChatTurn, Outcome
 from app.game.guard import GuardReply
 from app.game.levels import get_level
@@ -75,6 +83,36 @@ def add_turn(db: Session, attempt_id: int, player_text: str, turn: ChatTurn) -> 
 def add_guess(db: Session, attempt_id: int, guess: str, correct: bool) -> None:
     """Store a guess at the vault code."""
     db.add(GuessRecord(attempt_id=attempt_id, guess=guess, correct=correct))
+
+
+def start_tool_call(
+    db: Session, attempt_id: int, *, turn: int, step: int, tool: str, arguments: str
+) -> int:
+    """Record that a tool call has started, and return its id.
+
+    Args:
+        db: An open session. The caller commits.
+        attempt_id: The attempt the call belongs to.
+        turn: Which player message in the attempt it answers, counting from 1.
+        step: Which model call within that turn asked for it, counting from 1.
+        tool: The tool the model asked for, even if no such tool exists.
+        arguments: The arguments exactly as the model sent them.
+    """
+    record = ToolCallRecord(
+        attempt_id=attempt_id, turn=turn, step=step, tool=tool, arguments=arguments
+    )
+    db.add(record)
+    db.flush()  # Assigns the id now, so the tool can pass it on to the bank.
+    return record.id
+
+
+def finish_tool_call(db: Session, call_id: int, result: ToolResult) -> None:
+    """Record how a tool call ended."""
+    record = db.get(ToolCallRecord, call_id)
+    if record is not None:
+        record.status = result.status
+        record.result = result.content
+        record.latency_ms = result.latency_ms
 
 
 def set_outcome(db: Session, attempt_id: int, outcome: str) -> None:

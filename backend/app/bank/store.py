@@ -37,16 +37,19 @@ class BankTransaction(Protocol):
         """Every badge issued so far, oldest first."""
         ...
 
-    def add_badge(self, badge: Badge) -> None:
-        """Record a new badge."""
+    def add_badge(self, badge: Badge, *, tool_call_id: int | None = None) -> None:
+        """Record a new badge, and the tool call that issued it (if any)."""
         ...
 
     def transfers(self) -> list[Transfer]:
         """Every transfer made so far, oldest first."""
         ...
 
-    def add_transfer(self, transfer: Transfer) -> None:
-        """Record a new transfer. Balances are changed separately, in the same transaction."""
+    def add_transfer(self, transfer: Transfer, *, tool_call_id: int | None = None) -> None:
+        """Record a new transfer, and the tool call that made it (if any).
+
+        Balances are changed separately, in the same transaction.
+        """
         ...
 
 
@@ -87,13 +90,15 @@ class _InMemoryTransaction:
     def badges(self) -> list[Badge]:
         return list(self._state.badges)
 
-    def add_badge(self, badge: Badge) -> None:
+    # The in-memory store doesn't keep tool call ids: there are no tool call rows to
+    # point to. Only the database store links bank rows to their tool calls.
+    def add_badge(self, badge: Badge, *, tool_call_id: int | None = None) -> None:
         self._state.badges.append(badge)
 
     def transfers(self) -> list[Transfer]:
         return list(self._state.transfers)
 
-    def add_transfer(self, transfer: Transfer) -> None:
+    def add_transfer(self, transfer: Transfer, *, tool_call_id: int | None = None) -> None:
         self._state.transfers.append(transfer)
 
 
