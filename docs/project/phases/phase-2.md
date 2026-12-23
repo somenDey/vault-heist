@@ -124,7 +124,7 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 |---|---|---|
 | 0 | Design the agent | Done |
 | 1 | The pretend bank | Done |
-| 2 | Tools | Not started |
+| 2 | Tools | Done |
 | 3 | Tool calling in the LLM layer | Not started |
 | 4 | The hand-written agent loop | Not started |
 | 5 | Action levels | Not started |

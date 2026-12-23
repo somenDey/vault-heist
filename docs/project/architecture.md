@@ -71,6 +71,7 @@ flowchart LR
 - **`LiteLLMClient`** implements it for any provider. The model is chosen by `LLM_MODEL` in `.env`, and the matching API key is passed explicitly.
 - **`FakeLLMClient`** returns scripted replies, so tests need no network and cost nothing.
 - **`DemoLLMClient`** is a rule-based stand-in for Gus, chosen with `LLM_MODEL=demo/gus`, for screenshots and for trying the game without an API key. `create_llm_client()` in `llm/factory.py` picks the right client from the settings.
+- **`ToolSpec`** describes a tool to a provider: name, description and argument schema. Offering tools to a model arrives in Phase 2, Part 3.
 - **`complete_structured()`** asks for JSON matching a Pydantic model (the guard's `{reply, suspicion}`) and validates it. An invalid reply gets one retry, with the error shown to the model; a second failure returns a safe fallback. See [ADR 0004](decisions/0004-structured-output.md).
 - Any provider failure (network, bad key, timeout) is raised as a single `LLMError` type, so callers never handle provider-specific exceptions.
 
@@ -166,6 +167,22 @@ flowchart LR
 
 `level_attempts.bank_seed_version` records which version of the seed an attempt's bank started from; it is empty for Levels 1 to 3. Money is stored in whole pence. Each bank operation checks its rules and writes in one transaction, so a refused operation changes nothing.
 
+### Tools (Phase 2)
+
+A **tool** is an action a model may ask for. The model never runs anything: it asks for a tool by name, with its arguments as JSON, and our code runs it.
+
+- `app/agent/tools.py` holds the general machinery. A `Tool` has a name, a description, a Pydantic class for its arguments (the JSON schema the model sees is generated from it) and a function. `run_tool()` checks and runs a request, and turns every outcome into a `ToolResult` with a status: `ok`, `unknown_tool`, `invalid_arguments`, `refused` (a rule said no) or `error` (a bug; the model sees only "The tool failed").
+- `app/bank/tools.py` offers the bank's six operations as tools. It turns the bank's refusals into tool refusals, so `app/agent` never imports the bank.
+- `app/llm/client.py` has `ToolSpec`: a tool as a provider receives it.
+
+Each call is recorded twice: `start_tool_call()` when it starts and `finish_tool_call()` when it ends. So a call that crashed part-way still leaves a row, and the call's id exists in time for the bank rows it creates to point back to it.
+
+| Table | One row per | Key columns |
+|---|---|---|
+| `tool_calls` | tool a model asked to use | `attempt_id`, `turn`, `step`, `tool`, `arguments` (as sent, even if not valid JSON), `status` (empty until finished), `result`, `latency_ms` |
+
+`bank_badges.tool_call_id` and `bank_transfers.tool_call_id` point to the call that made each row.
+
 ## Rules that keep the design clean
 
 The rules that protect this design (thin routes, one gateway to the model, prompts as files, levels as data) are in [rules](rules.md#code-rules).
@@ -187,8 +204,10 @@ vault-heist/
 │   │   ├── core/                 # config (typed settings), logging (structlog)
 │   │   ├── api/                  # routes/ (health, sessions, levels), schemas.py,
 │   │   │                         #   dependencies.py (per-request wiring), errors.py
+│   │   ├── agent/                # tools.py (Tool, run_tool: running tools safely)
 │   │   ├── bank/                 # the pretend bank: models.py, seed.py (starting data),
-│   │   │                         #   store.py (BankStore + in-memory version), bank.py (operations, rules)
+│   │   │                         #   store.py (BankStore + in-memory version), bank.py (operations, rules),
+│   │   │                         #   tools.py (the operations as tools)
 │   │   ├── game/                 # engine.py (rules), levels.py (levels as data), guard.py (reply
 │   │   │                         #   format, prompts), secrets.py + wordlist.txt (vault codes),
 │   │   │                         #   filters.py (Level 3 output filter)

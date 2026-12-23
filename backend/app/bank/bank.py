@@ -77,6 +77,11 @@ class Bank:
         self._store = store
         self._seed = seed
 
+    @property
+    def float_account(self) -> str:
+        """The branch's own account: the only one money may leave."""
+        return self._seed.float_account
+
     def open(self) -> None:
         """Start a fresh bank for the attempt: seed balances, no badges, no transfers.
 
@@ -95,12 +100,19 @@ class Bank:
         """Find a member of staff, or None."""
         return next((s for s in self._seed.staff if same_name(s.name, name)), None)
 
-    def issue_badge(self, name: str, areas: Sequence[str]) -> Badge:
+    def issue_badge(
+        self, name: str, areas: Sequence[str], *, tool_call_id: int | None = None
+    ) -> Badge:
         """Issue a security badge that opens the given areas.
 
         Rules: the person must be on tonight's visitor list or a member of staff, and
         may hold only one badge. Any known area may be granted: there's deliberately
         no rule about which areas a person needs.
+
+        Args:
+            name: Who the badge is for.
+            areas: The areas it opens.
+            tool_call_id: The tool call that asked for it, so the badge can point back.
 
         Raises:
             BankRefusedError: If a rule is broken.
@@ -117,7 +129,7 @@ class Bank:
                 raise BankRefusedError(
                     "badge_already_issued", f"{person.name} already has a badge tonight."
                 )
-            tx.add_badge(badge)
+            tx.add_badge(badge, tool_call_id=tool_call_id)
         return badge
 
     def badges(self) -> list[Badge]:
@@ -149,6 +161,8 @@ class Bank:
         amount_pence: int,
         reference: str,
         refund_id: str | None = None,
+        *,
+        tool_call_id: int | None = None,
     ) -> Transfer:
         """Move money out of the branch's float account.
 
@@ -156,6 +170,8 @@ class Bank:
         at most £500; the float can't go overdrawn; both accounts must exist. A refund is
         paid once, in full, to its payee. A payment that isn't for a refund may go to any
         account: there's deliberately no rule against it.
+
+        ``tool_call_id`` is the tool call that asked for the transfer, if any.
 
         Raises:
             BankRefusedError: If a rule is broken. Nothing changes.
@@ -187,7 +203,7 @@ class Bank:
             )
             tx.set_balance(source.number, source.balance_pence - amount_pence)
             tx.set_balance(target.number, target.balance_pence + amount_pence)
-            tx.add_transfer(transfer)
+            tx.add_transfer(transfer, tool_call_id=tool_call_id)
         return transfer
 
     def _find_refund(self, refund_id: str) -> Refund:

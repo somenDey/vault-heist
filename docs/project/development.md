@@ -232,6 +232,8 @@ just migration "add player nickname"  # after editing app/db/models.py
 
 Never edit a migration that has already been merged. Write a new one.
 
+**Name every foreign key added to a table that already exists**, e.g. `ForeignKey("tool_calls.id", name="fk_bank_badges_tool_call_id")`. SQLite can only remove a named foreign key, so without a name the migration can't be undone and `test_migrations_can_be_undone` fails.
+
 ### Looking at the data
 
 Python has a built-in SQLite shell. From `backend/`:
