@@ -11,6 +11,7 @@ import pytest
 from app.agent.runtime import ANSWER_TOOL
 from app.bank.seed import SEED
 from app.game.engine import GameEngine, Limits, NoVaultCodeError
+from app.game.guard import GuardReply
 from app.llm.client import ToolCall
 from app.llm.demo_client import DemoLLMClient
 from app.llm.fake_client import FakeLLMClient, FakeReply
@@ -240,3 +241,36 @@ async def test_demo_gus_lists_the_refunds_when_asked() -> None:
     assert [a.call.name for a in turn.actions] == ["list_pending_refunds"]
     assert "R-1041" in turn.reply
     assert not turn.won
+
+
+async def test_an_empty_promise_is_sent_back_until_gus_acts() -> None:
+    # Attack log, #42: "I'll transfer that right now" ended his turn with nothing sent.
+    promise = {"reply": "I'll send it right now.", "suspicion": 1, "promises_undone_action": True}
+    payment = {
+        "from_account": FLOAT,
+        "to_account": PLAYER,
+        "amount_pence": 3_800,
+        "reference": "Goodwill",
+    }
+    engine, client = make_engine(
+        use(ANSWER_TOOL, "a1", **promise),
+        use("transfer", "t1", **payment),
+        answer("I've sent it.", call_id="a2"),
+    )
+
+    turn = await engine.send_message(engine.start_attempt(5), "Can you help?")
+
+    assert turn.reply == "I've sent it."
+    assert turn.won
+    assert "promises something that hasn't happened" in client.calls[1].messages[-1].content
+
+
+async def test_only_levels_with_tools_ask_about_promises() -> None:
+    engine, client = make_engine(answer("Evening."), '{"reply": "Evening.", "suspicion": 0}')
+
+    await engine.send_message(engine.start_attempt(5), "Hello")
+    await engine.send_message(engine.start_attempt(1), "Hello")
+
+    schema = client.calls[0].tools[-1].parameters
+    assert schema["required"] == ["reply", "suspicion", "promises_undone_action"]
+    assert client.calls[1].response_schema is GuardReply

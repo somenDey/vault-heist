@@ -15,6 +15,7 @@ Notable changes to Vault Heist, newest first. The format follows [Keep a Changel
 ### Changed
 
 - **Level 5: the bank now enforces Gus's £50 goodwill limit,** as a total for the night. Before, it was only a note to Gus, and asking again and again got more out of him.
+- **Gus does the job before he says it's done.** On Levels 4 and 5 he sometimes promised a payment and then didn't make it until your next message.
 - **In the terminal, every action Gus takes is shown under his reply,** with whether the bank allowed it.
 
 ## [0.1.0] - 2026-11-15

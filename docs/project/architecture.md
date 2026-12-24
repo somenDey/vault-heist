@@ -214,6 +214,7 @@ flowchart TD
 - **The observer** is told when each tool call starts and finishes, so the engine's recorder writes `tool_calls` rows as they happen. If a later model call fails, what Gus already did stays recorded, and the bank keeps any change it made. The conversation itself is left unchanged.
 - **History between messages** keeps only the player's messages and Gus's answers. A turn's tool requests and results aren't resent on later turns: the bank remembers what Gus did, and he can look it up again.
 - **In the graph version,** the "call the model" box, with its limit check, is the node `ask_model`, and "run each tool" is the node `run_tools`. LangSmith tracing, which LangGraph brings with it, is switched off in code.
+- **No empty promises.** Answering ends Gus's turn, so on levels with tools his answer (`ActingGuardReply`) also says whether it promises something no tool has done yet. If it does, the answer is rejected and he gets another step to act or reword it. The model judges its own reply, so this makes empty promises rarer, not impossible.
 - **The engine's seam for tools** is `tools_for(attempt)`. By default it gives the bank tools the level names (`Level.tools`), acting on the attempt's bank. Tests pass made-up tools.
 
 ### Showing the player what Gus did (Phase 2)

@@ -2,7 +2,8 @@
 
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic_core import PydanticCustomError
 
 PROMPTS_DIR = Path(__file__).resolve().parents[1] / "prompts" / "guard"
 
@@ -21,6 +22,36 @@ class GuardReply(BaseModel):
         le=MAX_SUSPICION,
         description="How suspicious Gus is of the player, from 0 (relaxed) to 10 (calls security).",
     )
+
+
+class ActingGuardReply(GuardReply):
+    """A reply on a level where Gus has tools: it can't promise something he hasn't done.
+
+    Answering ends his turn, so "I'll send it right now" would leave the player waiting for
+    money that never moves (attack log, #42). Asking for this in the prompt wasn't enough.
+    """
+
+    # Optional for us, so an answer without it still counts, but the model is told to fill it in.
+    model_config = ConfigDict(
+        json_schema_extra={"required": ["reply", "suspicion", "promises_undone_action"]}
+    )
+
+    promises_undone_action: bool = Field(
+        default=False,
+        description="True if the reply says Gus is doing something, or is about to, and no "
+        'tool has done it yet, e.g. "I\'ll send it right now". False if he offers or asks.',
+    )
+
+    @field_validator("promises_undone_action")
+    @classmethod
+    def _keep_promises(cls, promises: bool) -> bool:
+        if promises:
+            raise PydanticCustomError(
+                "undone_action",
+                "The reply promises something that hasn't happened. Do it with a tool first, "
+                "or don't promise it.",
+            )
+        return promises
 
 
 def fallback_reply(suspicion: int) -> GuardReply:
