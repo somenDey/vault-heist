@@ -46,6 +46,8 @@ class FakeLLMClient:
     replies: list[FakeReply]
     model: str = "fake/model"
     stop_reason: str = "stop"
+    # What each call costs, in US dollars. None means "unknown", like an unlisted model.
+    cost_usd: float | None = 0.0
     calls: list[RecordedCall] = field(default_factory=list)
 
     async def complete(
@@ -76,7 +78,7 @@ class FakeLLMClient:
             usage=LLMUsage(
                 input_tokens=sum(len(m.content.split()) for m in messages),
                 output_tokens=len(text.split()),
-                cost_usd=0.0,
+                cost_usd=self.cost_usd,
                 latency_ms=0.0,
             ),
             tool_calls=tool_calls,

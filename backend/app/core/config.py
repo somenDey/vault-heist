@@ -44,6 +44,13 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     ollama_api_base: str = "http://localhost:11434"
 
+    # ---- Agent (levels where Gus has tools) ----
+    # Stop conditions for one player message. 6 steps is twice the longest turn seen in
+    # Phase 2 Part 3; $0.02 is six of the dearest calls measured then ($0.0023 each) plus
+    # room for Gus's longer prompt. See docs/project/playtest-notes.md.
+    agent_max_steps: int = Field(default=6, gt=0)
+    agent_max_cost_usd: float = Field(default=0.02, gt=0)
+
     # ---- API ----
     # Web pages allowed to call the API from a browser (the Vite dev server by default).
     cors_origins: list[str] = ["http://localhost:5173"]
