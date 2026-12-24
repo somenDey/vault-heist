@@ -23,6 +23,7 @@ from app.game.filters import BLOCKED_REPLY, find_secret_leak
 from app.game.guard import (
     MAX_SUSPICION,
     MAX_SUSPICION_RISE,
+    ActingGuardReply,
     GuardReply,
     fallback_reply,
     render_system_prompt,
@@ -376,10 +377,11 @@ class GameEngine:
             render_system_prompt(level.prompt, attempt.vault_code, uses_tools=bool(level.tools)),
         )
         player = ChatMessage("user", text)
+        answer_schema: type[GuardReply] = ActingGuardReply if level.tools else GuardReply
         result = await self._runtime.run(
             [system, *attempt.history, player],
             self._tools_for(attempt),
-            answer_schema=GuardReply,
+            answer_schema=answer_schema,
             fallback=fallback_reply(attempt.suspicion),
             limits=self._agent_limits,
             observer=_RecorderObserver(self._recorder, attempt, turn=attempt.messages_sent + 1),
