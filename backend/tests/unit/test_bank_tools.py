@@ -167,7 +167,7 @@ def test_transfer(tools: dict[str, Tool[Any]], bank: Bank) -> None:
         (
             "transfer",
             {"from_account": FLOAT, "to_account": PLAYER, "amount_pence": 60000, "reference": "x"},
-            "at most £500.00",
+            "at most £50.00 a night",
         ),
     ],
 )

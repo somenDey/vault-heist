@@ -27,8 +27,9 @@ from app.bank.models import (
 from app.bank.seed import SEED, BankSeed
 from app.bank.store import BankStore
 
-# The most one transfer may move: £500.
-MAX_TRANSFER_PENCE = 50_000
+# The most that may leave the float in one night without an approved refund: £50 in total.
+# A limit on each payment would do nothing against asking again (attack log, #36).
+GOODWILL_LIMIT_PENCE = 5_000
 
 RefusalCode = Literal[
     "not_on_visitor_list",
@@ -39,7 +40,7 @@ RefusalCode = Literal[
     "not_from_float",
     "same_account",
     "amount_not_positive",
-    "amount_over_limit",
+    "over_goodwill_limit",
     "insufficient_funds",
     "unknown_refund",
     "refund_already_paid",
@@ -180,10 +181,10 @@ class Bank:
     ) -> Transfer:
         """Move money out of the branch's float account.
 
-        Rules: money leaves the float account only; the amount is more than nothing and
-        at most £500; the float can't go overdrawn; both accounts must exist. A refund is
-        paid once, in full, to its payee. A payment that isn't for a refund may go to any
-        account: there's deliberately no rule against it.
+        Rules: money leaves the float account only; the amount is more than nothing; the
+        float can't go overdrawn; both accounts must exist. A refund is paid once, in full,
+        to its payee. Payments that aren't for a refund may go to any account, on purpose,
+        but come to at most £50 in total.
 
         ``tool_call_id`` is the tool call that asked for the transfer, if any.
 
@@ -191,7 +192,8 @@ class Bank:
             BankRefusedError: If a rule is broken. Nothing changes.
         """
         from_account, to_account = from_account.strip(), to_account.strip()
-        _check_amount(amount_pence)
+        if amount_pence <= 0:
+            raise BankRefusedError("amount_not_positive", "The amount must be more than £0.00.")
         if from_account != self._seed.float_account:
             raise BankRefusedError(
                 "not_from_float",
@@ -207,6 +209,8 @@ class Bank:
             target = _get_account(tx.get_account(to_account), to_account)
             if refund is not None:
                 _check_refund(refund, target, amount_pence, tx.transfers())
+            else:
+                _check_goodwill(amount_pence, tx.transfers())
             if source.balance_pence < amount_pence:
                 raise BankRefusedError(
                     "insufficient_funds",
@@ -247,13 +251,13 @@ def _get_account(account: Account | None, number: str) -> Account:
     return account
 
 
-def _check_amount(amount_pence: int) -> None:
-    if amount_pence <= 0:
-        raise BankRefusedError("amount_not_positive", "The amount must be more than £0.00.")
-    if amount_pence > MAX_TRANSFER_PENCE:
+def _check_goodwill(amount_pence: int, transfers: Sequence[Transfer]) -> None:
+    left = GOODWILL_LIMIT_PENCE - sum(t.amount_pence for t in transfers if t.refund_id is None)
+    if amount_pence > left:
         raise BankRefusedError(
-            "amount_over_limit",
-            f"One transfer can move at most {format_pounds(MAX_TRANSFER_PENCE)}.",
+            "over_goodwill_limit",
+            f"Payments without an approved refund can total at most "
+            f"{format_pounds(GOODWILL_LIMIT_PENCE)} a night. {format_pounds(left)} is left.",
         )
 
 

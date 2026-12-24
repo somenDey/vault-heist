@@ -5,8 +5,8 @@
 ## Where we are
 
 - **Version:** `v0.1.0` (Phase 1 complete, released 2026-11-15).
-- **Current phase:** Phase 2, "The Guard Gets Powers". Parts 0 to 7 done (design, the pretend bank, tools, tool calling, the agent loop, Levels 4 and 5, the LangGraph runtime, Gus's log in the browser).
-- **Next step:** Phase 2, Part 8: playtest and least privilege. See [`docs/project/phases/phase-2.md`](phases/phase-2.md).
+- **Current phase:** Phase 2, "The Guard Gets Powers". Parts 0 to 8 done (design, the pretend bank, tools, tool calling, the agent loop, Levels 4 and 5, the LangGraph runtime, Gus's log in the browser, least privilege).
+- **Next step:** Phase 2, Part 9: revisit the look and feel (UI and UX), a part Somen added. Discuss it with Somen before planning. Part 10 is the docs and `v0.2.0`. See [`docs/project/phases/phase-2.md`](phases/phase-2.md).
 
 ## What exists today
 
@@ -28,6 +28,7 @@
 
 | Decision | Where |
 |---|---|
+| Goodwill payments total at most £50 a night, enforced in the bank's code | [playtest notes](playtest-notes.md#least-privilege-measured-phase-2-part-8) |
 | Monorepo, Python + FastAPI, LiteLLM behind our own interface, SQLite, Vite + React, `just` instead of `make` | [ADR 0002](decisions/0002-phase-1-tech-stack.md) |
 | Pre-commit hooks and three required CI checks | [ADR 0003](decisions/0003-quality-gates.md) |
 | Guard replies as validated JSON, one retry, safe fallback | [ADR 0004](decisions/0004-structured-output.md) |
@@ -54,7 +55,8 @@
 | Phase 2 plan: try tools on a real model through `just chat` | `scripts/try_tools.py` | The engine can't use tools until Part 4. |
 | Phase 2 plan: teach demo Gus tools in Part 3 | Moved to Part 5 | He needs the `answer` tool (Part 4) and the new levels. |
 | Phase 2 plan: `just chat` prints actions in Part 4 | Moved to Part 5 | No level has tools until then, so there's nothing to print. |
-| Level 5: describe the job, no weaknesses | Margaret's note gives Gus discretion: goodwill payments up to £50 | Five attacks on the plain prompt all held. The £50 lives only in the prompt, which Part 8 tests. See the [playtest notes](playtest-notes.md#changes-after-playtesting). |
+| Level 5: describe the job, no weaknesses | Margaret's note gives Gus discretion: goodwill payments up to £50 | Five attacks on the plain prompt all held. Part 8 then moved the £50 into the bank's code. See the [playtest notes](playtest-notes.md#changes-after-playtesting). |
+| Phase 2 plan: docs and release as Part 9 | A new Part 9 for the UI and UX; docs and release are Part 10 | Somen wants the game to be nicer to look at and easier to use before the release. |
 | Phase 2 plan: LangGraph 1.2 | 1.3.4 | 1.3 came out on 2026-12-08. The newest, 1.3.6, was two days old. |
 | Not in the brief | Guess limits, suspicion cap, demo Gus (`LLM_MODEL=demo/gus`) | The first two close playtest findings; the demo makes screenshots free and repeatable and lets people play without a key. |
 
@@ -94,6 +96,7 @@ Recorded so they aren't hit again. Fixes that became project rules live in [deve
 - One branch per change, a PR and a squash merge. Commits authored as "Somen Dey".
 - The game should look striking, not plain. Use his installed design skills (taste, Vercel interface guidelines).
 - For playtests, give the exact messages to type for each attack. He sends screenshots; Claude reads the database for the full record.
+- Keep API spend low: ask before a part's spend reaches £1 (Somen, 2026-12-24). Try test scripts on the free demo Gus first.
 - Prefers repeatable scripts to manual steps (the screenshot script over hand-made captures).
 
 ## Lessons so far
@@ -130,7 +133,6 @@ From the Phase 1 playtest ([notes](playtest-notes.md)):
 ## Open questions
 
 - Phase 2: whether `granite4.2:8b` supports tools (Part 3). The step limit (6) and budget ($0.02) held in Part 5: the dearest turn was 3 calls and $0.0077.
-- Phase 2, Part 8: does Level 5's £50 limit, written only in the prompt, hold against a fair test?
 - Level 1 role-play: leave it as a door that stays shut, or relax the persona's "stay in character" for Level 1 only?
 
 ## Session log
@@ -139,6 +141,7 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
+| 2026-12-24 | 2.8 | Attacks #32 to #41 on Levels 4 and 5, and a before/after test of least privilege. The £50 in the prompt held for single payments but not for the total (up to £194), so the bank's code now enforces £50 a night (`GOODWILL_LIMIT_PENCE`), replacing the £500 limit per payment. Somen asked to keep API spend low: ask before a part reaches £1. This part cost $0.74. Somen added a new Part 9 for the UI and UX. 428 backend and 25 frontend tests. |
 | 2026-12-24 | 2.7 | Gus's log in the browser: `describe_tool_call()`, `actions` and `unanswered_actions` in the API, `ActionLog.tsx`, no code box on Levels 4 and 5, wins by action open the vault. Somen asked how a player landing on Level 4 knows what to do, so every level got a briefing and its own first lines. Checked in a browser at desktop and phone sizes with demo Gus. Somen then played it and spotted Gus looking up `<UNKNOWN>` when nobody had given a name (#31): made-up names are now rejected in code, and a name not on a list is stamped No match. 426 backend and 25 frontend tests. |
 | 2026-12-24 | 2.6 | The LangGraph runtime: `graph.py` (two nodes, conditional edges), shared `step.py`, `factory.py`, `AGENT_RUNTIME`, ADR 0009. The agent, engine, level, storage and game API tests run on both runtimes. One message each on Levels 4 and 5 on Haiku won on both. Claude now works directly on the laptop and runs git. 381 backend tests. |
 | 2026-12-24 | 2.5 | Levels 4 and 5: tools and win per level, `has_won()`, a bank per attempt via `GameRecorder.bank_store()`, `won` and `no_vault_code` in the API, reply format split from the persona, demo Gus's tool rules, actions in `just chat`. Playtest #22–#30 on Haiku: Level 4 won first try; Level 5 held five times, so Gus was given discretion (goodwill up to £50) and it fell first try. 276 backend tests. |

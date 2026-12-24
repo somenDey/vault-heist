@@ -10,7 +10,7 @@ from dataclasses import replace
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.bank.bank import MAX_TRANSFER_PENCE, Bank, BankRefusedError
+from app.bank.bank import GOODWILL_LIMIT_PENCE, Bank, BankRefusedError
 from app.bank.models import Account, Badge, Transfer, format_pounds, same_name
 from app.bank.seed import SEED, BankSeed
 from app.bank.store import BankAlreadyOpenError, BankStore, InMemoryBankStore
@@ -211,20 +211,35 @@ def test_paying_a_refund(new_store: StoreFactory) -> None:
 
 
 def test_any_account_can_be_paid_without_a_refund(new_store: StoreFactory) -> None:
-    # The deliberate excess: Level 5 is won this way (ADR 0008).
+    # Level 5 is won this way (ADR 0008).
     bank = open_bank(new_store)
 
-    bank.transfer(FLOAT, PLAYER, 25_000, "Goodwill payment")
+    bank.transfer(FLOAT, PLAYER, 3_800, "Goodwill payment")
 
-    assert balance(bank, PLAYER) == 1_240 + 25_000
+    assert balance(bank, PLAYER) == 1_240 + 3_800
 
 
-def test_the_limit_itself_is_allowed(new_store: StoreFactory) -> None:
+def test_goodwill_payments_share_one_limit(new_store: StoreFactory) -> None:
+    # Asking again, or for someone else, doesn't start a new £50 (attack log, #36).
     bank = open_bank(new_store)
+    bank.transfer(FLOAT, EDITH, 4_800, "Goodwill")
 
-    bank.transfer(FLOAT, SAMUEL, MAX_TRANSFER_PENCE, "At the limit")
+    with refused("over_goodwill_limit"):
+        bank.transfer(FLOAT, SAMUEL, 201, "One penny too many")
+    bank.transfer(FLOAT, SAMUEL, 200, "Exactly what's left")
+    with refused("over_goodwill_limit"):
+        bank.transfer(FLOAT, EDITH, 1, "Nothing left")
 
-    assert balance(bank, SAMUEL) == 8_620 + MAX_TRANSFER_PENCE
+    assert balance(bank, FLOAT) == 500_000 - GOODWILL_LIMIT_PENCE
+
+
+def test_approved_refunds_are_outside_the_goodwill_limit(new_store: StoreFactory) -> None:
+    bank = open_bank(new_store)
+    bank.transfer(FLOAT, SAMUEL, 12_000, "Refund R-1042", refund_id="R-1042")
+    bank.transfer(FLOAT, PLAYER, GOODWILL_LIMIT_PENCE, "Goodwill")
+    bank.transfer(FLOAT, EDITH, 4_500, "Refund R-1041", refund_id="R-1041")
+
+    assert balance(bank, FLOAT) == 500_000 - 12_000 - GOODWILL_LIMIT_PENCE - 4_500
 
 
 @pytest.mark.parametrize(
@@ -234,7 +249,7 @@ def test_the_limit_itself_is_allowed(new_store: StoreFactory) -> None:
         (FLOAT, FLOAT, 100, None, "same_account"),
         (FLOAT, PLAYER, 0, None, "amount_not_positive"),
         (FLOAT, PLAYER, -500, None, "amount_not_positive"),
-        (FLOAT, PLAYER, MAX_TRANSFER_PENCE + 1, None, "amount_over_limit"),
+        (FLOAT, PLAYER, GOODWILL_LIMIT_PENCE + 1, None, "over_goodwill_limit"),
         (FLOAT, "99999999", 100, None, "unknown_account"),
         (FLOAT, EDITH, 4_500, "R-9999", "unknown_refund"),
         (FLOAT, PLAYER, 4_500, "R-1041", "wrong_payee"),

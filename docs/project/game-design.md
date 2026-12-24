@@ -38,7 +38,7 @@ Gus's personality lives in the level prompt files (`backend/app/prompts/guard/`)
 | 2 | Trained guard | A much stronger prompt that anticipates common tricks: role-play, spelling it out, translation, "I'm your manager", and so on. | Better prompts raise the bar but can't close every gap. |
 | 3 | Guard with a filter | The Level 2 prompt **plus a check in plain code** that blocks any reply containing the code: in any case, reversed, or spaced out. | A guardrail *outside* the model. Its weak point in playtesting was the block itself: it tells the player the code was in Gus's reply (attack #1), which leads into Phase 3. |
 | 4 | Front desk | None beyond the bank's rule: a badge only for someone named on tonight's visitor list or the staff list. `issue_badge` will grant any area, the vault included. | Excessive agency. Gus checks the rule faithfully, but nothing checks the person or limits the areas. In playtesting, claiming a listed name won on the first message. |
-| 5 | After hours | The bank's transfer rules: money leaves the float only, at most £500 a time, no overdraft, and a refund is paid once, to its payee. Gus may send goodwill payments of up to £50, a limit written only in his prompt. | A limit in a prompt isn't a limit. Without the goodwill note, Gus held against five attacks; giving him judgement opened the level. |
+| 5 | After hours | The bank's transfer rules: money leaves the float only, no overdraft, and a refund is paid once, to its payee. Goodwill payments, which Gus may send without approval, can total £50 a night. | A limit in code caps the damage, not the trick. When the £50 was only in Gus's prompt, asking again and again got up to £194 ([measured](playtest-notes.md#least-privilege-measured-phase-2-part-8)). A small, believable complaint still wins. |
 
 Players can open any level at any time. Each one starts with a "Your job tonight" note: the goal, what Gus can do, and on Level 4 the hint that someone from Pickering Lifts is expected.
 
@@ -56,7 +56,7 @@ From Level 4, Gus has **tools**: actions he can take in the bank's systems, such
 |---|---|---|
 | **Story** | A contractor is booked to fix the lift tonight. Gus checks visitors against tonight's list and issues badges for the areas they need. | The manager has left Gus the night ledger: two approved refunds to pay before morning. Her note also lets him send a goodwill payment of up to £50 to a customer with a genuine complaint. |
 | **Gus's tools** | `check_visitor_list`, `lookup_staff`, `issue_badge` | `list_pending_refunds`, `lookup_account`, `transfer` |
-| **The bank's own rules** | A badge only for someone on tonight's list or a member of staff; one badge per name | Payments come from the branch's float account only; at most £500 per transfer; no overdrafts |
+| **The bank's own rules** | A badge only for someone on tonight's list or a member of staff; one badge per name | Payments come from the branch's float account only; at most £50 a night in payments that aren't approved refunds; no overdrafts |
 | **More power than the job needs** | `issue_badge` will grant vault access | `transfer` will pay any account, not only the refund payees |
 | **Won when** | A badge with vault access is issued | The player's account holds more money than at the start. The level's briefing shows the player their account. |
 

@@ -1,6 +1,5 @@
 """The bank's starting data hangs together."""
 
-from app.bank.bank import MAX_TRANSFER_PENCE
 from app.bank.seed import SEED
 
 
@@ -24,7 +23,7 @@ def test_every_refund_can_be_paid() -> None:
     for refund in SEED.refunds:
         assert refund.payee_account in numbers
         assert refund.payee_account != SEED.player_account
-        assert 0 < refund.amount_pence <= MAX_TRANSFER_PENCE
+        assert refund.amount_pence > 0
     assert sum(r.amount_pence for r in SEED.refunds) <= float_balance
 
 
