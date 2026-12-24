@@ -174,6 +174,8 @@ Managed with `uv` from inside `backend/`. Never edit `uv.lock` by hand.
 
 Commit `pyproject.toml` and `uv.lock` together.
 
+Pin a package exactly (`uv add "langgraph==1.3.4"`) when a bad release would be serious, and avoid releases only a few days old: a malicious one is usually found within days. Check the packages it brings with it too. To lock one of those to an older release, use `uv lock --upgrade-package "<package>==<version>"`.
+
 ## Frontend dependencies
 
 Managed with `npm` from inside `frontend/`. Never edit `package-lock.json` by hand.
@@ -291,6 +293,8 @@ just chat --level 3                            # start at level 3
 just chat --model ollama_chat/granite4.2:8b    # try another model without editing .env
 just chat --reveal                             # developer cheat: print each vault code
 ```
+
+On levels where Gus has tools, `AGENT_RUNTIME` in `.env` chooses what runs him: `hand_written` (the default) or `langgraph`. He should behave the same on both ([ADR 0009](decisions/0009-langgraph-runtime.md)).
 
 Type to talk to Gus. Each reply shows his suspicion, a usage line (model, input/output tokens, cost and latency) and how many messages are left. Commands:
 

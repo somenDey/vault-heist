@@ -1,7 +1,7 @@
 """The agent runtime: one shared set of tests for every runtime.
 
-Each test runs against every runtime in RUNTIMES. Phase 2 Part 6 adds the LangGraph one,
-and it must pass the same tests. The model is a FakeLLMClient with scripted replies.
+Each test runs against every runtime in RUNTIMES: they must behave the same.
+The model is a FakeLLMClient with scripted replies.
 """
 
 import json
@@ -12,8 +12,10 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, Field
 
-from app.agent.loop import ANSWER_ACCEPTED, ANSWER_NOT_ALONE, HandWrittenRuntime
+from app.agent.graph import LangGraphRuntime
+from app.agent.loop import HandWrittenRuntime
 from app.agent.runtime import ANSWER_TOOL, AgentLimits, AgentRuntime
+from app.agent.step import ANSWER_ACCEPTED, ANSWER_NOT_ALONE
 from app.agent.tools import TOOL_FAILED_MESSAGE, Tool, ToolContext, ToolResult
 from app.llm.client import ChatMessage, LLMClient, ToolCall
 from app.llm.fake_client import FakeLLMClient
@@ -22,6 +24,7 @@ pytestmark = pytest.mark.anyio
 
 RUNTIMES: dict[str, Callable[[LLMClient], AgentRuntime]] = {
     "hand_written": lambda client: HandWrittenRuntime(client, max_tokens=100, temperature=0),
+    "langgraph": lambda client: LangGraphRuntime(client, max_tokens=100, temperature=0),
 }
 
 
