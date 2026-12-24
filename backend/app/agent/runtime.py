@@ -1,8 +1,8 @@
 """How the game engine runs an agent: the interface every runtime implements.
 
-There are two runtimes behind one interface: a hand-written loop (``loop.py``) and,
-from Phase 2 Part 6, a LangGraph graph. The engine doesn't know which one it has.
-See docs/project/decisions/0008-phase-2-agent-design.md.
+There are two runtimes behind one interface: a hand-written loop (``loop.py``) and a
+LangGraph graph (``graph.py``). The engine doesn't know which one it has.
+See docs/project/decisions/0008-phase-2-agent-design.md and 0009-langgraph-runtime.md.
 """
 
 from collections.abc import Sequence

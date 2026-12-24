@@ -12,6 +12,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 LogFormat = Literal["console", "json"]
+AgentRuntimeName = Literal["hand_written", "langgraph"]
 
 
 class Settings(BaseSettings):
@@ -45,6 +46,8 @@ class Settings(BaseSettings):
     ollama_api_base: str = "http://localhost:11434"
 
     # ---- Agent (levels where Gus has tools) ----
+    # What runs Gus: our own loop, or the same agent built with LangGraph (ADR 0009).
+    agent_runtime: AgentRuntimeName = "hand_written"
     # Stop conditions for one player message. 6 steps is twice the longest turn seen in
     # Phase 2 Part 3; $0.02 is six of the dearest calls measured then ($0.0023 each) plus
     # room for Gus's longer prompt. See docs/project/playtest-notes.md.

@@ -12,7 +12,7 @@ from app.game.filters import BLOCKED_REPLY
 from app.llm.client import LLMError
 from app.llm.fake_client import FakeLLMClient
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("each_runtime")]
 
 CODE = "lantern"
 

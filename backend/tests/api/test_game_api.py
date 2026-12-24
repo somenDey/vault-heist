@@ -10,6 +10,8 @@ from app.game.filters import BLOCKED_REPLY
 from app.llm.client import ToolCall
 from app.llm.fake_client import FakeLLMClient
 
+pytestmark = pytest.mark.usefixtures("each_runtime")
+
 
 def reply(text: str, suspicion: int) -> str:
     return f'{{"reply": "{text}", "suspicion": {suspicion}}}'

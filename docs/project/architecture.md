@@ -186,7 +186,14 @@ Each call is recorded twice: `start_tool_call()` when it starts and `finish_tool
 
 ### The agent loop (Phase 2)
 
-The engine runs Gus through an **`AgentRuntime`** (`app/agent/runtime.py`), an interface with one method, `run()`. It takes the conversation, the tools, the shape of the answer, a fallback answer, the limits and an observer. It returns the answer, every step (model call) with the tools it ran, and why it stopped. The hand-written runtime is `app/agent/loop.py`. A LangGraph one joins it in Part 6, behind the same interface. See [ADR 0008](decisions/0008-phase-2-agent-design.md).
+The engine runs Gus through an **`AgentRuntime`** (`app/agent/runtime.py`), an interface with one method, `run()`. It takes the conversation, the tools, the shape of the answer, a fallback answer, the limits and an observer. It returns the answer, every step (model call) with the tools it ran, and why it stopped. See [ADR 0008](decisions/0008-phase-2-agent-design.md).
+
+There are two runtimes, and `AGENT_RUNTIME` picks one (`app/agent/factory.py`):
+
+- `hand_written`, the default: a plain loop in `app/agent/loop.py`.
+- `langgraph`: the same behaviour as a LangGraph graph, in `app/agent/graph.py`.
+
+Both use `app/agent/step.py` for the work inside a step: running tools, checking answers and checking limits. [ADR 0009](decisions/0009-langgraph-runtime.md) compares them. This is what both do when Gus has tools:
 
 ```mermaid
 flowchart TD
@@ -205,6 +212,7 @@ flowchart TD
 - **Limits** for one message come from `AGENT_MAX_STEPS` (model calls, default 6) and `AGENT_MAX_COST_USD` (default $0.02). The budget is checked before each call, so the last call can take a turn slightly over. A model with an unknown price can only be stopped by the step limit.
 - **The observer** is told when each tool call starts and finishes, so the engine's recorder writes `tool_calls` rows as they happen. If a later model call fails, what Gus already did stays recorded, and the bank keeps any change it made. The conversation itself is left unchanged.
 - **History between messages** keeps only the player's messages and Gus's answers. A turn's tool requests and results aren't resent on later turns: the bank remembers what Gus did, and he can look it up again.
+- **In the graph version,** the "call the model" box, with its limit check, is the node `ask_model`, and "run each tool" is the node `run_tools`. LangSmith tracing, which LangGraph brings with it, is switched off in code.
 - **The engine's seam for tools** is `tools_for(attempt)`. By default it gives the bank tools the level names (`Level.tools`), acting on the attempt's bank. Tests pass made-up tools.
 
 ### Levels won by actions (Phase 2)
@@ -234,7 +242,9 @@ vault-heist/
 │   │   ├── core/                 # config (typed settings), logging (structlog)
 │   │   ├── api/                  # routes/ (health, sessions, levels), schemas.py,
 │   │   │                         #   dependencies.py (per-request wiring), errors.py
-│   │   ├── agent/                # tools.py (Tool, run_tool: running tools safely)
+│   │   ├── agent/                # tools.py (Tool, run_tool: running tools safely), runtime.py (the
+│   │   │                         #   interface), step.py (one step's work), loop.py and graph.py
+│   │   │                         #   (the two runtimes), factory.py (picks one)
 │   │   ├── bank/                 # the pretend bank: models.py, seed.py (starting data),
 │   │   │                         #   store.py (BankStore + in-memory version), bank.py (operations, rules),
 │   │   │                         #   tools.py (the operations as tools)

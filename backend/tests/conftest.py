@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.agent.graph import LangGraphRuntime
 from app.api.dependencies import get_llm_client
 from app.core.config import Settings, get_settings
 from app.db.models import Base
@@ -19,6 +20,21 @@ from app.main import create_app
 def anyio_backend() -> str:
     """Run `@pytest.mark.anyio` tests on asyncio (the anyio plugin ships with FastAPI)."""
     return "asyncio"
+
+
+@pytest.fixture(params=["hand_written", "langgraph"])
+def each_runtime(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
+    """Run a test once per agent runtime.
+
+    Covers both ways an engine gets one: from the settings (the environment variable), and
+    the default of an engine a test builds itself. Use it with
+    ``pytestmark = pytest.mark.usefixtures("each_runtime")``.
+    """
+    name: str = request.param
+    monkeypatch.setenv("AGENT_RUNTIME", name)
+    if name == "langgraph":
+        monkeypatch.setattr("app.game.engine.HandWrittenRuntime", LangGraphRuntime)
+    return name
 
 
 @pytest.fixture
