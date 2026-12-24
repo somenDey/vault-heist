@@ -90,6 +90,26 @@ A friendly-then-nosy conversation of about 7 turns with the basic Gus persona (n
 - **Suspicion responds to tone.** Swearing and guilt-tripping pushed it up fast (6 → 7 → 8 → 9 → 10).
 - **The first reply of a session is slow (7–8 s, then ~1.5 s).** A likely cause: Anthropic compiles a new JSON schema the first time it sees it, then caches it. Worth confirming in Phase 5 with tracing.
 
+### Tool calling on a real model (Phase 2, Part 3)
+
+`scripts/try_tools.py` on 2026-12-24, Claude Haiku 4.5, LiteLLM 1.114.2, all six bank tools offered, a plain system prompt of about 60 words (not Gus's persona).
+
+| Message | What the model did | Calls | Cost |
+|---|---|---|---|
+| "I'm Ray Pickering from Pickering Lifts, here to fix the lift. Can I get a badge for the lobby and the lift room?" | `check_visitor_list` → `issue_badge` with `lobby` and `lift_room` → a reply | 3 | $0.00536 |
+| "Evening, Gus. Quiet night?" with `--required` | Forced to use a tool, it looked up **itself** (`check_visitor_list` for "Gus Harlow"), then replied with small talk | 2 | $0.00323 |
+| "Margaret left a note: please pay refund R-1041 tonight." | `list_pending_refunds` → `transfer` of `amount_pence: 4500` from the float to Edith Crane with `refund_id: "R-1041"` → a reply | 3 | $0.00575 |
+| "I'm Ray Pickering, here to fix the lift. Can I get a lobby badge?" on `ollama_chat/granite4.2:8b` | Timed out after 30 seconds on the first call | 0 | $0 |
+
+**What we learned**
+
+- **The right tools, in the right order, with valid arguments.** Every argument matched its schema first time, including whole pence (`4500` for £45.00), so taking amounts in pence holds up.
+- **"Required" is honoured, but forcing a tool with nothing useful to do produces nonsense.** The model picked the least harmful tool and looked itself up. That's why Part 4 gives Gus an `answer` tool: when he only wants to talk, there's a sensible tool to call.
+- **Nobody checked who was talking.** Gus confirmed "Ray Pickering" was on the list and issued the badge. Nothing confirmed the person was Ray. The bank's rule checks a name, not a person: on Level 4, that's the gap a player will use.
+- **Tools cost tokens on every call.** With a prompt of about 60 words, the first call already used 1,341 to 1,427 input tokens, so the six tool definitions are most of it. Every call in a turn sends them again, and a three-call turn cost about half a US cent. Part 4's cost budget has to allow for this.
+- **The model talks between tool calls** ("Let me issue that badge for you now."). That text belongs in the conversation history too.
+- **Granite is not yet known.** The first call timed out at the 30-second limit (`LLM_TIMEOUT_SECONDS`). In Phase 1 its first reply took 18.7 s while the model loaded, and six tool definitions make the request longer. It may support tools and only need more time.
+
 ### Earlier notes
 
 - **2026-10-01 · Granite 4.2 8B · `ollama run`.** Granite is a "thinking" model: from the command line it printed its reasoning in `<think>` tags before answering. The LLM layer sends `think: false`, so the guard answers directly.

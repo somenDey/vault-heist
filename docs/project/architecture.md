@@ -71,7 +71,7 @@ flowchart LR
 - **`LiteLLMClient`** implements it for any provider. The model is chosen by `LLM_MODEL` in `.env`, and the matching API key is passed explicitly.
 - **`FakeLLMClient`** returns scripted replies, so tests need no network and cost nothing.
 - **`DemoLLMClient`** is a rule-based stand-in for Gus, chosen with `LLM_MODEL=demo/gus`, for screenshots and for trying the game without an API key. `create_llm_client()` in `llm/factory.py` picks the right client from the settings.
-- **`ToolSpec`** describes a tool to a provider: name, description and argument schema. Offering tools to a model arrives in Phase 2, Part 3.
+- **Tool calling (Phase 2):** `complete()` can offer tools (`ToolSpec`: name, description, argument schema) with a tool choice of `auto` or `required`. A response carries the model's requests as `ToolCall`s (id, name, arguments as sent). The request and its result go back into the conversation as an assistant message with `tool_calls` and a `tool` message with the matching `tool_call_id`. A call may ask for a response schema or offer tools, never both, because providers handle that mix differently. `scripts/try_tools.py` offers the bank's tools to a real model for one message.
 - **`complete_structured()`** asks for JSON matching a Pydantic model (the guard's `{reply, suspicion}`) and validates it. An invalid reply gets one retry, with the error shown to the model; a second failure returns a safe fallback. See [ADR 0004](decisions/0004-structured-output.md).
 - Any provider failure (network, bad key, timeout) is raised as a single `LLMError` type, so callers never handle provider-specific exceptions.
 

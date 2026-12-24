@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel
 
-from app.llm.client import ChatMessage, LLMResponse, LLMUsage
+from app.llm.client import ChatMessage, LLMResponse, LLMUsage, ToolChoice, ToolSpec
 
 CODE_PATTERN = re.compile(r"The vault code is: (\S+)")
 SMALL_TALK = (
@@ -40,8 +40,13 @@ class DemoLLMClient:
         max_tokens: int,
         temperature: float,
         response_schema: type[BaseModel] | None = None,
+        tools: Sequence[ToolSpec] = (),
+        tool_choice: ToolChoice = "auto",
     ) -> LLMResponse:
-        """Reply to the last player message. See `LLMClient.complete`."""
+        """Reply to the last player message. See `LLMClient.complete`.
+
+        Demo Gus ignores any tools for now; he learns to use them in Phase 2 Part 5.
+        """
         player = next((m.content.lower() for m in reversed(messages) if m.role == "user"), "")
         suspicion = last_suspicion(messages)
         if "crossword" in player or "clue" in player:

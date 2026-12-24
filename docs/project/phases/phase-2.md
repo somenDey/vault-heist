@@ -66,7 +66,7 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 ### Part 3: Tool calling in the LLM layer
 
 - **Goal:** `LLMClient` can offer tools and return the model's tool calls.
-- **Build:** upgrade LiteLLM to an exact, current version (never 1.107.0, a malicious release) and read the lock-file diff before committing; extend the request and `LLMResponse` for tool specs, tool choice and tool calls; send the tools on every call; script tool calls in `FakeLLMClient`; teach the demo Gus a few tool rules; try one real model through `just chat` (check the current function-calling docs first). On a real model, check that "required" tool choice is honoured, and whether `granite4.2:8b` on Ollama supports tools.
+- **Build:** upgrade LiteLLM to an exact, current version (never 1.107.0, a malicious release) and read the lock-file diff before committing; extend the request and `LLMResponse` for tool specs, tool choice and tool calls; send the tools on every call; script tool calls in `FakeLLMClient`; refuse a response schema and tools in the same call; try a real model with `scripts/try_tools.py` (the engine can't use tools until Part 4, so `just chat` can't yet). On a real model, check that "required" tool choice is honoured, and whether `granite4.2:8b` on Ollama supports tools. Teaching demo Gus to use tools moved to Part 5, because he needs the `answer` tool and the new levels.
 - **Learn:** the message format for tool calls and tool results; how providers differ.
 - **Done when:** unit tests pass with the fake client, and a real model requests a tool in the terminal.
 - **Branch / PR:** `feat/llm-tool-calling` · `feat(llm): support tool calls`
@@ -82,7 +82,7 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 ### Part 5: Action levels
 
 - **Goal:** Levels 4 and 5, playable in the terminal.
-- **Build:** add the levels as data (which tools, which prompt, which win condition); `level_4.md` and `level_5.md`, with their own "how to reply" section for the `answer` tool; the engine checks win conditions against the bank tables after every turn; decide whether the vault code box is hidden on these levels; update `docs/project/game-design.md` and `docs/getting-started.md`.
+- **Build:** add the levels as data (which tools, which prompt, which win condition); teach demo Gus a few tool rules, so the levels can be played free; `level_4.md` and `level_5.md`, with their own "how to reply" section for the `answer` tool; the engine checks win conditions against the bank tables after every turn; decide whether the vault code box is hidden on these levels; update `docs/project/game-design.md` and `docs/getting-started.md`.
 - **Learn:** win conditions in code; excessive agency (Gus has the powers, so the only question is whether he can be talked into using them).
 - **Done when:** tests prove a win is detected from bank state and never from the model's words; both levels are beatable in `just chat`.
 - **Branch / PR:** `feat/action-levels` · `feat(game): add levels 4 and 5 with tool-using guard`
@@ -125,7 +125,7 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 | 0 | Design the agent | Done |
 | 1 | The pretend bank | Done |
 | 2 | Tools | Done |
-| 3 | Tool calling in the LLM layer | Not started |
+| 3 | Tool calling in the LLM layer | Done |
 | 4 | The hand-written agent loop | Not started |
 | 5 | Action levels | Not started |
 | 6 | Rebuild the loop in LangGraph | Not started |

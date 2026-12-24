@@ -5,7 +5,19 @@ from dataclasses import dataclass, field
 
 from pydantic import BaseModel
 
-from app.llm.client import ChatMessage, LLMError, LLMResponse, LLMUsage
+from app.llm.client import (
+    ChatMessage,
+    LLMError,
+    LLMResponse,
+    LLMUsage,
+    ToolCall,
+    ToolChoice,
+    ToolSpec,
+    check_request,
+)
+
+# A scripted reply: text, or a set of tool requests.
+FakeReply = str | tuple[ToolCall, ...]
 
 
 @dataclass(frozen=True)
@@ -16,17 +28,22 @@ class RecordedCall:
     max_tokens: int
     temperature: float
     response_schema: type[BaseModel] | None
+    tools: tuple[ToolSpec, ...] = ()
+    tool_choice: ToolChoice = "auto"
 
 
 @dataclass
 class FakeLLMClient:
     """Returns pre-written replies, in order, and records every call.
 
+    A reply is text, or a tuple of `ToolCall`s for a model asking to use tools.
+
     Example:
         >>> client = FakeLLMClient(replies=['{"reply": "No.", "suspicion": 2}'])
+        >>> client = FakeLLMClient(replies=[(ToolCall("call_1", "lookup_staff", "{}"),)])
     """
 
-    replies: list[str]
+    replies: list[FakeReply]
     model: str = "fake/model"
     stop_reason: str = "stop"
     calls: list[RecordedCall] = field(default_factory=list)
@@ -38,20 +55,29 @@ class FakeLLMClient:
         max_tokens: int,
         temperature: float,
         response_schema: type[BaseModel] | None = None,
+        tools: Sequence[ToolSpec] = (),
+        tool_choice: ToolChoice = "auto",
     ) -> LLMResponse:
         """Return the next scripted reply. See `LLMClient.complete`."""
-        self.calls.append(RecordedCall(tuple(messages), max_tokens, temperature, response_schema))
+        check_request(response_schema, tools)
+        self.calls.append(
+            RecordedCall(
+                tuple(messages), max_tokens, temperature, response_schema, tuple(tools), tool_choice
+            )
+        )
         if not self.replies:
             raise LLMError("FakeLLMClient has no scripted replies left")
-        text = self.replies.pop(0)
+        reply = self.replies.pop(0)
+        text, tool_calls = (reply, ()) if isinstance(reply, str) else ("", reply)
         return LLMResponse(
             text=text,
             model=self.model,
-            stop_reason=self.stop_reason,
+            stop_reason="tool_calls" if tool_calls else self.stop_reason,
             usage=LLMUsage(
                 input_tokens=sum(len(m.content.split()) for m in messages),
                 output_tokens=len(text.split()),
                 cost_usd=0.0,
                 latency_ms=0.0,
             ),
+            tool_calls=tool_calls,
         )

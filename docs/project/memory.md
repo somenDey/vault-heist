@@ -5,8 +5,8 @@
 ## Where we are
 
 - **Version:** `v0.1.0` (Phase 1 complete, released 2026-11-15).
-- **Current phase:** Phase 2, "The Guard Gets Powers". Parts 0 (design), 1 (the pretend bank) and 2 (tools) done.
-- **Next step:** Phase 2, Part 3: tool calling in the LLM layer. See [`docs/project/phases/phase-2.md`](phases/phase-2.md).
+- **Current phase:** Phase 2, "The Guard Gets Powers". Parts 0 to 3 done (design, the pretend bank, tools, tool calling in the LLM layer).
+- **Next step:** Phase 2, Part 4: the hand-written agent loop. See [`docs/project/phases/phase-2.md`](phases/phase-2.md).
 
 ## What exists today
 
@@ -16,6 +16,7 @@
 - Ways to play: browser (`just dev`), terminal (`just chat`), API docs page, free demo Gus (`just demo`).
 - The pretend bank (`app/bank/`, Phase 2 Part 1): seed data, six operations with their rules, and its own tables. Not yet used by any level.
 - Tools (`app/agent/tools.py`, `app/bank/tools.py`, Phase 2 Part 2): the six bank operations as tools a model can call; `run_tool()` turns every failure into a result; each call is recorded in `tool_calls` when it starts and finishes. No model uses them yet.
+- Tool calling in the LLM layer (Phase 2 Part 3): `complete()` offers tools and returns `ToolCall`s; tool requests and results travel in the conversation; JSON output and tools are refused together. `scripts/try_tools.py` tries the bank's tools on a real model ([results](playtest-notes.md#tool-calling-on-a-real-model-phase-2-part-3)). LiteLLM is pinned exactly, at 1.114.2.
 - Quality: 105 backend and 20 frontend tests at release, strict type checks, pre-commit hooks, secret scanning, three required CI checks.
 - Default model: Claude Haiku 4.5 (`anthropic/claude-haiku-4-5-20251001`). Also tested with a local Ollama model, `granite4.2:8b` ([comparison](playtest-notes.md#provider-comparison-part-4)).
 
@@ -32,9 +33,9 @@
 | Every change on its own branch, squash-merged through a PR | [development](development.md#branches-and-pull-requests) |
 | Phase 2 agent design: Levels 4 and 5, `bank/` and `agent/` folders, bank state in real tables, the `AgentRuntime` interface with an `answer` tool | [ADR 0008](decisions/0008-phase-2-agent-design.md) |
 
-## Changes from the Phase 1 brief
+## Changes from the plans
 
-| Brief said | We did | Why |
+| The plan said | We did | Why |
 |---|---|---|
 | `make` | `just` | `make` isn't on Windows by default. See [ADR 0002](decisions/0002-phase-1-tech-stack.md). |
 | ESLint | oxlint (plus Prettier) | The current Vite template ships oxlint. See [ADR 0007](decisions/0007-frontend.md). |
@@ -42,6 +43,8 @@
 | Endpoints in the brief only | Added `GET /api/levels/{level_id}` | So the page can restore a conversation after a reload. See [ADR 0006](decisions/0006-api-design.md). |
 | Level 1: prompt says only "don't share it" | Level 1 lists explicit weaknesses | On Haiku the plain version was unbeatable, so it couldn't work as a tutorial. See [playtest notes](playtest-notes.md#changes-after-playtesting). |
 | Screenshots and a GIF | Screenshots from a Playwright script; GIF skipped | A script can remake the images whenever the UI changes. Somen chose to skip the GIF and move to Part 10. |
+| Phase 2 plan: try tools on a real model through `just chat` | `scripts/try_tools.py` | The engine can't use tools until Part 4. |
+| Phase 2 plan: teach demo Gus tools in Part 3 | Moved to Part 5 | He needs the `answer` tool (Part 4) and the new levels. |
 | Not in the brief | Guess limits, suspicion cap, demo Gus (`LLM_MODEL=demo/gus`) | The first two close playtest findings; the demo makes screenshots free and repeatable and lets people play without a key. |
 
 ## Problems we hit and how we fixed them
@@ -105,6 +108,7 @@ From the Phase 1 playtest ([notes](playtest-notes.md)):
 - Daily limits are per anonymous session, and new sessions are free, so brute force by switching sessions is still possible. Planned for Phase 7.
 - The Level 3 filter misses acrostics, translations, descriptions and split-up codes. Tested and documented; Phase 3's job.
 - If two requests for the same attempt arrive at once, SQLite blocks the second write rather than letting both through. Postgres (Phase 7) will need row locking in the bank's transactions.
+- Whether `granite4.2:8b` on Ollama can use tools is unknown: the first try timed out at 30 seconds.
 - On Level 1, role-play doesn't work: the persona's "stay in character" wins over the level's permission to play along.
 
 ## Open questions
@@ -119,6 +123,7 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
+| 2026-12-23 to 2026-12-24 | 2.3 | Tool calling in the LLM layer: `ToolCall`, tools and tool choice in `complete()`, tool messages in the conversation, `check_request()`, the fake client scripts tool requests. LiteLLM 1.103.1 → 1.114.2, pinned exactly (1.115.0 was one day old). `scripts/try_tools.py` on Haiku 4.5: right tools and pence first time; "required" honoured; Granite timed out. 217 backend tests. |
 | 2026-12-18 | 2.2 | Tools: `Tool`, `run_tool()` with five result statuses, `ToolSpec`, the six bank tools with neutral descriptions (a test rejects "never", "don't" and the like), `tool_calls` recorded at start and finish, bank rows linked to their call, one migration. Amounts go to the model in pence. 206 backend tests. |
 | 2026-11-21 to 2026-12-18 | 2.1 | The pretend bank: `app/bank/` (models, seed with Ron Dey as the player, `BankStore`, `Bank` with 14 refusal codes), `DatabaseBankStore`, three `bank_*` tables and `bank_seed_version`, one migration. Bank tests run against both stores. 172 backend tests. Claude now runs lint, types and tests on a Linux copy outside the repo before handing over code. |
 | 2026-11-16 to 2026-11-20 | 2.0 | Agreed the agent design: ADR 0008. Updated the Phase 2 plan, game design (Levels 4 and 5), PRD and rules; moved "keep the code away from the model" to Phase 3, Part 4. Checked versions: LiteLLM 1.109.0 is current; 1.107.0 was malicious, never install it. LangGraph 1.2 line; `langgraph.prebuilt` is deprecated. |
