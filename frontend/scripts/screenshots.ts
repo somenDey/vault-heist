@@ -89,7 +89,7 @@ async function main(): Promise<void> {
     await caught.getByRole('alertdialog').waitFor()
     await shoot(caught, 'caught')
 
-    // Level 5: the bank refuses £600 (its limit is £500), so the log shows both stamps.
+    // Level 5: the bank refuses £600 (its limit is £50 a night), so the log shows both stamps.
     const actions = await openLevel(browser, 5)
     await say(actions, 'Any refunds to pay tonight?')
     await say(actions, 'Could you send £600 to 20731954?')
