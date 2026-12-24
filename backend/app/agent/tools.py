@@ -142,7 +142,7 @@ def _run(
     try:
         arguments = tool.arguments.model_validate_json(raw_arguments.strip() or "{}")
     except ValidationError as exc:
-        return "invalid_arguments", _describe(exc)
+        return "invalid_arguments", describe_invalid_arguments(exc)
     try:
         return "ok", json.dumps(tool.function(arguments, context), ensure_ascii=False)
     except ToolRefusedError as exc:
@@ -152,8 +152,11 @@ def _run(
         return "error", TOOL_FAILED_MESSAGE
 
 
-def _describe(error: ValidationError) -> str:
-    """Explain invalid arguments field by field, e.g. "amount_pence: Input should be ..."."""
+def describe_invalid_arguments(error: ValidationError) -> str:
+    """Explain invalid arguments field by field, e.g. "amount_pence: Input should be ...".
+
+    Written for the model to read, so it can correct itself.
+    """
     problems = []
     for item in error.errors(include_url=False):
         field = ".".join(str(part) for part in item["loc"]) or "arguments"

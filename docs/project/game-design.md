@@ -82,6 +82,8 @@ API calls cost money, and the code list is public, so these limits apply from da
 | Messages per session per day | `MAX_MESSAGES_PER_SESSION_PER_DAY` | 200, counted from midnight UTC across all levels and attempts |
 | Wrong guesses per level attempt | `MAX_WRONG_GUESSES_PER_ATTEMPT` | 5; the last one gets the player caught |
 | Wrong guesses per session per day | `MAX_WRONG_GUESSES_PER_SESSION_PER_DAY` | 20, counted like the daily messages |
+| Model calls per message, on levels where Gus has tools | `AGENT_MAX_STEPS` | 6. When reached, Gus gives a safe reply; anything he already did stands |
+| Cost per message, on levels where Gus has tools | `AGENT_MAX_COST_USD` | $0.02, checked before each model call |
 
 A message that breaks a limit is refused before any model call, so it costs nothing.
 

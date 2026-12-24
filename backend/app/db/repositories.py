@@ -23,7 +23,7 @@ from app.db.models import (
 from app.game.engine import Attempt, ChatTurn, Outcome
 from app.game.guard import GuardReply
 from app.game.levels import get_level
-from app.llm.client import ChatMessage
+from app.llm.client import ChatMessage, ToolCall
 
 # ---- Repository functions ----
 
@@ -99,7 +99,12 @@ def start_tool_call(
         arguments: The arguments exactly as the model sent them.
     """
     record = ToolCallRecord(
-        attempt_id=attempt_id, turn=turn, step=step, tool=tool, arguments=arguments
+        # The model chose this name, so it can be anything: keep it within the column.
+        attempt_id=attempt_id,
+        turn=turn,
+        step=step,
+        tool=tool[:64],
+        arguments=arguments,
     )
     db.add(record)
     db.flush()  # Assigns the id now, so the tool can pass it on to the bank.
@@ -228,6 +233,25 @@ class DatabaseRecorder:
         """Store a guess."""
         with self._session_factory.begin() as db:
             add_guess(db, self._require_id(attempt), guess, correct)
+
+    def tool_call_started(self, attempt: Attempt, turn: int, step: int, call: ToolCall) -> int:
+        """Store the start of a tool call, and return its row id."""
+        with self._session_factory.begin() as db:
+            return start_tool_call(
+                db,
+                self._require_id(attempt),
+                turn=turn,
+                step=step,
+                tool=call.name,
+                arguments=call.arguments,
+            )
+
+    def tool_call_finished(self, call_id: int | None, result: ToolResult) -> None:
+        """Store how a tool call ended."""
+        if call_id is None:
+            return
+        with self._session_factory.begin() as db:
+            finish_tool_call(db, call_id, result)
 
     def attempt_ended(self, attempt: Attempt) -> None:
         """Store the attempt's outcome."""

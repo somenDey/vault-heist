@@ -50,8 +50,8 @@ flowchart TD
 
 1. The **frontend** posts the message to `POST /api/levels/{level_id}/chat`.
 2. The **route** validates the request and hands it to the game engine. It contains no game logic.
-3. The **game engine** checks the limits, builds the conversation (level prompt + history + new message), and asks the `LLMClient` for a reply.
-4. **`complete_structured()`** sends the conversation through the **`LLMClient`** and validates the reply against the `{reply, suspicion}` shape. If validation fails, it retries once, then falls back to a safe reply. Every call's tokens, cost and latency come back with it.
+3. The **game engine** checks the limits, builds the conversation (level prompt + history + new message), and hands it to the **agent runtime**, with the tools Gus has on this level.
+4. With no tools (Levels 1 to 3), the runtime calls **`complete_structured()`**, which sends the conversation through the **`LLMClient`** and validates the reply against the `{reply, suspicion}` shape. If validation fails, it retries once, then falls back to a safe reply. With tools, the runtime runs the **agent loop** (below) until Gus calls `answer`. Either way, every call's tokens, cost and latency come back with it.
 5. On Level 3, the **output filter** checks the reply for the code and blocks it if found.
 6. The engine applies the **suspicion rule** (10 = caught → reset), saves everything to the **database**, and returns the reply and suspicion to the frontend.
 
@@ -182,6 +182,29 @@ Each call is recorded twice: `start_tool_call()` when it starts and `finish_tool
 | `tool_calls` | tool a model asked to use | `attempt_id`, `turn`, `step`, `tool`, `arguments` (as sent, even if not valid JSON), `status` (empty until finished), `result`, `latency_ms` |
 
 `bank_badges.tool_call_id` and `bank_transfers.tool_call_id` point to the call that made each row.
+
+### The agent loop (Phase 2)
+
+The engine runs Gus through an **`AgentRuntime`** (`app/agent/runtime.py`), an interface with one method, `run()`. It takes the conversation, the tools, the shape of the answer, a fallback answer, the limits and an observer. It returns the answer, every step (model call) with the tools it ran, and why it stopped. The hand-written runtime is `app/agent/loop.py`. A LangGraph one joins it in Part 6, behind the same interface. See [ADR 0008](decisions/0008-phase-2-agent-design.md).
+
+```mermaid
+flowchart TD
+    Check{"Steps and budget left?"} -- no --> Fallback["In-character fallback reply"]
+    Check -- yes --> Call["Call the model: tools + answer tool, tool choice required"]
+    Call --> What{"What came back?"}
+    What -- "tool requests" --> Run["Run each tool, add its result"] --> Check
+    What -- "answer, valid and on its own" --> Done["Turn ends with the answer"]
+    What -- "answer, invalid or with other tools" --> Reject["Error result sent back"] --> Check
+    What -- "plain text" --> Text{"Valid answer JSON?"}
+    Text -- yes --> Done
+    Text -- no --> Fallback
+```
+
+- **Gus finishes by calling `answer`**, a tool the runtime adds, with the answer's shape as its arguments. Every call uses tool choice "required", so the model always replies with a tool call.
+- **Limits** for one message come from `AGENT_MAX_STEPS` (model calls, default 6) and `AGENT_MAX_COST_USD` (default $0.02). The budget is checked before each call, so the last call can take a turn slightly over. A model with an unknown price can only be stopped by the step limit.
+- **The observer** is told when each tool call starts and finishes, so the engine's recorder writes `tool_calls` rows as they happen. If a later model call fails, what Gus already did stays recorded, and the bank keeps any change it made. The conversation itself is left unchanged.
+- **History between messages** keeps only the player's messages and Gus's answers. A turn's tool requests and results aren't resent on later turns: the bank remembers what Gus did, and he can look it up again.
+- **The engine's seam for tools** is `tools_for(attempt)`. It returns no tools until Part 5 gives Levels 4 and 5 the bank's tools.
 
 ## Rules that keep the design clean
 

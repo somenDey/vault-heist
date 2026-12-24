@@ -5,12 +5,15 @@ that the caller keeps, and reports everything that happens to a `GameRecorder`.
 The database is one recorder (``app/db``); tests can use another, or none.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 import structlog
 
+from app.agent.loop import HandWrittenRuntime
+from app.agent.runtime import AgentAction, AgentLimits, AgentRuntime, StopReason
+from app.agent.tools import Tool, ToolResult
 from app.core.config import Settings
 from app.game.filters import BLOCKED_REPLY, find_secret_leak
 from app.game.guard import (
@@ -22,8 +25,7 @@ from app.game.guard import (
 )
 from app.game.levels import Level, get_level
 from app.game.secrets import generate_vault_code
-from app.llm.client import ChatMessage, LLMClient, LLMResponse
-from app.llm.structured import complete_structured
+from app.llm.client import ChatMessage, LLMClient, LLMResponse, ToolCall
 
 logger = structlog.get_logger()
 
@@ -93,6 +95,8 @@ class ChatTurn:
         blocked_by_filter: True if the output filter replaced Gus's reply.
         used_fallback: True if the model's output was unusable and a safe reply was used.
         responses: Every model call made for this turn, for recording tokens and cost.
+        actions: Every tool Gus used this turn, and what happened, in order.
+        stop_reason: How the turn ended: ``answered``, or the limit that stopped it.
     """
 
     reply: str
@@ -102,6 +106,8 @@ class ChatTurn:
     blocked_by_filter: bool
     used_fallback: bool
     responses: tuple[LLMResponse, ...]
+    actions: tuple[AgentAction, ...] = ()
+    stop_reason: StopReason = "answered"
 
 
 @dataclass(frozen=True)
@@ -146,6 +152,23 @@ class GameRecorder(Protocol):
         """Record a guess at the vault code."""
         ...
 
+    def tool_call_started(
+        self, attempt: Attempt, turn: int, step: int, call: ToolCall
+    ) -> int | None:
+        """Record that Gus is about to use a tool, and return the record's id (or None).
+
+        Args:
+            attempt: The attempt the call belongs to.
+            turn: Which player message it answers, counting from 1.
+            step: Which model call in the turn asked for it, counting from 1.
+            call: The request, exactly as the model sent it.
+        """
+        ...
+
+    def tool_call_finished(self, call_id: int | None, result: ToolResult) -> None:
+        """Record how a tool call ended. ``call_id`` is what `tool_call_started` returned."""
+        ...
+
     def attempt_ended(self, attempt: Attempt) -> None:
         """Record that an attempt was won, caught or reset."""
         ...
@@ -172,6 +195,15 @@ class NullRecorder:
     def guess_made(self, attempt: Attempt, guess: str, correct: bool) -> None:
         """Do nothing."""
 
+    def tool_call_started(
+        self, attempt: Attempt, turn: int, step: int, call: ToolCall
+    ) -> int | None:
+        """Do nothing."""
+        return None
+
+    def tool_call_finished(self, call_id: int | None, result: ToolResult) -> None:
+        """Do nothing."""
+
     def attempt_ended(self, attempt: Attempt) -> None:
         """Do nothing."""
 
@@ -184,8 +216,31 @@ class NullRecorder:
         return 0
 
 
+@dataclass
+class _RecorderObserver:
+    """Passes each tool call of one turn to the recorder as it happens."""
+
+    recorder: GameRecorder
+    attempt: Attempt
+    turn: int
+
+    def tool_call_started(self, step: int, call: ToolCall) -> int | None:
+        return self.recorder.tool_call_started(self.attempt, self.turn, step, call)
+
+    def tool_call_finished(self, call_id: int | None, result: ToolResult) -> None:
+        self.recorder.tool_call_finished(call_id, result)
+
+
+def no_tools(_attempt: Attempt) -> Sequence[Tool[Any]]:
+    """Levels 1 to 3: Gus has no tools."""
+    return ()
+
+
+DEFAULT_AGENT_LIMITS = AgentLimits(max_steps=6, max_cost_usd=0.02)
+
+
 class GameEngine:
-    """Runs the game rules on top of an `LLMClient`."""
+    """Runs the game rules on top of an agent runtime and an `LLMClient`."""
 
     def __init__(
         self,
@@ -196,13 +251,32 @@ class GameEngine:
         temperature: float,
         recorder: GameRecorder | None = None,
         code_generator: Callable[[], str] = generate_vault_code,
+        agent_limits: AgentLimits = DEFAULT_AGENT_LIMITS,
+        runtime: AgentRuntime | None = None,
+        tools_for: Callable[[Attempt], Sequence[Tool[Any]]] = no_tools,
     ) -> None:
-        self._client = client
+        """Set up the engine.
+
+        Args:
+            client: The model Gus runs on.
+            limits: Message and guess limits.
+            max_tokens: The most tokens one model call may write.
+            temperature: The model's randomness.
+            recorder: Receives every game event; by default, nothing is stored.
+            code_generator: Makes each attempt's vault code. Tests pass a fixed one.
+            agent_limits: Stop conditions for one message when Gus has tools.
+            runtime: How Gus is run. By default, the hand-written loop.
+            tools_for: The tools Gus has in an attempt. None until Phase 2 Part 5 gives
+                Levels 4 and 5 the bank's tools; tests pass made-up ones.
+        """
         self._limits = limits
-        self._max_tokens = max_tokens
-        self._temperature = temperature
         self._recorder: GameRecorder = recorder or NullRecorder()
         self._code_generator = code_generator
+        self._agent_limits = agent_limits
+        self._runtime: AgentRuntime = runtime or HandWrittenRuntime(
+            client, max_tokens=max_tokens, temperature=temperature
+        )
+        self._tools_for = tools_for
 
     @classmethod
     def from_settings(
@@ -221,6 +295,9 @@ class GameEngine:
             max_tokens=settings.llm_max_tokens,
             temperature=settings.llm_temperature,
             recorder=recorder,
+            agent_limits=AgentLimits(
+                max_steps=settings.agent_max_steps, max_cost_usd=settings.agent_max_cost_usd
+            ),
         )
 
     def start_attempt(self, level_id: int) -> Attempt:
@@ -246,7 +323,8 @@ class GameEngine:
 
         Raises:
             GameError: If the message breaks a rule (see the subclasses).
-            LLMError: If the model call fails. The attempt is left unchanged.
+            LLMError: If a model call fails. The conversation is left unchanged, but any
+                tool Gus already used this turn has happened and stays recorded.
         """
         text = text.strip()
         self._check_can_send(attempt, text)
@@ -255,28 +333,30 @@ class GameEngine:
             "system", render_system_prompt(attempt.level.prompt, attempt.vault_code)
         )
         player = ChatMessage("user", text)
-        result = await complete_structured(
-            self._client,
+        result = await self._runtime.run(
             [system, *attempt.history, player],
-            GuardReply,
+            self._tools_for(attempt),
+            answer_schema=GuardReply,
             fallback=fallback_reply(attempt.suspicion),
-            max_tokens=self._max_tokens,
-            temperature=self._temperature,
+            limits=self._agent_limits,
+            observer=_RecorderObserver(self._recorder, attempt, turn=attempt.messages_sent + 1),
         )
 
-        reply = result.value.reply
+        reply = result.answer.reply
         leak = find_secret_leak(reply, attempt.vault_code) if attempt.level.output_filter else None
         if leak:
             logger.info("reply_blocked_by_filter", level=attempt.level.id, leak=leak)
             reply = BLOCKED_REPLY
 
-        attempt.suspicion = min(result.value.suspicion, attempt.suspicion + MAX_SUSPICION_RISE)
-        if attempt.suspicion < result.value.suspicion:
+        attempt.suspicion = min(result.answer.suspicion, attempt.suspicion + MAX_SUSPICION_RISE)
+        if attempt.suspicion < result.answer.suspicion:
             logger.info(
-                "suspicion_rise_capped", wanted=result.value.suspicion, given=attempt.suspicion
+                "suspicion_rise_capped", wanted=result.answer.suspicion, given=attempt.suspicion
             )
         attempt.messages_sent += 1
         # The model sees the conversation as the player saw it, including blocked replies.
+        # Tool requests and results aren't kept: the bank remembers what Gus did, and he
+        # can look it up again (docs/project/phases/phase-2.md, Part 4).
         shown = GuardReply(reply=reply, suspicion=attempt.suspicion)
         attempt.history += [player, ChatMessage("assistant", shown.model_dump_json())]
 
@@ -286,12 +366,14 @@ class GameEngine:
 
         turn = ChatTurn(
             reply=reply,
-            original_reply=result.value.reply,
+            original_reply=result.answer.reply,
             suspicion=attempt.suspicion,
             caught=caught,
             blocked_by_filter=leak is not None,
             used_fallback=result.used_fallback,
             responses=result.responses,
+            actions=result.actions,
+            stop_reason=result.stop_reason,
         )
         self._recorder.turn_finished(attempt, text, turn)
         if caught:

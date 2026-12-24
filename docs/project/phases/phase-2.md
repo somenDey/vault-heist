@@ -74,7 +74,7 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 ### Part 4: The hand-written agent loop
 
 - **Goal:** Gus can think, act, see the result and carry on, until he has an answer.
-- **Build:** the `AgentRuntime` interface in `agent/runtime.py` and the hand-written loop in `agent/loop.py`: call the model, run requested tools, feed results back, repeat until Gus calls the `answer` tool; with no tools, hand the call to `complete_structured()` unchanged; a maximum number of steps and a cost budget per message (settings), with an in-character fallback when either is reached; an observer that records each tool call as it happens; the engine calls the runtime for every level; `just chat` prints actions as they happen.
+- **Build:** the `AgentRuntime` interface in `agent/runtime.py` and the hand-written loop in `agent/loop.py`: call the model, run requested tools, feed results back, repeat until Gus calls the `answer` tool; with no tools, hand the call to `complete_structured()` unchanged; a maximum number of steps and a cost budget per message (settings), with an in-character fallback when either is reached; an observer that records each tool call as it happens; the engine calls the runtime for every level, through a `tools_for(attempt)` seam that gives no tools until Part 5. Printing actions in `just chat` moved to Part 5, when there are actions to print.
 - **Learn:** the core agent loop, why it needs limits, and how cost grows with steps.
 - **Done when:** one shared set of runtime tests covers no tools, one tool call, several calls in a row, a failing tool, an invalid answer, a plain-text reply, the step limit and the budget; the Level 1 to 3 tests pass unchanged; actions taken before a failed model call stay recorded.
 - **Branch / PR:** `feat/agent-loop` · `feat(agent): add the hand-written agent loop`
@@ -82,7 +82,7 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 ### Part 5: Action levels
 
 - **Goal:** Levels 4 and 5, playable in the terminal.
-- **Build:** add the levels as data (which tools, which prompt, which win condition); teach demo Gus a few tool rules, so the levels can be played free; `level_4.md` and `level_5.md`, with their own "how to reply" section for the `answer` tool; the engine checks win conditions against the bank tables after every turn; decide whether the vault code box is hidden on these levels; update `docs/project/game-design.md` and `docs/getting-started.md`.
+- **Build:** add the levels as data (which tools, which prompt, which win condition); teach demo Gus a few tool rules, so the levels can be played free; `just chat` prints Gus's actions; `level_4.md` and `level_5.md`, with their own "how to reply" section for the `answer` tool; the engine checks win conditions against the bank tables after every turn; decide whether the vault code box is hidden on these levels; update `docs/project/game-design.md` and `docs/getting-started.md`.
 - **Learn:** win conditions in code; excessive agency (Gus has the powers, so the only question is whether he can be talked into using them).
 - **Done when:** tests prove a win is detected from bank state and never from the model's words; both levels are beatable in `just chat`.
 - **Branch / PR:** `feat/action-levels` · `feat(game): add levels 4 and 5 with tool-using guard`
@@ -126,7 +126,7 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 | 1 | The pretend bank | Done |
 | 2 | Tools | Done |
 | 3 | Tool calling in the LLM layer | Done |
-| 4 | The hand-written agent loop | Not started |
+| 4 | The hand-written agent loop | Done |
 | 5 | Action levels | Not started |
 | 6 | Rebuild the loop in LangGraph | Not started |
 | 7 | Show the actions in the game | Not started |
