@@ -78,6 +78,10 @@ class ChatResponse(BaseModel):
     reply: str
     suspicion: int
     caught: bool = Field(description="Gus called security: the attempt is over.")
+    won: bool = Field(
+        default=False,
+        description="Gus did what the level needed (Levels 4 and 5): the level is cleared.",
+    )
     blocked_by_filter: bool
     messages_left: int
 

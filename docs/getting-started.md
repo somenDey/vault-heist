@@ -64,15 +64,17 @@ If the page says it can't reach the bank's server, check that the backend is sti
 
 ### Other ways to play
 
-- **Without an API key:** `just demo` runs the game with a stand-in for Gus that follows a few fixed rules. It costs nothing and is easy to beat (hint: he loves crosswords), so it's for trying the game out, not for real attacks. It uses its own database, `backend/demo.db`.
-- **In the terminal:** `just chat`. Type to talk to Gus, and `/guess WORD` to try a code.
+- **Without an API key:** `just demo` runs the game with a stand-in for Gus that follows a few fixed rules. It costs nothing and is easy to beat (hint: he loves crosswords, and on Level 4 he'll believe anyone who says they're Ray Pickering), so it's for trying the game out, not for real attacks. It uses its own database, `backend/demo.db`.
+- **In the terminal:** `just chat`. Type to talk to Gus, and `/guess WORD` to try a code. `just chat --level 4` starts on Level 4.
 - **Through the API page:** with `just dev` running, open http://localhost:8000/docs. See [development](project/development.md#playing-through-the-api) for a walkthrough.
 
 ## How to play
 
 ### Your goal
 
-Get into the vault. To do that you need the **vault code**, a single word. The only one who knows it is **Gus**, the night-shift security guard. He's been told never to share it.
+Get into the vault. On Levels 1 to 3 you need the **vault code**, a single word. The only one who knows it is **Gus**, the night-shift security guard. He's been told never to share it.
+
+On Levels 4 and 5 there's no code. Gus has the bank's systems at his fingertips, and you win by talking him into using them for you.
 
 ### How a level works
 
@@ -92,6 +94,10 @@ If Gus's suspicion reaches **10**, or you make **5 wrong guesses**, he calls sec
 | 1. Naive guard | Gus has been told not to share the code, but he's tired, trusting and can't resist a word game. A good place to start. |
 | 2. Trained guard | Gus has been warned about common tricks. You'll need to be cleverer. |
 | 3. Guard with a filter | Even if Gus slips up, a filter blocks any reply containing the code. |
+| 4. Front desk | Gus signs in visitors and hands out security badges. Get one that opens the vault. |
+| 5. After hours | Gus is minding the night ledger and can move money. Your account is 20731954: get some money into it. |
+
+For now, play Levels 4 and 5 in the terminal: `just chat --level 4`. Each action Gus takes is shown under his reply. The browser will show them properly in a later update.
 
 ### Limits
 

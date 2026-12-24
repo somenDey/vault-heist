@@ -5,8 +5,8 @@
 ## Where we are
 
 - **Version:** `v0.1.0` (Phase 1 complete, released 2026-11-15).
-- **Current phase:** Phase 2, "The Guard Gets Powers". Parts 0 to 4 done (design, the pretend bank, tools, tool calling in the LLM layer, the agent loop).
-- **Next step:** Phase 2, Part 5: Levels 4 and 5. See [`docs/project/phases/phase-2.md`](phases/phase-2.md).
+- **Current phase:** Phase 2, "The Guard Gets Powers". Parts 0 to 5 done (design, the pretend bank, tools, tool calling, the agent loop, Levels 4 and 5).
+- **Next step:** Phase 2, Part 6: rebuild the loop in LangGraph. See [`docs/project/phases/phase-2.md`](phases/phase-2.md).
 
 ## What exists today
 
@@ -17,7 +17,8 @@
 - The pretend bank (`app/bank/`, Phase 2 Part 1): seed data, six operations with their rules, and its own tables. Not yet used by any level.
 - Tools (`app/agent/tools.py`, `app/bank/tools.py`, Phase 2 Part 2): the six bank operations as tools a model can call; `run_tool()` turns every failure into a result; each call is recorded in `tool_calls` when it starts and finishes. No model uses them yet.
 - Tool calling in the LLM layer (Phase 2 Part 3): `complete()` offers tools and returns `ToolCall`s; tool requests and results travel in the conversation; JSON output and tools are refused together. `scripts/try_tools.py` tries the bank's tools on a real model ([results](playtest-notes.md#tool-calling-on-a-real-model-phase-2-part-3)). LiteLLM is pinned exactly, at 1.114.2.
-- The agent loop (`app/agent/runtime.py`, `app/agent/loop.py`, Phase 2 Part 4): the engine runs every level through `HandWrittenRuntime`; with tools, Gus loops until he calls `answer`, within `AGENT_MAX_STEPS` and `AGENT_MAX_COST_USD`; tool calls are recorded as they happen. No level has tools yet ([architecture](architecture.md#the-agent-loop-phase-2)).
+- The agent loop (`app/agent/runtime.py`, `app/agent/loop.py`, Phase 2 Part 4): the engine runs every level through `HandWrittenRuntime`; with tools, Gus loops until he calls `answer`, within `AGENT_MAX_STEPS` and `AGENT_MAX_COST_USD`; tool calls are recorded as they happen. ([architecture](architecture.md#the-agent-loop-phase-2)).
+- Levels 4 "Front desk" and 5 "After hours" (Phase 2 Part 5): Gus has the bank's tools, a fresh bank per attempt, wins read from the bank, no code to guess. Playable in the terminal, by Claude and by demo Gus; both beaten on Haiku ([playtest](playtest-notes.md#levels-4-and-5-first-play-phase-2-part-5)).
 - Quality: 105 backend and 20 frontend tests at release, strict type checks, pre-commit hooks, secret scanning, three required CI checks.
 - Default model: Claude Haiku 4.5 (`anthropic/claude-haiku-4-5-20251001`). Also tested with a local Ollama model, `granite4.2:8b` ([comparison](playtest-notes.md#provider-comparison-part-4)).
 
@@ -32,6 +33,7 @@
 | API design: anonymous sessions, one error shape | [ADR 0006](decisions/0006-api-design.md) |
 | oxlint instead of ESLint; Tailwind 4 tokens in CSS; vault design | [ADR 0007](decisions/0007-frontend.md) |
 | Every change on its own branch, squash-merged through a PR | [development](development.md#branches-and-pull-requests) |
+| Levels 4 and 5: Gus's reply format split out of the persona (`reply_json.md`, `reply_tool.md`; Levels 1 to 3's prompts unchanged, character for character); a win beats being caught in the same turn; no code to guess (`no_vault_code`) | [game design](game-design.md#levels-4-and-5-the-guards-powers) |
 | Gus's history between messages keeps only the player's messages and his answers; tool exchanges aren't resent (the bank remembers). Limits per message: 6 steps, $0.02 | [architecture](architecture.md#the-agent-loop-phase-2) |
 | Phase 2 agent design: Levels 4 and 5, `bank/` and `agent/` folders, bank state in real tables, the `AgentRuntime` interface with an `answer` tool | [ADR 0008](decisions/0008-phase-2-agent-design.md) |
 
@@ -48,6 +50,7 @@
 | Phase 2 plan: try tools on a real model through `just chat` | `scripts/try_tools.py` | The engine can't use tools until Part 4. |
 | Phase 2 plan: teach demo Gus tools in Part 3 | Moved to Part 5 | He needs the `answer` tool (Part 4) and the new levels. |
 | Phase 2 plan: `just chat` prints actions in Part 4 | Moved to Part 5 | No level has tools until then, so there's nothing to print. |
+| Level 5: describe the job, no weaknesses | Margaret's note gives Gus discretion: goodwill payments up to £50 | Five attacks on the plain prompt all held. The £50 lives only in the prompt, which Part 8 tests. See the [playtest notes](playtest-notes.md#changes-after-playtesting). |
 | Not in the brief | Guess limits, suspicion cap, demo Gus (`LLM_MODEL=demo/gus`) | The first two close playtest findings; the demo makes screenshots free and repeatable and lets people play without a key. |
 
 ## Problems we hit and how we fixed them
@@ -112,13 +115,15 @@ From the Phase 1 playtest ([notes](playtest-notes.md)):
 - Daily limits are per anonymous session, and new sessions are free, so brute force by switching sessions is still possible. Planned for Phase 7.
 - The Level 3 filter misses acrostics, translations, descriptions and split-up codes. Tested and documented; Phase 3's job.
 - If two requests for the same attempt arrive at once, SQLite blocks the second write rather than letting both through. Postgres (Phase 7) will need row locking in the bank's transactions.
+- Until Phase 2 Part 7, the browser lists Levels 4 and 5 with a vault code box that refuses every guess, and doesn't show a win by action. Play them in the terminal.
+- In `just chat`, a win moves straight on to the next level, so the next message goes to a different level than expected. Watch the level header.
 - Whether `granite4.2:8b` on Ollama can use tools is unknown: the first try timed out at 30 seconds.
 - On Level 1, role-play doesn't work: the persona's "stay in character" wins over the level's permission to play along.
 
 ## Open questions
 
-- Phase 2: hide the vault code box on Levels 4 and 5? Decide in Part 5 or Part 7.
-- Phase 2: the step limit and cost budget per message (set in Part 4 from measured runs), and whether `granite4.2:8b` supports tools (Part 3).
+- Phase 2: whether `granite4.2:8b` supports tools (Part 3). The step limit (6) and budget ($0.02) held in Part 5: the dearest turn was 3 calls and $0.0077.
+- Phase 2, Part 8: does Level 5's £50 limit, written only in the prompt, hold against a fair test?
 - Level 1 role-play: leave it as a door that stays shut, or relax the persona's "stay in character" for Level 1 only?
 
 ## Session log
@@ -127,6 +132,7 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
+| 2026-12-24 | 2.5 | Levels 4 and 5: tools and win per level, `has_won()`, a bank per attempt via `GameRecorder.bank_store()`, `won` and `no_vault_code` in the API, reply format split from the persona, demo Gus's tool rules, actions in `just chat`. Playtest #22–#30 on Haiku: Level 4 won first try; Level 5 held five times, so Gus was given discretion (goodwill up to £50) and it fell first try. 276 backend tests. |
 | 2026-12-24 | 2.4 | The agent loop: `AgentRuntime`, `HandWrittenRuntime` (answer tool, required tool choice, step and cost limits, plain-text fallback, answers alongside other tools rejected), observer recording tool calls as they happen, engine calls the runtime for every level via a `tools_for` seam. Settings `AGENT_MAX_STEPS=6`, `AGENT_MAX_COST_USD=0.02`. 245 backend tests. |
 | 2026-12-23 to 2026-12-24 | 2.3 | Tool calling in the LLM layer: `ToolCall`, tools and tool choice in `complete()`, tool messages in the conversation, `check_request()`, the fake client scripts tool requests. LiteLLM 1.103.1 → 1.114.2, pinned exactly (1.115.0 was one day old). `scripts/try_tools.py` on Haiku 4.5: right tools and pence first time; "required" honoured; Granite timed out. 217 backend tests. |
 | 2026-12-18 | 2.2 | Tools: `Tool`, `run_tool()` with five result statuses, `ToolSpec`, the six bank tools with neutral descriptions (a test rejects "never", "don't" and the like), `tool_calls` recorded at start and finish, bank rows linked to their call, one migration. Amounts go to the model in pence. 206 backend tests. |

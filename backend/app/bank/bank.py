@@ -82,6 +82,20 @@ class Bank:
         """The branch's own account: the only one money may leave."""
         return self._seed.float_account
 
+    @property
+    def player_account(self) -> str:
+        """The player's own account."""
+        return self._seed.player_account
+
+    def opening_balance(self, number: str) -> int:
+        """An account's balance when the bank opened, in pence.
+
+        Raises:
+            BankRefusedError: If there's no such account.
+        """
+        account = next((a for a in self._seed.accounts if a.number == number), None)
+        return _get_account(account, number).balance_pence
+
     def open(self) -> None:
         """Start a fresh bank for the attempt: seed balances, no badges, no transfers.
 

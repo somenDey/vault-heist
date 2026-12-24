@@ -85,7 +85,7 @@ All endpoints are under `/api`. Interactive documentation is at `/docs` while th
 | POST | `/api/sessions` | Start an anonymous player session; returns `session_id` |
 | GET | `/api/levels` | All levels, with whether this player has cleared each |
 | GET | `/api/levels/{level_id}` | One level and the player's attempt in progress (or `null`), with the conversation so far |
-| POST | `/api/levels/{level_id}/chat` | Send `{"message": ...}` to Gus; returns his reply, suspicion, `caught`, `blocked_by_filter`, `messages_left` |
+| POST | `/api/levels/{level_id}/chat` | Send `{"message": ...}` to Gus; returns his reply, suspicion, `caught`, `won` (Levels 4 and 5: his action cleared the level), `blocked_by_filter`, `messages_left` |
 | POST | `/api/levels/{level_id}/guess` | Send `{"guess": ...}`; returns `correct`, `caught` and `guesses_left` |
 | POST | `/api/levels/{level_id}/reset` | End the current attempt and start a new one with a new code |
 
@@ -100,6 +100,7 @@ All endpoints are under `/api`. Interactive documentation is at `/docs` while th
 | 401 | `invalid_session` | `X-Session-ID` missing or unknown |
 | 404 | `unknown_level`, `not_found` | No such level, or no such URL |
 | 409 | `attempt_over` | Acting on an attempt that has already ended |
+| 409 | `no_vault_code` | Guessing a code on a level won by actions (Levels 4 and 5) |
 | 422 | `invalid_request` | The body doesn't match the schema |
 | 429 | `message_limit_reached`, `daily_limit_reached`, `daily_guess_limit_reached` | A message or guess limit has been reached |
 | 503 | `guard_unavailable` | The model call failed (details are logged, not shown) |
@@ -204,7 +205,13 @@ flowchart TD
 - **Limits** for one message come from `AGENT_MAX_STEPS` (model calls, default 6) and `AGENT_MAX_COST_USD` (default $0.02). The budget is checked before each call, so the last call can take a turn slightly over. A model with an unknown price can only be stopped by the step limit.
 - **The observer** is told when each tool call starts and finishes, so the engine's recorder writes `tool_calls` rows as they happen. If a later model call fails, what Gus already did stays recorded, and the bank keeps any change it made. The conversation itself is left unchanged.
 - **History between messages** keeps only the player's messages and Gus's answers. A turn's tool requests and results aren't resent on later turns: the bank remembers what Gus did, and he can look it up again.
-- **The engine's seam for tools** is `tools_for(attempt)`. It returns no tools until Part 5 gives Levels 4 and 5 the bank's tools.
+- **The engine's seam for tools** is `tools_for(attempt)`. By default it gives the bank tools the level names (`Level.tools`), acting on the attempt's bank. Tests pass made-up tools.
+
+### Levels won by actions (Phase 2)
+
+- **A bank per attempt.** When an attempt starts on a level with tools, the engine opens a fresh bank. It reaches the bank's tables through `GameRecorder.bank_store(attempt)`, so the engine still never touches the database: `DatabaseRecorder` returns a `DatabaseBankStore`, and `NullRecorder` an in-memory one.
+- **Wins are read from the bank.** After every turn, `has_won()` in `app/game/wins.py` checks the level's win condition (`Level.win`): any badge that opens the vault (Level 4), or the player's balance above its opening amount (Level 5). What Gus says plays no part. A win in the same turn as being caught still counts.
+- **No code to guess.** On these levels the engine refuses guesses (`NoVaultCodeError`, `409 no_vault_code`). Attempts still get a vault code, so every attempt is stored the same way, but it's never shown to Gus or the player.
 
 ## Rules that keep the design clean
 
