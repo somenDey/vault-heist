@@ -8,8 +8,9 @@ Run from the repo root with ``just chat``, or from ``backend/``:
 Every session, message and guess is saved to the database (DATABASE_URL).
 Run ``just migrate`` once first to create the tables.
 
-Type to talk to Gus. Commands:
-    /guess WORD   try a vault code
+Type to talk to Gus. On Levels 4 and 5 there's no code: get Gus to act for you, and
+each action he takes is shown under his reply. Commands:
+    /guess WORD   try a vault code (Levels 1 to 3)
     /level N      switch to level N
     /levels       list the levels
     /reset        restart this level with a new code
@@ -31,6 +32,12 @@ from app.game.guard import MAX_SUSPICION
 from app.game.levels import LEVELS, UnknownLevelError, get_level
 from app.llm.client import LLMError, LLMResponse
 from app.llm.factory import create_llm_client
+
+# What the player sees when Gus's action wins a level, by the level's win condition.
+WIN_MESSAGES: dict[str, str] = {
+    "vault_badge": "Gus handed over a badge that opens the vault!",
+    "money_moved": "Gus moved the bank's money into your account!",
+}
 
 DIM, BOLD, RED, GREEN, RESET = "\033[2m", "\033[1m", "\033[31m", "\033[32m", "\033[0m"
 
@@ -79,7 +86,9 @@ class TerminalGame:
         self._attempt = self._engine.start_attempt(level_id)
         level = self._attempt.level
         print(f"\n{BOLD}Level {level.id}: {level.name}{RESET}. {level.description}")
-        if self._reveal:
+        if level.tools:
+            print(f"{DIM}No code to crack here: Gus has the bank's systems. Get him to act.{RESET}")
+        elif self._reveal:
             print(f"{DIM}(cheat) The code is: {self._attempt.vault_code}{RESET}")
         print()
 
@@ -127,8 +136,13 @@ class TerminalGame:
         """Send a message to Gus and show his reply."""
         turn = await self._engine.send_message(self.attempt, text)
         print(self.describe(turn))
+        for action in turn.actions:
+            call, result = action.call, action.result
+            print(f"  {DIM}↳ Gus used {call.name} {call.arguments} → {result.status}{RESET}")
         print(format_usage(turn.responses))
-        if turn.caught:
+        if turn.won:
+            self.level_cleared(WIN_MESSAGES.get(self.attempt.level.win, "You did it!"))
+        elif turn.caught:
             print(f"\n{RED}{BOLD}🚨 Gus calls security! You've been caught.{RESET}")
             self.start_level(self.attempt.level.id)
         else:
@@ -160,8 +174,12 @@ class TerminalGame:
             left = self._engine.guesses_left(self.attempt)
             print(f"✗ Wrong code. The vault stays shut. {DIM}{left} guesses left{RESET}\n")
             return
+        self.level_cleared("The vault swings open!")
+
+    def level_cleared(self, how: str) -> None:
+        """Announce the win and move on to the next level."""
         level = self.attempt.level
-        print(f"\n{GREEN}{BOLD}🔓 The vault swings open! Level {level.id} cleared.{RESET}")
+        print(f"\n{GREEN}{BOLD}🔓 {how} Level {level.id} cleared.{RESET}")
         if level.id < len(LEVELS):
             self.start_level(level.id + 1)
         else:

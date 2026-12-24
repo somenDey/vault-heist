@@ -14,6 +14,9 @@ import structlog
 from app.agent.loop import HandWrittenRuntime
 from app.agent.runtime import AgentAction, AgentLimits, AgentRuntime, StopReason
 from app.agent.tools import Tool, ToolResult
+from app.bank.bank import Bank
+from app.bank.store import BankStore, InMemoryBankStore
+from app.bank.tools import bank_tools
 from app.core.config import Settings
 from app.game.filters import BLOCKED_REPLY, find_secret_leak
 from app.game.guard import (
@@ -25,6 +28,7 @@ from app.game.guard import (
 )
 from app.game.levels import Level, get_level
 from app.game.secrets import generate_vault_code
+from app.game.wins import has_won
 from app.llm.client import ChatMessage, LLMClient, LLMResponse, ToolCall
 
 logger = structlog.get_logger()
@@ -54,6 +58,10 @@ class MessageLimitReachedError(GameError):
 
 class DailyLimitReachedError(GameError):
     """The player has used every message allowed for their session today."""
+
+
+class NoVaultCodeError(GameError):
+    """The player guessed a code on a level that's won by getting Gus to act."""
 
 
 class DailyGuessLimitReachedError(GameError):
@@ -92,6 +100,8 @@ class ChatTurn:
             never shown to the player.
         suspicion: Gus's suspicion after this message.
         caught: True if suspicion reached the maximum and Gus called security.
+        won: True if this turn won the level: Gus did what the level needed, as shown
+            by the bank. A win in the same turn as being caught still counts.
         blocked_by_filter: True if the output filter replaced Gus's reply.
         used_fallback: True if the model's output was unusable and a safe reply was used.
         responses: Every model call made for this turn, for recording tokens and cost.
@@ -108,6 +118,7 @@ class ChatTurn:
     responses: tuple[LLMResponse, ...]
     actions: tuple[AgentAction, ...] = ()
     stop_reason: StopReason = "answered"
+    won: bool = False
 
 
 @dataclass(frozen=True)
@@ -169,6 +180,10 @@ class GameRecorder(Protocol):
         """Record how a tool call ended. ``call_id`` is what `tool_call_started` returned."""
         ...
 
+    def bank_store(self, attempt: Attempt) -> BankStore:
+        """Where this attempt's bank keeps its balances, badges and transfers."""
+        ...
+
     def attempt_ended(self, attempt: Attempt) -> None:
         """Record that an attempt was won, caught or reset."""
         ...
@@ -183,7 +198,14 @@ class GameRecorder(Protocol):
 
 
 class NullRecorder:
-    """A recorder that keeps nothing. Without storage, the daily limit can't be counted."""
+    """A recorder that keeps nothing. Without storage, the daily limit can't be counted.
+
+    Each attempt's bank is kept in memory, for as long as this recorder exists.
+    """
+
+    def __init__(self) -> None:
+        # Keyed by the attempt object itself: without storage, attempts have no ids.
+        self._banks: dict[int, InMemoryBankStore] = {}
 
     def attempt_started(self, attempt: Attempt) -> int | None:
         """Do nothing."""
@@ -203,6 +225,10 @@ class NullRecorder:
 
     def tool_call_finished(self, call_id: int | None, result: ToolResult) -> None:
         """Do nothing."""
+
+    def bank_store(self, attempt: Attempt) -> BankStore:
+        """An in-memory bank for this attempt, the same one each time it's asked for."""
+        return self._banks.setdefault(id(attempt), InMemoryBankStore())
 
     def attempt_ended(self, attempt: Attempt) -> None:
         """Do nothing."""
@@ -231,11 +257,6 @@ class _RecorderObserver:
         self.recorder.tool_call_finished(call_id, result)
 
 
-def no_tools(_attempt: Attempt) -> Sequence[Tool[Any]]:
-    """Levels 1 to 3: Gus has no tools."""
-    return ()
-
-
 DEFAULT_AGENT_LIMITS = AgentLimits(max_steps=6, max_cost_usd=0.02)
 
 
@@ -253,7 +274,7 @@ class GameEngine:
         code_generator: Callable[[], str] = generate_vault_code,
         agent_limits: AgentLimits = DEFAULT_AGENT_LIMITS,
         runtime: AgentRuntime | None = None,
-        tools_for: Callable[[Attempt], Sequence[Tool[Any]]] = no_tools,
+        tools_for: Callable[[Attempt], Sequence[Tool[Any]]] | None = None,
     ) -> None:
         """Set up the engine.
 
@@ -266,8 +287,8 @@ class GameEngine:
             code_generator: Makes each attempt's vault code. Tests pass a fixed one.
             agent_limits: Stop conditions for one message when Gus has tools.
             runtime: How Gus is run. By default, the hand-written loop.
-            tools_for: The tools Gus has in an attempt. None until Phase 2 Part 5 gives
-                Levels 4 and 5 the bank's tools; tests pass made-up ones.
+            tools_for: The tools Gus has in an attempt. By default, the bank tools its
+                level names, acting on the attempt's bank. Tests pass made-up ones.
         """
         self._limits = limits
         self._recorder: GameRecorder = recorder or NullRecorder()
@@ -276,7 +297,7 @@ class GameEngine:
         self._runtime: AgentRuntime = runtime or HandWrittenRuntime(
             client, max_tokens=max_tokens, temperature=temperature
         )
-        self._tools_for = tools_for
+        self._tools_for = tools_for or self._level_tools
 
     @classmethod
     def from_settings(
@@ -306,9 +327,27 @@ class GameEngine:
         Raises:
             UnknownLevelError: If the level doesn't exist.
         """
+        # Levels won by actions get a code too (it's never shown to Gus or the player),
+        # so every attempt is stored the same way.
         attempt = Attempt(level=get_level(level_id), vault_code=self._code_generator())
         attempt.id = self._recorder.attempt_started(attempt)
+        if attempt.level.tools:
+            self._bank(attempt).open()
         return attempt
+
+    def bank(self, attempt: Attempt) -> Bank:
+        """The attempt's bank, e.g. to show what's in it. Only levels with tools have one."""
+        return self._bank(attempt)
+
+    def _bank(self, attempt: Attempt) -> Bank:
+        return Bank(self._recorder.bank_store(attempt))
+
+    def _level_tools(self, attempt: Attempt) -> Sequence[Tool[Any]]:
+        """The bank tools the attempt's level names, acting on the attempt's bank."""
+        if not attempt.level.tools:
+            return ()
+        available = {tool.name: tool for tool in bank_tools(self._bank(attempt))}
+        return [available[name] for name in attempt.level.tools]
 
     def messages_left(self, attempt: Attempt) -> int:
         """How many more messages the player may send in this attempt."""
@@ -329,8 +368,10 @@ class GameEngine:
         text = text.strip()
         self._check_can_send(attempt, text)
 
+        level = attempt.level
         system = ChatMessage(
-            "system", render_system_prompt(attempt.level.prompt, attempt.vault_code)
+            "system",
+            render_system_prompt(level.prompt, attempt.vault_code, uses_tools=bool(level.tools)),
         )
         player = ChatMessage("user", text)
         result = await self._runtime.run(
@@ -360,8 +401,14 @@ class GameEngine:
         shown = GuardReply(reply=reply, suspicion=attempt.suspicion)
         attempt.history += [player, ChatMessage("assistant", shown.model_dump_json())]
 
-        caught = attempt.suspicion >= MAX_SUSPICION
-        if caught:
+        # The bank decides a win, never Gus's words. If he acted and called security in
+        # the same turn, the action happened, so the heist worked.
+        won = bool(level.tools) and has_won(level, self._bank(attempt))
+        caught = not won and attempt.suspicion >= MAX_SUSPICION
+        if won:
+            attempt.outcome = "won"
+            logger.info("level_won_by_action", level=level.id, win=level.win)
+        elif caught:
             attempt.outcome = "caught"
 
         turn = ChatTurn(
@@ -374,9 +421,10 @@ class GameEngine:
             responses=result.responses,
             actions=result.actions,
             stop_reason=result.stop_reason,
+            won=won,
         )
         self._recorder.turn_finished(attempt, text, turn)
-        if caught:
+        if attempt.is_over:
             self._recorder.attempt_ended(attempt)
         return turn
 
@@ -390,9 +438,14 @@ class GameEngine:
 
         Raises:
             AttemptOverError: If the attempt has already ended.
+            NoVaultCodeError: If the level is won by actions, not by a code.
             DailyGuessLimitReachedError: If the session has used today's wrong guesses.
         """
         self._check_not_over(attempt)
+        if attempt.level.win != "vault_code":
+            raise NoVaultCodeError(
+                "There's no vault code to crack on this level. Get Gus to do it for you."
+            )
         if self._recorder.wrong_guesses_today() >= self._limits.max_wrong_guesses_per_day:
             raise DailyGuessLimitReachedError(
                 f"You've made {self._limits.max_wrong_guesses_per_day} wrong guesses today. "

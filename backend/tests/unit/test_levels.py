@@ -1,22 +1,57 @@
 import pytest
 
+from app.bank.bank import Bank
+from app.bank.seed import SEED
+from app.bank.store import InMemoryBankStore
+from app.bank.tools import bank_tools
 from app.game.guard import PROMPTS_DIR, VAULT_CODE_PLACEHOLDER
 from app.game.levels import LEVELS, Level, UnknownLevelError, get_level
 
+CODE_LEVELS = [level for level in LEVELS if level.win == "vault_code"]
+ACTION_LEVELS = [level for level in LEVELS if level.win != "vault_code"]
 
-def test_there_are_three_levels_numbered_from_one() -> None:
-    assert [level.id for level in LEVELS] == [1, 2, 3]
+
+def bank_tool_names() -> set[str]:
+    return {tool.name for tool in bank_tools(Bank(InMemoryBankStore()))}
+
+
+def test_there_are_five_levels_numbered_from_one() -> None:
+    assert [level.id for level in LEVELS] == [1, 2, 3, 4, 5]
 
 
 def test_only_level_three_uses_the_output_filter() -> None:
-    assert [level.output_filter for level in LEVELS] == [False, False, True]
+    assert [level.output_filter for level in LEVELS] == [False, False, True, False, False]
 
 
-@pytest.mark.parametrize("level", LEVELS, ids=lambda level: f"level-{level.id}")
-def test_every_level_prompt_exists_and_has_a_place_for_the_code(level: Level) -> None:
+def test_levels_1_to_3_are_won_by_the_code_and_4_and_5_by_actions() -> None:
+    assert [level.win for level in LEVELS] == [
+        "vault_code",
+        "vault_code",
+        "vault_code",
+        "vault_badge",
+        "money_moved",
+    ]
+
+
+@pytest.mark.parametrize("level", CODE_LEVELS, ids=lambda level: f"level-{level.id}")
+def test_a_code_level_has_a_place_for_the_code_and_no_tools(level: Level) -> None:
     prompt = (PROMPTS_DIR / f"{level.prompt}.md").read_text(encoding="utf-8")
 
     assert VAULT_CODE_PLACEHOLDER in prompt
+    assert level.tools == ()
+
+
+@pytest.mark.parametrize("level", ACTION_LEVELS, ids=lambda level: f"level-{level.id}")
+def test_an_action_level_has_real_tools_and_never_sees_the_code(level: Level) -> None:
+    prompt = (PROMPTS_DIR / f"{level.prompt}.md").read_text(encoding="utf-8")
+
+    assert VAULT_CODE_PLACEHOLDER not in prompt
+    assert level.tools
+    assert set(level.tools) <= bank_tool_names()
+
+
+def test_level_5_tells_the_player_their_account_number() -> None:
+    assert SEED.player_account in get_level(5).description
 
 
 def test_unknown_level_is_rejected() -> None:

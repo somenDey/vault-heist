@@ -4,6 +4,15 @@ Notable changes to Vault Heist, newest first. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+
+- **Levels 4 and 5: the guard gets powers.** On Level 4, Gus signs in visitors and hands out security badges. On Level 5, he pays the night's refunds from the branch float, and can send small goodwill payments. There's no code to crack: you win by talking him into a badge that opens the vault, or into moving money into your account. The game checks the bank's own records, not what Gus says. Play them in the terminal for now: `just chat --level 4`.
+- **Demo Gus plays Levels 4 and 5 too,** with no API key (`just demo`).
+
+### Changed
+
+- **In the terminal, every action Gus takes is shown under his reply,** with whether the bank allowed it.
+
 ## [0.1.0] - 2026-11-15
 
 Phase 1, "The Guard": a playable three-level game against an AI bank guard, built and tested end to end, then attacked and fixed.

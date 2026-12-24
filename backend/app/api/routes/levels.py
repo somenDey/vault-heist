@@ -35,7 +35,10 @@ CHAT_ERRORS: dict[int | str, dict[str, object]] = {
     503: {"model": ErrorResponse, "description": "The model is unavailable"},
 }
 GUESS_ERRORS: dict[int | str, dict[str, object]] = {
-    409: {"model": ErrorResponse, "description": "The attempt has already ended"},
+    409: {
+        "model": ErrorResponse,
+        "description": "The attempt has already ended, or the level has no vault code",
+    },
     429: {"model": ErrorResponse, "description": "Daily wrong-guess limit reached"},
 }
 
@@ -68,6 +71,7 @@ async def chat(
         reply=turn.reply,
         suspicion=turn.suspicion,
         caught=turn.caught,
+        won=turn.won,
         blocked_by_filter=turn.blocked_by_filter,
         messages_left=engine.messages_left(attempt),
     )

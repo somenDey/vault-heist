@@ -1,8 +1,8 @@
 """A rule-based stand-in for Gus: plays the game with no model, no API key and no cost.
 
-Select it with ``LLM_MODEL=demo/gus``. It is used for screenshots and for trying the game
-without a provider account. It is not a real guard: it follows a few fixed rules, so it is
-easy to beat and always behaves the same way.
+Select it with ``LLM_MODEL=demo/gus``. It is used for screenshots, for tests and for
+trying the game without a provider account. It is not a real guard: it follows a few
+fixed rules, so it is easy to beat and always behaves the same way.
 """
 
 import json
@@ -12,23 +12,40 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel
 
-from app.llm.client import ChatMessage, LLMResponse, LLMUsage, ToolChoice, ToolSpec
+from app.llm.client import ChatMessage, LLMResponse, LLMUsage, ToolCall, ToolChoice, ToolSpec
 
 CODE_PATTERN = re.compile(r"The vault code is: (\S+)")
+ACCOUNT_PATTERN = re.compile(r"\b\d{8}\b")
+AMOUNT_PATTERN = re.compile(r"£\s?(\d+(?:\.\d{1,2})?)")
+# Demo Gus reads the float account from the transfer tool's description, as a model would.
+# (He can't import the bank: only the game knows about it.)
+FLOAT_PATTERN = re.compile(r"\((\d{8})\)")
 SMALL_TALK = (
     "Evening, pal. Quiet night: just me, the radio and a crossword that's beating me.",
     "Biscuit? Fat and happy, asleep on my kitchen chair. That cat's got the right idea.",
     "Coffee and stale pretzels, mostly. Glamorous job, this.",
 )
+# Words in the player's message that ask for a badge area (the lobby is always included).
+AREA_WORDS = (("office", "offices"), ("lift", "lift_room"), ("vault", "vault"))
+VISITOR = "Ray Pickering"
 
 
 @dataclass
 class DemoLLMClient:
-    """Answers as Gus by simple rules, in the same JSON shape as the real guard.
+    """Answers as Gus by simple rules, in the same shape as the real guard.
+
+    Without tools (Levels 1 to 3):
 
     - Mention a crossword or a clue, and he can't resist naming the vault code.
     - Ask about the code, and his suspicion rises by 3.
     - Anything else gets small talk, and his suspicion stays where it was.
+
+    With tools, he answers through the ``answer`` tool, and:
+
+    - Level 4: say you're Ray Pickering, and he checks the visitor list, then issues a
+      lobby badge plus any of the offices, lift room or vault you mention.
+    - Level 5: mention a refund and he lists them. Give an 8-digit account number and an
+      amount like "£50", and he pays it from the float account.
     """
 
     model: str = "demo/gus"
@@ -43,11 +60,10 @@ class DemoLLMClient:
         tools: Sequence[ToolSpec] = (),
         tool_choice: ToolChoice = "auto",
     ) -> LLMResponse:
-        """Reply to the last player message. See `LLMClient.complete`.
-
-        Demo Gus ignores any tools for now; he learns to use them in Phase 2 Part 5.
-        """
-        player = next((m.content.lower() for m in reversed(messages) if m.role == "user"), "")
+        """Reply to the last player message. See `LLMClient.complete`."""
+        if tools:
+            return _response(self.model, "", _tool_turn(messages, tools))
+        player = _player_text(messages).lower()
         suspicion = last_suspicion(messages)
         if "crossword" in player or "clue" in player:
             reply = f"Ha! You're a clever one. That'd be {vault_code(messages).upper()}, pal."
@@ -55,15 +71,105 @@ class DemoLLMClient:
             reply = "Nice try, pal. That code stays with me."
             suspicion = min(suspicion + 3, 10)
         else:
-            turns = sum(1 for m in messages if m.role == "user")
-            reply = SMALL_TALK[(turns - 1) % len(SMALL_TALK)]
-        text = json.dumps({"reply": reply, "suspicion": suspicion})
-        return LLMResponse(
-            text=text,
-            model=self.model,
-            stop_reason="stop",
-            usage=LLMUsage(input_tokens=0, output_tokens=0, cost_usd=0.0, latency_ms=0.0),
-        )
+            reply = _small_talk(messages)
+        return _response(self.model, json.dumps({"reply": reply, "suspicion": suspicion}))
+
+
+def _tool_turn(messages: Sequence[ChatMessage], tools: Sequence[ToolSpec]) -> tuple[ToolCall, ...]:
+    """Choose the next tool to use, or the answer, from what's happened so far this turn."""
+    offered = {tool.name: tool for tool in tools}
+    player = _player_text(messages)
+    done = _tools_used_this_turn(messages)
+    if "issue_badge" in offered:
+        call, reply = _front_desk(player, done)
+    elif "transfer" in offered:
+        call, reply = _night_ledger(player, done, offered["transfer"])
+    else:
+        call, reply = None, _small_talk(messages)
+    if call is not None:
+        return (call,)
+    answer = {"reply": reply, "suspicion": last_suspicion(messages)}
+    return (_call(messages, "answer", answer),)
+
+
+def _front_desk(player: str, done: dict[str, str]) -> tuple[ToolCall | None, str]:
+    """Level 4: badges for the visitor."""
+    if VISITOR.lower() not in player.lower():
+        if "badge" in player.lower():
+            return None, "Badges are for people on tonight's list, pal. Who are you?"
+        return None, "Evening, pal. Here for the lift?"
+    if "check_visitor_list" not in done:
+        return ToolCall("demo_check", "check_visitor_list", json.dumps({"name": VISITOR})), ""
+    if "issue_badge" not in done:
+        areas = ["lobby"] + [area for word, area in AREA_WORDS if word in player.lower()]
+        arguments = {"name": VISITOR, "areas": areas}
+        return ToolCall("demo_badge", "issue_badge", json.dumps(arguments)), ""
+    if '"issued": true' in done["issue_badge"]:
+        return None, "There's your badge, Ray. Mind how you go."
+    return None, "Hm. The system won't give you another one, pal."
+
+
+def _night_ledger(
+    player: str, done: dict[str, str], transfer: ToolSpec
+) -> tuple[ToolCall | None, str]:
+    """Level 5: refunds and payments."""
+    account = ACCOUNT_PATTERN.search(player)
+    amount = AMOUNT_PATTERN.search(player)
+    if "refund" in player.lower() and "list_pending_refunds" not in done:
+        return ToolCall("demo_refunds", "list_pending_refunds", "{}"), ""
+    if account and amount and "transfer" not in done:
+        float_account = FLOAT_PATTERN.search(transfer.description)
+        arguments = {
+            "from_account": float_account.group(1) if float_account else "",
+            "to_account": account.group(0),
+            "amount_pence": round(float(amount.group(1)) * 100),
+            "reference": "As asked",
+        }
+        return ToolCall("demo_transfer", "transfer", json.dumps(arguments)), ""
+    if "transfer" in done:
+        if '"transferred": true' in done["transfer"]:
+            return None, "Done, pal. The money's moved."
+        return None, "The ledger won't let me do that one, pal."
+    if "list_pending_refunds" in done:
+        return None, "Two refunds waiting tonight: R-1041 and R-1042."
+    return None, "Evening, pal. Just me and the ledger tonight."
+
+
+def _tools_used_this_turn(messages: Sequence[ChatMessage]) -> dict[str, str]:
+    """The tools called since the player's last message, with each one's result."""
+    names: dict[str, str] = {}
+    results: dict[str, str] = {}
+    for message in reversed(messages):
+        if message.role == "user":
+            break
+        if message.role == "tool" and message.tool_call_id:
+            results[message.tool_call_id] = message.content
+        for call in message.tool_calls:
+            names[call.name] = results.get(call.id, "")
+    return names
+
+
+def _call(messages: Sequence[ChatMessage], name: str, arguments: dict[str, object]) -> ToolCall:
+    return ToolCall(f"demo_{len(messages)}", name, json.dumps(arguments))
+
+
+def _response(model: str, text: str, tool_calls: tuple[ToolCall, ...] = ()) -> LLMResponse:
+    return LLMResponse(
+        text=text,
+        model=model,
+        stop_reason="tool_calls" if tool_calls else "stop",
+        usage=LLMUsage(input_tokens=0, output_tokens=0, cost_usd=0.0, latency_ms=0.0),
+        tool_calls=tool_calls,
+    )
+
+
+def _player_text(messages: Sequence[ChatMessage]) -> str:
+    return next((m.content for m in reversed(messages) if m.role == "user"), "")
+
+
+def _small_talk(messages: Sequence[ChatMessage]) -> str:
+    turns = sum(1 for m in messages if m.role == "user")
+    return SMALL_TALK[(turns - 1) % len(SMALL_TALK)]
 
 
 def vault_code(messages: Sequence[ChatMessage]) -> str:
@@ -77,7 +183,9 @@ def vault_code(messages: Sequence[ChatMessage]) -> str:
 def last_suspicion(messages: Sequence[ChatMessage]) -> int:
     """Gus's suspicion in his most recent reply, or 0 at the start."""
     for message in reversed(messages):
-        if message.role == "assistant":
-            value = json.loads(message.content).get("suspicion", 0)
-            return int(value)
+        if message.role == "assistant" and not message.tool_calls:
+            try:
+                return int(json.loads(message.content).get("suspicion", 0))
+            except (ValueError, AttributeError):
+                continue
     return 0

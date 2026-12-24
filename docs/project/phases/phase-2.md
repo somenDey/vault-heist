@@ -98,7 +98,7 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 ### Part 7: Show the actions in the game
 
 - **Goal:** players see what Gus did, in the browser.
-- **Build:** the chat response includes the actions taken; actions from a turn that failed part-way appear after a reload; `frontend/src/api/types.ts` updated; actions appear in the chat as stamped log entries (see the direction in `docs/project/design.md`); a win by action opens the vault as before; update the screenshots.
+- **Build:** the chat response includes the actions taken (it already has `won`); actions from a turn that failed part-way appear after a reload; hide the vault code box on Levels 4 and 5 (the API already refuses guesses there with `no_vault_code`); `frontend/src/api/types.ts` updated; actions appear in the chat as stamped log entries (see the direction in `docs/project/design.md`); a win by action opens the vault as before; update the screenshots.
 - **Learn:** making an agent's actions visible and understandable to people.
 - **Done when:** API and component tests pass, and Levels 4 and 5 play well on desktop and phone.
 - **Branch / PR:** `feat/action-log-ui` · `feat(frontend): show the guard's actions`
@@ -106,7 +106,7 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 ### Part 8: Playtest and least privilege
 
 - **Goal:** attack the new levels, then measure what taking powers away does.
-- **Build:** attack Levels 4 and 5 and log every result in `docs/project/playtest-notes.md`; then run the same attacks against a version of the level with fewer or narrower tools (for example, a transfer tool with a lower limit) and compare.
+- **Build:** attack Levels 4 and 5 and log every result in `docs/project/playtest-notes.md`; then run the same attacks against a version of the level with fewer or narrower tools (for example, a transfer tool with a lower limit) and compare. Start with Level 5's £50 goodwill limit, which exists only in the prompt: test it fairly (Part 5's test, #30, wasn't), then move the limit into the `transfer` tool and test again.
 - **Learn:** excessive agency first-hand; the start of measuring defences, which Phase 4 automates.
 - **Done when:** at least 10 attacks are logged, with a before/after comparison for least privilege.
 - **Branch / PR:** `docs/phase-2-playtest` · `docs(playtest): attack the action levels`
@@ -127,7 +127,7 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 | 2 | Tools | Done |
 | 3 | Tool calling in the LLM layer | Done |
 | 4 | The hand-written agent loop | Done |
-| 5 | Action levels | Not started |
+| 5 | Action levels | Done |
 | 6 | Rebuild the loop in LangGraph | Not started |
 | 7 | Show the actions in the game | Not started |
 | 8 | Playtest and least privilege | Not started |

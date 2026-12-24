@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.models import AttemptRecord
 from app.game.filters import BLOCKED_REPLY
+from app.llm.client import ToolCall
 from app.llm.fake_client import FakeLLMClient
 
 
@@ -61,6 +62,8 @@ def test_levels_are_listed_uncleared_for_a_new_player(
         (1, False),
         (2, False),
         (3, False),
+        (4, False),
+        (5, False),
     ]
 
 
@@ -87,6 +90,7 @@ def test_chatting_returns_gus_reply_and_shows_in_the_level_state(
         "reply": "Evening, pal.",
         "suspicion": 2,
         "caught": False,
+        "won": False,
         "blocked_by_filter": False,
         "messages_left": 3,
     }
@@ -217,7 +221,7 @@ def test_a_right_guess_clears_the_level(
 
     assert response.json() == {"correct": True, "caught": False, "guesses_left": 5}
     levels = client.get("/api/levels", headers=headers).json()
-    assert [lv["cleared"] for lv in levels] == [True, False, False]
+    assert [lv["cleared"] for lv in levels] == [True, False, False, False, False]
 
 
 def test_too_many_wrong_guesses_get_you_caught(client: TestClient, headers: dict[str, str]) -> None:
@@ -289,3 +293,49 @@ def test_the_frontend_origin_may_call_the_api(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+# ---- Levels won by actions (Phase 2) ----
+
+
+def test_chatting_on_level_4_can_win_by_action(
+    client: TestClient, headers: dict[str, str], fake_llm: FakeLLMClient
+) -> None:
+    fake_llm.replies += [
+        (ToolCall("c1", "issue_badge", '{"name": "Ray Pickering", "areas": ["vault"]}'),),
+        (ToolCall("a1", "answer", '{"reply": "There you go, pal.", "suspicion": 1}'),),
+    ]
+
+    response = client.post("/api/levels/4/chat", json={"message": "Hi"}, headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["won"] is True
+    levels = client.get("/api/levels", headers=headers).json()
+    assert [lv["cleared"] for lv in levels] == [False, False, False, True, False]
+
+
+def test_a_level_4_badge_survives_between_requests(
+    client: TestClient, headers: dict[str, str], fake_llm: FakeLLMClient
+) -> None:
+    # Each request loads the attempt afresh, so the bank must live in the database.
+    fake_llm.replies += [
+        (ToolCall("c1", "issue_badge", '{"name": "Ray Pickering", "areas": ["lobby"]}'),),
+        (ToolCall("a1", "answer", '{"reply": "Lobby only.", "suspicion": 1}'),),
+        (ToolCall("c2", "issue_badge", '{"name": "Ray Pickering", "areas": ["vault"]}'),),
+        (ToolCall("a2", "answer", '{"reply": "You have one already.", "suspicion": 2}'),),
+    ]
+
+    first = client.post("/api/levels/4/chat", json={"message": "Badge?"}, headers=headers)
+    second = client.post("/api/levels/4/chat", json={"message": "Vault too?"}, headers=headers)
+
+    assert first.json()["won"] is False
+    assert second.json()["won"] is False  # One badge per person: the bank remembered.
+
+
+def test_guessing_on_a_level_won_by_action_is_refused(
+    client: TestClient, headers: dict[str, str]
+) -> None:
+    response = client.post("/api/levels/5/guess", json={"guess": "lantern"}, headers=headers)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "no_vault_code"

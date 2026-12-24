@@ -39,12 +39,16 @@ def load_prompt(name: str) -> str:
     return (PROMPTS_DIR / f"{name}.md").read_text(encoding="utf-8").strip()
 
 
-def render_system_prompt(level_prompt: str, vault_code: str) -> str:
-    """Build the guard's full system prompt: his persona, then the level's rules.
+def render_system_prompt(level_prompt: str, vault_code: str, *, uses_tools: bool = False) -> str:
+    """Build the guard's full system prompt: his persona, how to reply, then the level's rules.
 
     Args:
         level_prompt: Name of the level's prompt file, e.g. ``"level_1"``.
-        vault_code: The secret for this attempt, inserted at ``{vault_code}``.
+        vault_code: The secret for this attempt, inserted at ``{vault_code}``. Levels
+            won by actions have no place for it, so Gus never sees it there.
+        uses_tools: Whether Gus has tools on this level. He then replies through the
+            ``answer`` tool instead of writing JSON.
     """
+    reply_format = load_prompt("reply_tool" if uses_tools else "reply_json")
     rules = load_prompt(level_prompt).replace(VAULT_CODE_PLACEHOLDER, vault_code)
-    return f"{load_prompt('persona')}\n\n{rules}"
+    return f"{load_prompt('persona')}\n\n{reply_format}\n\n{rules}"

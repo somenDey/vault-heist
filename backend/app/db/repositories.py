@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from app.agent.tools import ToolResult
+from app.db.bank_store import DatabaseBankStore
 from app.db.models import (
     AttemptRecord,
     GuessRecord,
@@ -252,6 +253,10 @@ class DatabaseRecorder:
             return
         with self._session_factory.begin() as db:
             finish_tool_call(db, call_id, result)
+
+    def bank_store(self, attempt: Attempt) -> DatabaseBankStore:
+        """The attempt's bank, kept in the ``bank_*`` tables."""
+        return DatabaseBankStore(self._session_factory, self._require_id(attempt))
 
     def attempt_ended(self, attempt: Attempt) -> None:
         """Store the attempt's outcome."""
