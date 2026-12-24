@@ -219,11 +219,12 @@ def to_attempt(record: AttemptRecord) -> Attempt:
 
 @dataclass(frozen=True)
 class RecordedAction:
-    """A tool Gus used, as stored. ``status`` is None if the call never finished."""
+    """A tool Gus used, as stored. ``status`` and ``result`` are None if it never finished."""
 
     tool: str
     arguments: str
     status: ToolStatus | None
+    result: str | None
 
 
 class DatabaseRecorder:
@@ -283,7 +284,7 @@ class DatabaseRecorder:
             for call in list_tool_calls(db, self._require_id(attempt)):
                 if call.tool != ANSWER_TOOL:  # Answering isn't an action on the world.
                     status = cast(ToolStatus | None, call.status)
-                    action = RecordedAction(call.tool, call.arguments, status)
+                    action = RecordedAction(call.tool, call.arguments, status, call.result)
                     by_turn.setdefault(call.turn, []).append(action)
         return by_turn
 

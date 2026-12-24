@@ -104,10 +104,11 @@ You can play them in any order. Each level opens with **Your job tonight**, a no
 On Levels 4 and 5, everything Gus does appears in the chat, above his reply. Each line has a stamp:
 
 - **Done:** it happened.
+- **No match:** he checked a name, and it isn't on the list.
 - **Refused:** Gus tried, but one of the bank's own rules stopped him.
-- **Failed:** it didn't work, for example because he filled in a form wrong.
+- **Failed:** it didn't work, for example because he had no name to check.
 
-The log shows what Gus did, not what he found out. If you want to know that, ask him.
+Apart from No match, the log shows what Gus did, not what he found out. If you want to know that, ask him.
 
 ### Limits
 

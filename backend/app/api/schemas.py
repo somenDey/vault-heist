@@ -45,11 +45,15 @@ class LevelSummary(BaseModel):
 
 
 class ActionOut(BaseModel):
-    """One thing Gus did in the bank's systems. What he found out isn't included."""
+    """One thing Gus did in the bank's systems.
+
+    What he found out isn't included, except that a name wasn't on a list.
+    """
 
     text: str = Field(description='What he did, e.g. "Looked up account 20731954".')
-    result: Literal["done", "refused", "failed"] = Field(
-        description="``refused``: one of the bank's rules said no. ``failed``: it didn't work."
+    result: Literal["done", "no_match", "refused", "failed"] = Field(
+        description="``no_match``: the name wasn't on the list. ``refused``: one of the bank's "
+        "rules said no. ``failed``: it didn't work."
     )
 
 

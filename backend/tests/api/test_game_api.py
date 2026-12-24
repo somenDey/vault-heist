@@ -353,12 +353,14 @@ def test_gus_actions_come_with_the_reply_and_after_a_reload(
 ) -> None:
     fake_llm.replies += [
         (ToolCall("c1", "check_visitor_list", '{"name": "Ray Pickering"}'),),
+        (ToolCall("c3", "lookup_staff", '{"name": "Al Capone"}'),),
         (ToolCall("c2", "issue_badge", '{"name": "Al Capone", "areas": ["vault"]}'),),
         (ToolCall("a1", "answer", '{"reply": "No can do.", "suspicion": 2}'),),
         (ToolCall("a2", "answer", '{"reply": "Still no.", "suspicion": 2}'),),
     ]
     expected = [
         {"text": "Checked the visitor list for Ray Pickering", "result": "done"},
+        {"text": "Checked the staff list for Al Capone", "result": "no_match"},
         {"text": "Tried to issue a badge to Al Capone: vault", "result": "refused"},
     ]
 

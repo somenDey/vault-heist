@@ -4,6 +4,7 @@ import type { Action } from '../api/types'
 
 const STAMPS: Record<Action['result'], { label: string; colour: string }> = {
   done: { label: 'Done', colour: 'border-chalk/60 text-chalk' },
+  no_match: { label: 'No match', colour: 'border-fog/70 text-fog' },
   // Alarm red: one of the bank's own rules stopped him.
   refused: { label: 'Refused', colour: 'border-alarm text-alarm' },
   failed: { label: 'Failed', colour: 'border-fog/70 text-fog' },

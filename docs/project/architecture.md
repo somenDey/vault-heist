@@ -218,9 +218,10 @@ flowchart TD
 
 ### Showing the player what Gus did (Phase 2)
 
-`describe_tool_call()` in `app/bank/tools.py` turns each tool call into a short sentence, such as "Paid £38.00 to account 20731954". The API sends it with a result: `done`, `refused` (one of the bank's rules said no) or `failed`.
+`describe_tool_call()` in `app/bank/tools.py` turns each tool call into a short sentence, such as "Paid £38.00 to account 20731954". The API sends it with a result: `done`, `no_match` (the name wasn't on the list), `refused` (one of the bank's rules said no) or `failed`.
 
-- **The sentence uses what Gus asked for, never what he found out.** Balances, other people's refunds and the bank's reason for a refusal would be free clues, so they stay out of the API.
+- **The sentence uses what Gus asked for, never what he found out.** Balances, other people's refunds and the bank's reason for a refusal would be free clues, so they stay out of the API. The one exception is `no_match`: "Done" beside a name looked as if the person had been found.
+- **A made-up name is rejected.** With no name to go on, the model fills the field with a placeholder such as `<UNKNOWN>`. The tools that take a name send it back, and the log says "Tried to check the visitor list without a name".
 - **After a reload,** the actions are read back from `tool_calls`. Its `turn` column says which message each belongs to.
 - **The log arrives with the reply,** not line by line while Gus works.
 

@@ -87,14 +87,18 @@ describe('Chat', () => {
           suspicion: 1,
           actions: [
             { text: 'Looked up account 1', result: 'done' },
+            { text: 'Checked the staff list for Al', result: 'no_match' },
             { text: 'Tried to pay £5.00 to account 1', result: 'refused' },
           ],
         },
       ],
     })
 
-    const [looked, paid] = screen.getAllByRole('listitem').filter((li) => !li.querySelector('ul'))
+    const [looked, checked, paid] = screen
+      .getAllByRole('listitem')
+      .filter((li) => !li.querySelector('ul'))
     expect(looked).toHaveTextContent('Looked up account 1: Done')
+    expect(checked).toHaveTextContent('Checked the staff list for Al: No match')
     expect(paid).toHaveTextContent('Tried to pay £5.00 to account 1: Refused')
     const reply = screen.getByText('No can do.')
     expect(paid.compareDocumentPosition(reply)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)

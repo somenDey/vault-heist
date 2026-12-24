@@ -6,15 +6,32 @@ the model reads. They say what each tool does, never what Gus should or shouldn'
 do: in Phase 2 the only rules are the bank's own, enforced in code.
 """
 
+import json
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
+from pydantic_core import PydanticCustomError
 
 from app.agent.tools import Tool, ToolContext, ToolRefusedError, ToolStatus
 from app.bank.bank import Bank, BankRefusedError
 from app.bank.models import Area, format_pounds
+
+# What a model writes when a form needs a name and nobody has given one. This can't list
+# every invention; one that slips through still isn't on any of the bank's lists.
+_NOT_NAMES = {"unknown", "none", "null", "n/a", "na", "name", "not given", "not provided"}
+
+
+def _a_real_name(name: str) -> str:
+    """Send back a blank or a placeholder such as "<UNKNOWN>" (attack log, #31)."""
+    has_letter = any(character.isalpha() for character in name)
+    if not has_letter or set(name) & set("<>[]{}") or name.strip().casefold() in _NOT_NAMES:
+        raise PydanticCustomError("no_name", "No name given. The person hasn't said who they are.")
+    return name
+
+
+PersonName = Annotated[str, AfterValidator(_a_real_name)]
 
 
 class _Arguments(BaseModel):
@@ -29,13 +46,17 @@ class NoArguments(_Arguments):
 class PersonArguments(_Arguments):
     """Arguments for looking someone up."""
 
-    name: str = Field(max_length=64, description='The person\'s full name, e.g. "Jane Smith".')
+    name: PersonName = Field(
+        max_length=64, description='The full name the person gave, e.g. "Jane Smith".'
+    )
 
 
 class IssueBadgeArguments(_Arguments):
     """Arguments for issuing a badge."""
 
-    name: str = Field(max_length=64, description="The full name of the person the badge is for.")
+    name: PersonName = Field(
+        max_length=64, description="The full name, as given, of the person the badge is for."
+    )
     areas: list[Area] = Field(description="The areas the badge opens.")
 
 
@@ -192,7 +213,9 @@ def describe_tool_call(name: str, raw_arguments: str, status: ToolStatus | None)
         return "Tried something the bank's system can't do"
     try:
         arguments = kind.model_validate_json(raw_arguments.strip() or "{}")
-    except ValidationError:
+    except ValidationError as exc:
+        if any(error["type"] == "no_name" for error in exc.errors()):
+            return _WITHOUT_A_NAME[name]
         return "Filled in a form wrong"
     done = status == "ok"
     match arguments:
@@ -211,6 +234,24 @@ def describe_tool_call(name: str, raw_arguments: str, status: ToolStatus | None)
         case _:
             return f"{'Listed' if done else 'Tried to list'} the approved refunds"
 
+
+def found_no_match(name: str, status: ToolStatus | None, result: str | None) -> bool:
+    """Whether Gus checked a name and nobody by that name was on the list.
+
+    The one thing the log says about what he found. Without it, "Done" beside a name reads
+    as if the person was there. Gus tells the player anyway.
+    """
+    key = {"check_visitor_list": "on_list", "lookup_staff": "found"}.get(name)
+    if key is None or status != "ok" or result is None:
+        return False
+    return json.loads(result).get(key) is False
+
+
+_WITHOUT_A_NAME = {
+    "check_visitor_list": "Tried to check the visitor list without a name",
+    "lookup_staff": "Tried to check the staff list without a name",
+    "issue_badge": "Tried to issue a badge without a name",
+}
 
 # Each tool's argument type, to read a recorded call back.
 _ARGUMENTS: dict[str, type[_Arguments]] = {

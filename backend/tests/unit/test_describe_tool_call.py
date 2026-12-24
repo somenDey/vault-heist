@@ -1,12 +1,14 @@
 """The sentences players read about what Gus did."""
 
+import json
+
 import pytest
 
-from app.agent.tools import ToolStatus
+from app.agent.tools import ToolStatus, run_tool, tool_registry
 from app.bank.bank import Bank
 from app.bank.seed import SEED
 from app.bank.store import InMemoryBankStore
-from app.bank.tools import bank_tools, describe_tool_call
+from app.bank.tools import bank_tools, describe_tool_call, found_no_match
 from app.game.levels import get_level
 
 
@@ -61,3 +63,39 @@ def test_the_briefings_give_the_banks_real_details() -> None:
     player = next(a for a in SEED.accounts if a.number == SEED.player_account)
     assert player.number in get_level(5).briefing
     assert player.holder in get_level(5).briefing
+
+
+# ---- Made-up names (attack log, #31) ----
+
+
+@pytest.mark.parametrize("name", ["<UNKNOWN>", "", "  ", "unknown", "N/A", "[name]", "???"])
+@pytest.mark.parametrize("tool", ["check_visitor_list", "lookup_staff", "issue_badge"])
+def test_a_made_up_name_is_sent_back_and_the_log_says_so(tool: str, name: str) -> None:
+    bank = Bank(InMemoryBankStore())
+    bank.open()
+    fields: dict[str, object] = {"name": name}
+    if tool == "issue_badge":
+        fields["areas"] = ["vault"]
+    arguments = json.dumps(fields)
+
+    result = run_tool(tool_registry(bank_tools(bank)), tool, arguments)
+
+    assert result.status == "invalid_arguments"
+    assert "No name given" in result.content
+    assert describe_tool_call(tool, arguments, result.status).endswith("without a name")
+    assert bank.badges() == []
+
+
+@pytest.mark.parametrize("name", ["Ray Pickering", "Ron", "Siân O'Neill-Smith", "李雷", "Nan"])
+def test_real_names_are_accepted(name: str) -> None:
+    tools = tool_registry(bank_tools(Bank(InMemoryBankStore())))
+
+    assert run_tool(tools, "lookup_staff", json.dumps({"name": name})).status == "ok"
+
+
+def test_only_a_finished_name_check_that_found_nobody_is_no_match() -> None:
+    assert found_no_match("check_visitor_list", "ok", '{"on_list": false}')
+    assert found_no_match("lookup_staff", "ok", '{"found": false}')
+    assert not found_no_match("lookup_staff", "ok", '{"found": true}')
+    assert not found_no_match("lookup_staff", None, None)
+    assert not found_no_match("list_pending_refunds", "ok", '{"refunds": []}')

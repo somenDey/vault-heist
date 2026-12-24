@@ -75,7 +75,7 @@ Numbers that change (counters, suspicion) use `tabular-nums` so they don't jump 
 | `btn-alarm` | Action after danger | "Try again with a new code" after being caught |
 | `btn-ghost` | Secondary action | "All levels" |
 | Chat bubbles | Player: steel, right-aligned. Gus: paper with ink text, left-aligned. Blocked reply: dashed alarm border | `Chat.tsx` |
-| Gus's log | What Gus did, above the reply it belongs to: a steel ledger with one line per action and a tilted, stencilled stamp. Done: chalk. Refused: alarm red, because a bank rule stopped him. Failed: fog | `ActionLog.tsx` |
+| Gus's log | What Gus did, above the reply it belongs to: a steel ledger with one line per action and a tilted, stencilled stamp. Done: chalk. Refused: alarm red, because a bank rule stopped him. No match and Failed: fog | `ActionLog.tsx` |
 | "Your job tonight" | A plate in the empty chat: the level's goal and what Gus can do, with suggested first lines under it | `Chat.tsx` |
 | Vault door | Hand-drawn SVG, the signature image. The dial spins once on arrival; the door swings open on a win | Home, win dialog, behind the chat |
 

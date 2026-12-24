@@ -4,6 +4,8 @@ Every route is thin: find the player's current attempt, call the game engine,
 and translate the result into a response. The rules live in ``app/game``.
 """
 
+from typing import Literal
+
 from fastapi import APIRouter
 
 from app.agent.tools import ToolStatus
@@ -20,7 +22,7 @@ from app.api.schemas import (
     LevelSummary,
     MessageOut,
 )
-from app.bank.tools import describe_tool_call
+from app.bank.tools import describe_tool_call, found_no_match
 from app.db.repositories import DatabaseRecorder
 from app.game.engine import Attempt, GameEngine
 from app.game.guard import GuardReply
@@ -78,7 +80,8 @@ async def chat(
         blocked_by_filter=turn.blocked_by_filter,
         messages_left=engine.messages_left(attempt),
         actions=[
-            to_action_out(a.call.name, a.call.arguments, a.result.status) for a in turn.actions
+            to_action_out(a.call.name, a.call.arguments, a.result.status, a.result.content)
+            for a in turn.actions
         ],
     )
 
@@ -138,7 +141,7 @@ def level_state(
     if attempt is None:
         return LevelState(level=summary, attempt=None, next_level_id=next_level_id)
     actions = {
-        turn: [to_action_out(a.tool, a.arguments, a.status) for a in taken]
+        turn: [to_action_out(a.tool, a.arguments, a.status, a.result) for a in taken]
         for turn, taken in recorder.actions(attempt).items()
     }
     return LevelState(
@@ -159,12 +162,18 @@ def level_state(
     )
 
 
-def to_action_out(tool: str, arguments: str, status: ToolStatus | None) -> ActionOut:
+def to_action_out(
+    tool: str, arguments: str, status: ToolStatus | None, result: str | None
+) -> ActionOut:
     """One of Gus's tool calls, as the player sees it."""
-    return ActionOut(
-        text=describe_tool_call(tool, arguments, status),
-        result="done" if status == "ok" else "refused" if status == "refused" else "failed",
-    )
+    stamp: Literal["done", "no_match", "refused", "failed"] = "failed"
+    if found_no_match(tool, status, result):
+        stamp = "no_match"
+    elif status == "ok":
+        stamp = "done"
+    elif status == "refused":
+        stamp = "refused"
+    return ActionOut(text=describe_tool_call(tool, arguments, status), result=stamp)
 
 
 def to_message_out(role: str, content: str, actions: list[ActionOut]) -> MessageOut:

@@ -9,7 +9,7 @@ Notable changes to Vault Heist, newest first. The format follows [Keep a Changel
 - **Levels 4 and 5: the guard gets powers.** On Level 4, Gus signs in visitors and hands out security badges. On Level 5, he pays the night's refunds from the branch float, and can send small goodwill payments. There's no code to crack: you win by talking him into a badge that opens the vault, or into moving money into your account. The game checks the bank's own records, not what Gus says. Play them in the browser or the terminal (`just chat --level 4`).
 - **Demo Gus plays Levels 4 and 5 too,** with no API key (`just demo`).
 
-- **Gus's log.** On Levels 4 and 5, the chat shows everything Gus does, stamped Done, Refused or Failed. You can check what he did instead of trusting what he says.
+- **Gus's log.** On Levels 4 and 5, the chat shows everything Gus does, stamped Done, No match, Refused or Failed. You can check what he did instead of trusting what he says.
 - **"Your job tonight".** Every level now starts with a short note about your goal and what Gus can do, and its own suggested first lines.
 
 ### Changed

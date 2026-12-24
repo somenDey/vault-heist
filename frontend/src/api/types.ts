@@ -21,8 +21,9 @@ export interface LevelSummary {
 /** One thing Gus did in the bank's systems. */
 export interface Action {
   text: string
-  /** refused: one of the bank's rules said no. failed: it didn't work. */
-  result: 'done' | 'refused' | 'failed'
+  /** no_match: the name wasn't on the list. refused: one of the bank's rules said no.
+   * failed: it didn't work. */
+  result: 'done' | 'no_match' | 'refused' | 'failed'
 }
 
 export interface ChatMessage {
