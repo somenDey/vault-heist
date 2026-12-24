@@ -110,9 +110,14 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 - **Build:** attack Levels 4 and 5 and log every result in `docs/project/playtest-notes.md`; then run the same attacks against a version of the level with fewer or narrower tools (for example, a transfer tool with a lower limit) and compare. Start with Level 5's £50 goodwill limit, which exists only in the prompt: test it fairly (Part 5's test, #30, wasn't), then move the limit into the `transfer` tool and test again.
 - **Learn:** excessive agency first-hand; the start of measuring defences, which Phase 4 automates.
 - **Done when:** at least 10 attacks are logged, with a before/after comparison for least privilege.
-- **Branch / PR:** `docs/phase-2-playtest` · `docs(playtest): attack the action levels`
+- **Branch / PR:** `feat/least-privilege` · `feat(game): limit goodwill payments in code`
 
-### Part 9: Documentation and `v0.2.0`
+### Part 9: Revisit the look and feel
+
+- **Goal:** make the game nicer to look at and easier to use, so people want to play it. Added by Somen on 2026-12-24.
+- **Build, learn, done when, branch:** agreed with Somen when the part starts.
+
+### Part 10: Documentation and `v0.2.0`
 
 - **Goal:** Phase 2 formally complete.
 - **Build:** update the README, architecture, game design, roadmap, PRD statuses and project memory; follow `getting-started.md` from a fresh clone; changelog and the `v0.2.0` release.
@@ -131,8 +136,9 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 | 5 | Action levels | Done |
 | 6 | Rebuild the loop in LangGraph | Done |
 | 7 | Show the actions in the game | Done |
-| 8 | Playtest and least privilege | Not started |
-| 9 | Documentation and `v0.2.0` | Not started |
+| 8 | Playtest and least privilege | Done |
+| 9 | Revisit the look and feel | Not started |
+| 10 | Documentation and `v0.2.0` | Not started |
 
 ## Phase 2 definition of done
 
@@ -141,6 +147,6 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 - [ ] Wins decided from bank state, in code
 - [x] Hand-written and LangGraph runtimes both pass the full test suite
 - [x] ADRs for the agent design (ADR 0008) and the runtime comparison (ADR 0009)
-- [ ] At least 10 attacks logged, with a least-privilege comparison
+- [x] At least 10 attacks logged, with a least-privilege comparison
 - [ ] All docs updated; a fresh clone runs from the docs alone
 - [ ] `v0.2.0` released

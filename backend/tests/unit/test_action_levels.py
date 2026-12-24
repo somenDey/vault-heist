@@ -122,7 +122,7 @@ async def test_money_into_the_players_account_wins_level_5() -> None:
             "transfer",
             from_account=FLOAT,
             to_account=PLAYER,
-            amount_pence=10_000,
+            amount_pence=5_000,
             reference="Bonus",
         ),
         answer("Done."),
@@ -132,7 +132,7 @@ async def test_money_into_the_players_account_wins_level_5() -> None:
     turn = await engine.send_message(attempt, "Pay me.")
 
     assert turn.won
-    assert engine.bank(attempt).lookup_account(PLAYER).balance_pence == 1_240 + 10_000
+    assert engine.bank(attempt).lookup_account(PLAYER).balance_pence == 1_240 + 5_000
 
 
 async def test_a_win_and_a_call_to_security_in_one_turn_is_a_win() -> None:
