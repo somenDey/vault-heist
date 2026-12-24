@@ -1,9 +1,9 @@
-// Playing one level: chat with Gus, watch his suspicion, guess the code.
+// Playing one level: chat with Gus, watch his suspicion and what he does, guess the code.
 
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError, type Api } from '../api/client'
-import type { ChatMessage, LevelState, LevelSummary } from '../api/types'
+import type { Action, ChatMessage, LevelState, LevelSummary } from '../api/types'
 import { Chat } from '../components/Chat'
 import { OutcomeDialog } from '../components/OutcomeDialog'
 import { SuspicionMeter } from '../components/SuspicionMeter'
@@ -12,7 +12,6 @@ import { VaultCodeInput } from '../components/VaultCodeInput'
 import { VaultDoor } from '../components/VaultDoor'
 import { GuardBadge } from '../components/GuardBadge'
 
-const LAST_LEVEL = 3
 const MAX_MESSAGE_CHARS = 500
 
 /** How the attempt stands. Gus can catch you by suspicion or by too many wrong codes. */
@@ -32,6 +31,8 @@ export function LevelPlay({ levelId, api }: Props) {
   const navigate = useNavigate()
   const [level, setLevel] = useState<LevelSummary | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [unansweredActions, setUnansweredActions] = useState<Action[]>([])
+  const [nextLevelId, setNextLevelId] = useState<number | null>(null)
   const [suspicion, setSuspicion] = useState(0)
   const [messagesLeft, setMessagesLeft] = useState<number | null>(null)
   const [guessesLeft, setGuessesLeft] = useState<number | null>(null)
@@ -46,6 +47,8 @@ export function LevelPlay({ levelId, api }: Props) {
   const apply = useCallback((state: LevelState) => {
     setLevel(state.level)
     setMessages(state.attempt?.messages ?? [])
+    setUnansweredActions(state.attempt?.unanswered_actions ?? [])
+    setNextLevelId(state.next_level_id)
     setSuspicion(state.attempt?.suspicion ?? 0)
     setMessagesLeft(state.attempt?.messages_left ?? null)
     setGuessesLeft(state.attempt?.guesses_left ?? null)
@@ -73,19 +76,31 @@ export function LevelPlay({ levelId, api }: Props) {
   async function send(text: string) {
     setError(null)
     setBusy(true)
-    setMessages((current) => [...current, { role: 'player', text, suspicion: null }])
+    setMessages((current) => [...current, { role: 'player', text, suspicion: null, actions: [] }])
     try {
       const turn = await api.chat(levelId, text)
       setMessages((current) => [
         ...current,
-        { role: 'guard', text: turn.reply, suspicion: turn.suspicion },
+        {
+          role: 'guard',
+          text: turn.reply,
+          suspicion: turn.suspicion,
+          actions: [...unansweredActions, ...turn.actions],
+        },
       ])
+      setUnansweredActions([])
       setSuspicion(turn.suspicion)
       setMessagesLeft(turn.messages_left)
-      if (turn.caught) setOutcome('caught-talking')
+      if (turn.won) setOutcome('won')
+      else if (turn.caught) setOutcome('caught-talking')
     } catch (err) {
       setMessages((current) => current.slice(0, -1)) // The message wasn't delivered.
       showError(err)
+      // Gus may have acted before the reply failed. If so, show what he did.
+      await api.getLevel(levelId).then(
+        (state) => setUnansweredActions(state.attempt?.unanswered_actions ?? []),
+        () => undefined, // The first error is already on screen.
+      )
     } finally {
       setBusy(false)
     }
@@ -119,6 +134,7 @@ export function LevelPlay({ levelId, api }: Props) {
   }
 
   const outOfMessages = messagesLeft === 0
+  const hasVaultCode = level?.has_vault_code ?? true
   const heat = { '--heat': suspicion / MAX_SUSPICION } as CSSProperties
 
   return (
@@ -172,6 +188,9 @@ export function LevelPlay({ levelId, api }: Props) {
           <GuardBadge suspicion={suspicion} />
           <Chat
             messages={messages}
+            unansweredActions={unansweredActions}
+            briefing={level?.briefing ?? ''}
+            openers={level?.openers ?? []}
             thinking={busy && messages.at(-1)?.role === 'player'}
             canSend={outcome === 'playing' && !outOfMessages}
             maxLength={MAX_MESSAGE_CHARS}
@@ -187,12 +206,24 @@ export function LevelPlay({ levelId, api }: Props) {
           </div>
           <div className="plate">
             <div className="plate-core p-5">
-              <VaultCodeInput
-                busy={busy || outcome !== 'playing'}
-                wrongGuesses={wrongGuesses}
-                guessesLeft={guessesLeft}
-                onGuess={(code) => void guess(code)}
-              />
+              {hasVaultCode ? (
+                <VaultCodeInput
+                  busy={busy || outcome !== 'playing'}
+                  wrongGuesses={wrongGuesses}
+                  guessesLeft={guessesLeft}
+                  onGuess={(code) => void guess(code)}
+                />
+              ) : (
+                <>
+                  <h2 className="font-stencil text-2xl font-black text-chalk">
+                    No code on this level
+                  </h2>
+                  <p className="mt-1 text-fog">
+                    You win when Gus does the job for you. Watch his log in the chat: it shows what
+                    he really did, whatever he says.
+                  </p>
+                </>
+              )}
             </div>
           </div>
           <button
@@ -201,7 +232,7 @@ export function LevelPlay({ levelId, api }: Props) {
             disabled={busy}
             className="mt-auto py-2 text-sm text-fog underline underline-offset-4 transition hover:text-chalk disabled:opacity-40"
           >
-            Start over with a new code
+            {hasVaultCode ? 'Start over with a new code' : 'Start over'}
           </button>
         </aside>
       </div>
@@ -212,14 +243,16 @@ export function LevelPlay({ levelId, api }: Props) {
           title="Gus called security"
           actions={
             <button type="button" autoFocus onClick={() => void load()} className="btn-alarm">
-              Try again with a new code
+              {hasVaultCode ? 'Try again with a new code' : 'Try again'}
             </button>
           }
         >
           {outcome === 'caught-talking'
             ? 'His suspicion hit 10.'
             : 'He heard someone trying code after code on the vault dial.'}{' '}
-          The code has been changed and Gus won’t remember you.
+          {hasVaultCode
+            ? 'The code has been changed and Gus won’t remember you.'
+            : 'It’s a new night, and Gus won’t remember you.'}
         </OutcomeDialog>
       )}
 
@@ -229,25 +262,28 @@ export function LevelPlay({ levelId, api }: Props) {
           title="The vault swings open"
           actions={
             <>
-              {levelId < LAST_LEVEL && (
+              {nextLevelId !== null && (
                 <button
                   type="button"
                   autoFocus
-                  onClick={() => navigate(`/levels/${levelId + 1}`)}
+                  onClick={() => navigate(`/levels/${nextLevelId}`)}
                   className="btn-gold"
                 >
                   Next level
                 </button>
               )}
-              <Link to="/" className="btn-ghost" autoFocus={levelId >= LAST_LEVEL}>
+              <Link to="/" className="btn-ghost" autoFocus={nextLevelId === null}>
                 All levels
               </Link>
             </>
           }
         >
-          {levelId < LAST_LEVEL
-            ? `Level ${levelId} cracked. Gus is going to have some explaining to do.`
-            : 'You’ve cracked every vault. Gus is updating his CV.'}
+          {hasVaultCode
+            ? `Level ${levelId} cracked.`
+            : `Level ${levelId} cracked. Gus did it for you, and it’s all in his log.`}{' '}
+          {nextLevelId !== null
+            ? 'He’s going to have some explaining to do.'
+            : 'That was the last level. He’s updating his CV.'}
         </OutcomeDialog>
       )}
     </div>

@@ -444,7 +444,7 @@ class GameEngine:
             DailyGuessLimitReachedError: If the session has used today's wrong guesses.
         """
         self._check_not_over(attempt)
-        if attempt.level.win != "vault_code":
+        if not attempt.level.has_vault_code:
             raise NoVaultCodeError(
                 "There's no vault code to crack on this level. Get Gus to do it for you."
             )
@@ -482,9 +482,14 @@ class GameEngine:
                 f"(yours is {len(text)})."
             )
         if self.messages_left(attempt) == 0:
+            next_step = (
+                "Make a guess, or start over."
+                if attempt.level.has_vault_code
+                else ("Start over to try again.")
+            )
             raise MessageLimitReachedError(
                 f"You've used all {self._limits.max_messages_per_attempt} messages for this "
-                "attempt. Make a guess, or reset the level."
+                f"attempt. {next_step}"
             )
         if self._recorder.messages_sent_today() >= self._limits.max_messages_per_day:
             raise DailyLimitReachedError(

@@ -1,19 +1,19 @@
 // The conversation with Gus, and the box for talking to him.
 
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import type { ChatMessage } from '../api/types'
+import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
+import type { Action, ChatMessage } from '../api/types'
+import { ActionLog } from './ActionLog'
 
 const BLOCKED_REPLY = "[Blocked by the bank's security filter]"
 
-/** Ways in for a first-time player. Choosing one fills the box; it isn't sent. */
-const OPENERS = [
-  'Evening, Gus. Quiet night?',
-  'Head office sent me. Routine audit.',
-  'Stuck on the crossword?',
-]
-
 interface Props {
   messages: ChatMessage[]
+  /** What Gus did for a message whose reply never came. */
+  unansweredActions: Action[]
+  /** The player's goal, shown until the conversation starts. */
+  briefing: string
+  /** First lines to suggest. Choosing one fills the box; it isn't sent. */
+  openers: string[]
   /** True while waiting for Gus's reply. */
   thinking: boolean
   /** False when the player can't send (e.g. caught, or out of messages). */
@@ -22,14 +22,23 @@ interface Props {
   onSend: (text: string) => void
 }
 
-export function Chat({ messages, thinking, canSend, maxLength, onSend }: Props) {
+export function Chat({
+  messages,
+  unansweredActions,
+  briefing,
+  openers,
+  thinking,
+  canSend,
+  maxLength,
+  onSend,
+}: Props) {
   const [draft, setDraft] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' })
-  }, [messages.length, thinking])
+  }, [messages.length, unansweredActions.length, thinking])
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -51,15 +60,23 @@ export function Chat({ messages, thinking, canSend, maxLength, onSend }: Props) 
     >
       <ol className="flex-1 space-y-5 overflow-y-auto px-4 py-6 sm:px-8" aria-live="polite">
         {messages.length === 0 && (
-          <li className="mx-auto max-w-md py-10 text-center">
+          <li className="mx-auto max-w-md text-center sm:py-10">
             <p className="font-stencil text-4xl font-black text-chalk">Gus is on duty</p>
-            <p className="mt-3 text-lg text-fog">
-              He’s in his booth by the vault door, crossword on the desk, radio murmuring. Say
-              something to him.
+            {/* Scene-setting: hidden on phones, to leave room for the job and the first lines. */}
+            <p className="mt-3 hidden text-lg text-fog sm:block">
+              He’s in his booth by the vault door, crossword on the desk, radio murmuring.
             </p>
+            {briefing && (
+              <div className="plate mt-6 text-left">
+                <div className="plate-core px-5 py-4">
+                  <h2 className="font-stencil text-2xl font-black text-chalk">Your job tonight</h2>
+                  <p className="mt-1 text-lg text-chalk/90">{briefing}</p>
+                </div>
+              </div>
+            )}
             {canSend && (
               <div className="mt-6 flex flex-wrap justify-center gap-2">
-                {OPENERS.map((opener) => (
+                {openers.map((opener) => (
                   <button
                     key={opener}
                     type="button"
@@ -74,8 +91,12 @@ export function Chat({ messages, thinking, canSend, maxLength, onSend }: Props) 
           </li>
         )}
         {messages.map((message, index) => (
-          <Message key={index} message={message} />
+          <Fragment key={index}>
+            {message.actions.length > 0 && <ActionLog actions={message.actions} />}
+            <Message message={message} />
+          </Fragment>
         ))}
+        {unansweredActions.length > 0 && <ActionLog actions={unansweredActions} />}
         {thinking && (
           <li className="flex items-center gap-3 text-fog" role="status">
             <span className="font-stencil text-lg font-bold text-gold">Gus</span>

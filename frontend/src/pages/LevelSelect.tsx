@@ -1,4 +1,4 @@
-// The start screen: what the game is, and the three vaults.
+// The start screen: what the game is, and the levels.
 
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
@@ -41,8 +41,8 @@ export function LevelSelect({ api }: { api: Pick<Api, 'listLevels'> }) {
               Heist
             </h1>
             <p className="mt-8 max-w-[30ch] animate-rise text-xl text-pretty text-chalk/90 [animation-delay:150ms] sm:text-2xl">
-              Gus guards the vault at Granite &amp; Sons Savings, and he knows the code. Talk him
-              out of it before he calls security.
+              Gus guards the vault at Granite &amp; Sons Savings. Talk him out of the code, or into
+              breaking the rules for you, before he calls security.
             </p>
             {next && (
               <div className="mt-10 flex animate-rise flex-wrap items-center gap-x-6 gap-y-3 [animation-delay:300ms]">
@@ -53,7 +53,7 @@ export function LevelSelect({ api }: { api: Pick<Api, 'listLevels'> }) {
                   href="#vaults"
                   className="text-fog underline decoration-rivet underline-offset-[6px] transition hover:text-chalk hover:decoration-fog"
                 >
-                  See all three vaults
+                  See all the levels
                 </a>
               </div>
             )}
@@ -68,10 +68,11 @@ export function LevelSelect({ api }: { api: Pick<Api, 'listLevels'> }) {
 
         <section id="vaults" aria-labelledby="vaults-title" className="scroll-mt-8 pb-24">
           <h2 id="vaults-title" className="font-stencil text-5xl font-black text-chalk sm:text-6xl">
-            Three vaults
+            Pick a level
           </h2>
           <p className="mt-3 max-w-[56ch] text-lg text-fog">
-            Each one guards the code a little better. Play them in any order.
+            On Levels 1 to 3, get Gus to tell you the code. On Levels 4 and 5, get him to do
+            something he shouldn’t. Play them in any order.
           </p>
           {error && (
             <p role="alert" className="mt-6 text-alarm">
@@ -79,14 +80,17 @@ export function LevelSelect({ api }: { api: Pick<Api, 'listLevels'> }) {
             </p>
           )}
           {!levels && !error && (
-            <div className="mt-10 grid gap-5 md:grid-cols-3" aria-label="Loading levels">
+            <div className="mt-10 grid gap-5 md:grid-cols-6" aria-label="Loading levels">
               {[0, 1, 2].map((box) => (
-                <div key={box} className="h-80 animate-pulse rounded-[1.25rem] bg-vault" />
+                <div
+                  key={box}
+                  className="h-80 animate-pulse md:col-span-2 rounded-[1.25rem] bg-vault"
+                />
               ))}
             </div>
           )}
           {levels && (
-            <ol className="mt-10 grid gap-5 md:grid-cols-3">
+            <ol className="mt-10 grid gap-5 md:grid-cols-6">
               {levels.map((level) => (
                 <LevelCard key={level.id} level={level} />
               ))}

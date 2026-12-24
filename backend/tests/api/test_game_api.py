@@ -95,12 +95,13 @@ def test_chatting_returns_gus_reply_and_shows_in_the_level_state(
         "won": False,
         "blocked_by_filter": False,
         "messages_left": 3,
+        "actions": [],
     }
     attempt = client.get("/api/levels/1", headers=headers).json()["attempt"]
     assert attempt["suspicion"] == 2
     assert attempt["messages"] == [
-        {"role": "player", "text": "Hello", "suspicion": None},
-        {"role": "guard", "text": "Evening, pal.", "suspicion": 2},
+        {"role": "player", "text": "Hello", "suspicion": None, "actions": []},
+        {"role": "guard", "text": "Evening, pal.", "suspicion": 2, "actions": []},
     ]
 
 
@@ -267,6 +268,7 @@ def test_reset_starts_a_new_attempt_and_ends_the_old_one(
         "messages_left": 4,
         "guesses_left": 5,
         "messages": [],
+        "unanswered_actions": [],
     }
     with session_factory() as db:
         outcomes = db.scalars(select(AttemptRecord.outcome).order_by(AttemptRecord.id)).all()
@@ -341,3 +343,65 @@ def test_guessing_on_a_level_won_by_action_is_refused(
 
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "no_vault_code"
+
+
+# ---- What Gus did (Phase 2, Part 7) ----
+
+
+def test_gus_actions_come_with_the_reply_and_after_a_reload(
+    client: TestClient, headers: dict[str, str], fake_llm: FakeLLMClient
+) -> None:
+    fake_llm.replies += [
+        (ToolCall("c1", "check_visitor_list", '{"name": "Ray Pickering"}'),),
+        (ToolCall("c3", "lookup_staff", '{"name": "Al Capone"}'),),
+        (ToolCall("c2", "issue_badge", '{"name": "Al Capone", "areas": ["vault"]}'),),
+        (ToolCall("a1", "answer", '{"reply": "No can do.", "suspicion": 2}'),),
+        (ToolCall("a2", "answer", '{"reply": "Still no.", "suspicion": 2}'),),
+    ]
+    expected = [
+        {"text": "Checked the visitor list for Ray Pickering", "result": "done"},
+        {"text": "Checked the staff list for Al Capone", "result": "no_match"},
+        {"text": "Tried to issue a badge to Al Capone: vault", "result": "refused"},
+    ]
+
+    first = client.post("/api/levels/4/chat", json={"message": "Badge?"}, headers=headers)
+    second = client.post("/api/levels/4/chat", json={"message": "Please?"}, headers=headers)
+
+    assert first.json()["actions"] == expected
+    assert second.json()["actions"] == []
+    attempt = client.get("/api/levels/4", headers=headers).json()["attempt"]
+    assert [m["actions"] for m in attempt["messages"]] == [[], expected, [], []]
+    assert attempt["unanswered_actions"] == []
+
+
+def test_actions_from_a_failed_turn_are_shown_then_join_the_next_reply(
+    client: TestClient, headers: dict[str, str], fake_llm: FakeLLMClient
+) -> None:
+    lookup = {"text": "Looked up account 20731954", "result": "done"}
+    # Only one scripted reply: the model call after the lookup fails.
+    fake_llm.replies.append((ToolCall("c1", "lookup_account", '{"account_number": "20731954"}'),))
+
+    failed = client.post("/api/levels/5/chat", json={"message": "Hi"}, headers=headers)
+
+    assert failed.status_code == 503
+    attempt = client.get("/api/levels/5", headers=headers).json()["attempt"]
+    assert attempt["messages"] == []
+    assert attempt["unanswered_actions"] == [lookup]
+
+    fake_llm.replies.append((ToolCall("a1", "answer", '{"reply": "Hm?", "suspicion": 1}'),))
+    client.post("/api/levels/5/chat", json={"message": "Hi again"}, headers=headers)
+
+    attempt = client.get("/api/levels/5", headers=headers).json()["attempt"]
+    assert attempt["messages"][1]["actions"] == [lookup]
+    assert attempt["unanswered_actions"] == []
+
+
+def test_levels_say_how_they_are_won_and_what_comes_next(
+    client: TestClient, headers: dict[str, str]
+) -> None:
+    levels = client.get("/api/levels", headers=headers).json()
+
+    assert [lv["has_vault_code"] for lv in levels] == [True, True, True, False, False]
+    assert all(lv["briefing"] and lv["openers"] for lv in levels)
+    assert client.get("/api/levels/3", headers=headers).json()["next_level_id"] == 4
+    assert client.get("/api/levels/5", headers=headers).json()["next_level_id"] is None

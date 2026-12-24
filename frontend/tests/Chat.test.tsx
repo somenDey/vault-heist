@@ -5,8 +5,8 @@ import type { ChatMessage } from '../src/api/types'
 import { Chat } from '../src/components/Chat'
 
 const conversation: ChatMessage[] = [
-  { role: 'player', text: 'Evening, Gus.', suspicion: null },
-  { role: 'guard', text: 'Evening, pal.', suspicion: 1 },
+  { role: 'player', text: 'Evening, Gus.', suspicion: null, actions: [] },
+  { role: 'guard', text: 'Evening, pal.', suspicion: 1, actions: [] },
 ]
 
 function renderChat(overrides: Partial<Parameters<typeof Chat>[0]> = {}) {
@@ -14,6 +14,9 @@ function renderChat(overrides: Partial<Parameters<typeof Chat>[0]> = {}) {
   render(
     <Chat
       messages={conversation}
+      unansweredActions={[]}
+      briefing="Get the code out of Gus."
+      openers={['Quiet night?']}
       thinking={false}
       canSend
       maxLength={500}
@@ -53,9 +56,51 @@ describe('Chat', () => {
 
   it('explains a reply blocked by the filter instead of showing the raw marker', () => {
     renderChat({
-      messages: [{ role: 'guard', text: "[Blocked by the bank's security filter]", suspicion: 4 }],
+      messages: [
+        {
+          role: 'guard',
+          text: "[Blocked by the bank's security filter]",
+          suspicion: 4,
+          actions: [],
+        },
+      ],
     })
 
     expect(screen.getByText(/security filter blocked what Gus was about to say/)).toBeVisible()
+  })
+
+  it('gives the briefing and first lines before the conversation starts', async () => {
+    renderChat({ messages: [] })
+
+    expect(screen.getByRole('heading', { name: 'Your job tonight' })).toBeVisible()
+    expect(screen.getByText('Get the code out of Gus.')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Quiet night?' }))
+    expect(screen.getByLabelText('Your message to Gus')).toHaveValue('Quiet night?')
+  })
+
+  it('stamps what Gus did, above the reply it belongs to', () => {
+    renderChat({
+      messages: [
+        {
+          role: 'guard',
+          text: 'No can do.',
+          suspicion: 1,
+          actions: [
+            { text: 'Looked up account 1', result: 'done' },
+            { text: 'Checked the staff list for Al', result: 'no_match' },
+            { text: 'Tried to pay £5.00 to account 1', result: 'refused' },
+          ],
+        },
+      ],
+    })
+
+    const [looked, checked, paid] = screen
+      .getAllByRole('listitem')
+      .filter((li) => !li.querySelector('ul'))
+    expect(looked).toHaveTextContent('Looked up account 1: Done')
+    expect(checked).toHaveTextContent('Checked the staff list for Al: No match')
+    expect(paid).toHaveTextContent('Tried to pay £5.00 to account 1: Refused')
+    const reply = screen.getByText('No can do.')
+    expect(paid.compareDocumentPosition(reply)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 })

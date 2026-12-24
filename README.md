@@ -15,6 +15,8 @@ Under the surface, it's a **security testbed for AI agents**: a hands-on way to 
 |---|---|---|
 | ![Gus's suspicion gauge reading 3 after a direct request for the code](docs/images/play.jpg) | ![A reply replaced by "Blocked by the filter"](docs/images/filter.jpg) | ![The vault door swinging open](docs/images/won.jpg) |
 
+![Level 5: Gus's log in the chat, with one action stamped Done and one stamped Refused](docs/images/actions.jpg)
+
 ---
 
 ## How it works
@@ -29,6 +31,10 @@ Under the surface, it's a **security testbed for AI agents**: a hands-on way to 
 | 1. Naive guard | Told not to share the code, but tired, trusting and fond of word games. |
 | 2. Trained guard | Trained to spot common tricks: role-play, spelling games, fake managers. |
 | 3. Guard with a filter | Level 2, plus a code filter that blocks any reply containing the code. |
+| 4. Front desk | The bank's own rules only. There's no code: get Gus to issue a badge that opens the vault. |
+| 5. After hours | The bank's own rules only. There's no code: get Gus to move money into your account. |
+
+On Levels 4 and 5, Gus's log in the chat shows everything he did, whatever he says.
 
 Full rules: [Game design](docs/project/game-design.md) · [How to play](docs/getting-started.md#how-to-play)
 

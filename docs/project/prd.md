@@ -55,7 +55,7 @@ Vault Heist turns these risks into levels a player can try, and turns the defenc
 | Works in the browser and on phones; keyboard and screen-reader accessible | 1 | ✅ |
 | A pretend bank (staff records, visitor list, badges, accounts) the guard can act on through tools | 2 | 🔜 |
 | Levels won by making the guard *do* something (issue a vault badge, move money), not just say something | 2 | 🔜 |
-| The player sees what the guard did (an action log in the chat) | 2 | 🔜 |
+| The player sees what the guard did (an action log in the chat) | 2 | ✅ |
 | Guardrails outside the model: input and output checks, a policy engine for every action, a supervisor agent, human approval | 3 | ⏳ |
 | Indirect injection levels: attacks hidden in forms, emails or documents the guard reads | 3 | ⏳ |
 | Every successful attack saved as a test; automated attacker agent; evals in CI | 4 | ⏳ |

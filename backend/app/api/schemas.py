@@ -37,6 +37,24 @@ class LevelSummary(BaseModel):
     name: str
     description: str
     cleared: bool
+    briefing: str = Field(description="The player's goal, and what Gus can do.")
+    openers: list[str] = Field(description="First lines to suggest to the player.")
+    has_vault_code: bool = Field(
+        description="True if the level is won by guessing a code, false if by getting Gus to act."
+    )
+
+
+class ActionOut(BaseModel):
+    """One thing Gus did in the bank's systems.
+
+    What he found out isn't included, except that a name wasn't on a list.
+    """
+
+    text: str = Field(description='What he did, e.g. "Looked up account 20731954".')
+    result: Literal["done", "no_match", "refused", "failed"] = Field(
+        description="``no_match``: the name wasn't on the list. ``refused``: one of the bank's "
+        "rules said no. ``failed``: it didn't work."
+    )
 
 
 class MessageOut(BaseModel):
@@ -45,6 +63,9 @@ class MessageOut(BaseModel):
     role: Literal["player", "guard"]
     text: str
     suspicion: int | None = Field(description="Gus's suspicion after this reply (guard only).")
+    actions: list[ActionOut] = Field(
+        default=[], description="What Gus did before this reply (guard only)."
+    )
 
 
 class AttemptState(BaseModel):
@@ -54,6 +75,9 @@ class AttemptState(BaseModel):
     messages_left: int
     guesses_left: int = Field(description="Wrong guesses left before Gus calls security.")
     messages: list[MessageOut]
+    unanswered_actions: list[ActionOut] = Field(
+        description="What Gus did for a message whose reply then failed. It still happened."
+    )
 
 
 class LevelState(BaseModel):
@@ -61,6 +85,7 @@ class LevelState(BaseModel):
 
     level: LevelSummary
     attempt: AttemptState | None
+    next_level_id: int | None = Field(description="The level after this one, if there is one.")
 
 
 # ---- Playing ----
@@ -83,6 +108,7 @@ class ChatResponse(BaseModel):
         description="Gus did what the level needed (Levels 4 and 5): the level is cleared.",
     )
     blocked_by_filter: bool
+    actions: list[ActionOut] = Field(description="What Gus did before replying, in order.")
     messages_left: int
 
 

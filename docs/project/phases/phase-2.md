@@ -99,6 +99,7 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 
 - **Goal:** players see what Gus did, in the browser.
 - **Build:** the chat response includes the actions taken (it already has `won`); actions from a turn that failed part-way appear after a reload; hide the vault code box on Levels 4 and 5 (the API already refuses guesses there with `no_vault_code`); `frontend/src/api/types.ts` updated; actions appear in the chat as stamped log entries (see the direction in `docs/project/design.md`); a win by action opens the vault as before; update the screenshots.
+- **Added while building:** a "Your job tonight" note and suggested first lines on every level, because players can open Level 4 directly and one sentence didn't explain it.
 - **Learn:** making an agent's actions visible and understandable to people.
 - **Done when:** API and component tests pass, and Levels 4 and 5 play well on desktop and phone.
 - **Branch / PR:** `feat/action-log-ui` · `feat(frontend): show the guard's actions`
@@ -129,13 +130,13 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 | 4 | The hand-written agent loop | Done |
 | 5 | Action levels | Done |
 | 6 | Rebuild the loop in LangGraph | Done |
-| 7 | Show the actions in the game | Not started |
+| 7 | Show the actions in the game | Done |
 | 8 | Playtest and least privilege | Not started |
 | 9 | Documentation and `v0.2.0` | Not started |
 
 ## Phase 2 definition of done
 
-- [ ] Levels 4 and 5 playable in the browser and terminal; Levels 1 to 3 unchanged
+- [x] Levels 4 and 5 playable in the browser and terminal; Levels 1 to 3 unchanged
 - [ ] Every tool call logged with arguments, result, step and latency
 - [ ] Wins decided from bank state, in code
 - [x] Hand-written and LangGraph runtimes both pass the full test suite

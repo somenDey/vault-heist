@@ -86,8 +86,9 @@ class TerminalGame:
         self._attempt = self._engine.start_attempt(level_id)
         level = self._attempt.level
         print(f"\n{BOLD}Level {level.id}: {level.name}{RESET}. {level.description}")
+        print(f"Your job tonight: {level.briefing}")
         if level.tools:
-            print(f"{DIM}No code to crack here: Gus has the bank's systems. Get him to act.{RESET}")
+            print(f"{DIM}Each thing Gus does is shown under his reply.{RESET}")
         elif self._reveal:
             print(f"{DIM}(cheat) The code is: {self._attempt.vault_code}{RESET}")
         print()

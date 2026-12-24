@@ -5,13 +5,15 @@ several writes into one transaction. `DatabaseRecorder` is the game engine's
 link to the database: it opens a session per event and commits it.
 """
 
+from dataclasses import dataclass
 from datetime import datetime, time
 from typing import cast
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
-from app.agent.tools import ToolResult
+from app.agent.runtime import ANSWER_TOOL
+from app.agent.tools import ToolResult, ToolStatus
 from app.db.bank_store import DatabaseBankStore
 from app.db.models import (
     AttemptRecord,
@@ -121,6 +123,12 @@ def finish_tool_call(db: Session, call_id: int, result: ToolResult) -> None:
         record.latency_ms = result.latency_ms
 
 
+def list_tool_calls(db: Session, attempt_id: int) -> list[ToolCallRecord]:
+    """Every tool call recorded for an attempt, oldest first."""
+    query = select(ToolCallRecord).where(ToolCallRecord.attempt_id == attempt_id)
+    return list(db.scalars(query.order_by(ToolCallRecord.id)))
+
+
 def set_outcome(db: Session, attempt_id: int, outcome: str) -> None:
     """Record how an attempt ended: ``won``, ``caught`` or ``reset``."""
     record = db.get(AttemptRecord, attempt_id)
@@ -209,6 +217,16 @@ def to_attempt(record: AttemptRecord) -> Attempt:
 # ---- The engine's link to the database ----
 
 
+@dataclass(frozen=True)
+class RecordedAction:
+    """A tool Gus used, as stored. ``status`` and ``result`` are None if it never finished."""
+
+    tool: str
+    arguments: str
+    status: ToolStatus | None
+    result: str | None
+
+
 class DatabaseRecorder:
     """Stores every game event for one player session. Implements `GameRecorder`.
 
@@ -253,6 +271,22 @@ class DatabaseRecorder:
             return
         with self._session_factory.begin() as db:
             finish_tool_call(db, call_id, result)
+
+    def actions(self, attempt: Attempt) -> dict[int, list[RecordedAction]]:
+        """What Gus did in this attempt, by player message (counting from 1).
+
+        A message whose reply failed part-way has actions here but no messages stored. If
+        the player then tries again, the new message has the same number, so both tries'
+        actions are together.
+        """
+        by_turn: dict[int, list[RecordedAction]] = {}
+        with self._session_factory() as db:
+            for call in list_tool_calls(db, self._require_id(attempt)):
+                if call.tool != ANSWER_TOOL:  # Answering isn't an action on the world.
+                    status = cast(ToolStatus | None, call.status)
+                    action = RecordedAction(call.tool, call.arguments, status, call.result)
+                    by_turn.setdefault(call.turn, []).append(action)
+        return by_turn
 
     def bank_store(self, attempt: Attempt) -> DatabaseBankStore:
         """The attempt's bank, kept in the ``bank_*`` tables."""
