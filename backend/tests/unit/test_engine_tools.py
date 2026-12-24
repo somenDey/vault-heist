@@ -21,7 +21,7 @@ from app.game.guard import GuardReply
 from app.llm.client import LLMError, ToolCall
 from app.llm.fake_client import FakeLLMClient, FakeReply
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("each_runtime")]
 
 
 class NameArguments(BaseModel):

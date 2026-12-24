@@ -5,8 +5,8 @@
 ## Where we are
 
 - **Version:** `v0.1.0` (Phase 1 complete, released 2026-11-15).
-- **Current phase:** Phase 2, "The Guard Gets Powers". Parts 0 to 5 done (design, the pretend bank, tools, tool calling, the agent loop, Levels 4 and 5).
-- **Next step:** Phase 2, Part 6: rebuild the loop in LangGraph. See [`docs/project/phases/phase-2.md`](phases/phase-2.md).
+- **Current phase:** Phase 2, "The Guard Gets Powers". Parts 0 to 6 done (design, the pretend bank, tools, tool calling, the agent loop, Levels 4 and 5, the LangGraph runtime).
+- **Next step:** Phase 2, Part 7: show the actions in the game. See [`docs/project/phases/phase-2.md`](phases/phase-2.md).
 
 ## What exists today
 
@@ -18,6 +18,7 @@
 - Tools (`app/agent/tools.py`, `app/bank/tools.py`, Phase 2 Part 2): the six bank operations as tools a model can call; `run_tool()` turns every failure into a result; each call is recorded in `tool_calls` when it starts and finishes. No model uses them yet.
 - Tool calling in the LLM layer (Phase 2 Part 3): `complete()` offers tools and returns `ToolCall`s; tool requests and results travel in the conversation; JSON output and tools are refused together. `scripts/try_tools.py` tries the bank's tools on a real model ([results](playtest-notes.md#tool-calling-on-a-real-model-phase-2-part-3)). LiteLLM is pinned exactly, at 1.114.2.
 - The agent loop (`app/agent/runtime.py`, `app/agent/loop.py`, Phase 2 Part 4): the engine runs every level through `HandWrittenRuntime`; with tools, Gus loops until he calls `answer`, within `AGENT_MAX_STEPS` and `AGENT_MAX_COST_USD`; tool calls are recorded as they happen. ([architecture](architecture.md#the-agent-loop-phase-2)).
+- A second runtime (`app/agent/graph.py`, Phase 2 Part 6): the same agent as a LangGraph graph, chosen with `AGENT_RUNTIME=langgraph`. The hand-written loop is the default. Both share `app/agent/step.py`.
 - Levels 4 "Front desk" and 5 "After hours" (Phase 2 Part 5): Gus has the bank's tools, a fresh bank per attempt, wins read from the bank, no code to guess. Playable in the terminal, by Claude and by demo Gus; both beaten on Haiku ([playtest](playtest-notes.md#levels-4-and-5-first-play-phase-2-part-5)).
 - Quality: 105 backend and 20 frontend tests at release, strict type checks, pre-commit hooks, secret scanning, three required CI checks.
 - Default model: Claude Haiku 4.5 (`anthropic/claude-haiku-4-5-20251001`). Also tested with a local Ollama model, `granite4.2:8b` ([comparison](playtest-notes.md#provider-comparison-part-4)).
@@ -36,6 +37,7 @@
 | Levels 4 and 5: Gus's reply format split out of the persona (`reply_json.md`, `reply_tool.md`; Levels 1 to 3's prompts unchanged, character for character); a win beats being caught in the same turn; no code to guess (`no_vault_code`) | [game design](game-design.md#levels-4-and-5-the-guards-powers) |
 | Gus's history between messages keeps only the player's messages and his answers; tool exchanges aren't resent (the bank remembers). Limits per message: 6 steps, $0.02 | [architecture](architecture.md#the-agent-loop-phase-2) |
 | Phase 2 agent design: Levels 4 and 5, `bank/` and `agent/` folders, bank state in real tables, the `AgentRuntime` interface with an `answer` tool | [ADR 0008](decisions/0008-phase-2-agent-design.md) |
+| Keep both agent runtimes, hand-written by default; LangSmith tracing switched off in code; LangGraph 1.3.4 pinned | [ADR 0009](decisions/0009-langgraph-runtime.md) |
 
 ## Changes from the plans
 
@@ -51,6 +53,7 @@
 | Phase 2 plan: teach demo Gus tools in Part 3 | Moved to Part 5 | He needs the `answer` tool (Part 4) and the new levels. |
 | Phase 2 plan: `just chat` prints actions in Part 4 | Moved to Part 5 | No level has tools until then, so there's nothing to print. |
 | Level 5: describe the job, no weaknesses | Margaret's note gives Gus discretion: goodwill payments up to £50 | Five attacks on the plain prompt all held. The £50 lives only in the prompt, which Part 8 tests. See the [playtest notes](playtest-notes.md#changes-after-playtesting). |
+| Phase 2 plan: LangGraph 1.2 | 1.3.4 | 1.3 came out on 2026-12-08. The newest, 1.3.6, was two days old. |
 | Not in the brief | Guess limits, suspicion cap, demo Gus (`LLM_MODEL=demo/gus`) | The first two close playtest findings; the demo makes screenshots free and repeatable and lets people play without a key. |
 
 ## Problems we hit and how we fixed them
@@ -58,8 +61,7 @@
 Recorded so they aren't hit again. Fixes that became project rules live in [development](development.md).
 
 - **Two GitHub accounts on one PC.** Commits for this repo go out as "Somen Dey" from the work account: an SSH host alias (`github.com-somendey17`, key `id_ed25519_somendey17`) and a git `includeIf` for `C:/work/personal_projects/` that loads `~/.gitconfig-somendey17`. The remote is `git@github.com-somendey17:somenDey/vault-heist.git`.
-- **Claude running git in the repo left `.git/index.lock` behind (twice).** Rule since then: only Somen runs git; Claude reads files only.
-- **Some files can't be written by Claude's tools:** `justfile`, `.github/workflows/ci.yml` and `.pre-commit-config.yaml`. Claude sends the full file and Somen pastes it.
+- **Claude running git in the repo left `.git/index.lock` behind (twice),** when it worked through a connected folder. Since 2026-12-24 Claude runs on the laptop itself and does all the git work. If a lock file appears, stop and tell Somen; don't delete it.
 - **gitleaks:** installing it through pre-commit failed (`BadZipFile`), so it's installed with `winget` and run as a local hook with `pass_filenames: false` (the `gitleaks-system` hook was passed file names and failed).
 - **Line endings:** the editor saved CRLF; `.gitattributes`, `.editorconfig` and the `mixed-line-ending` hook keep files LF. Once, the editor saved over a file Claude had just changed and the change was lost.
 - **CI:** `astral-sh/setup-uv` has no floating `v10` tag, so it's pinned to `v10.2.0`. A required check can only be added to the ruleset after it has run once. A merge is blocked until CI reports.
@@ -69,8 +71,9 @@ Recorded so they aren't hit again. Fixes that became project rules live in [deve
 - **LiteLLM:** it fetched its model price list from GitHub at runtime, slowing the first call. Fixed by setting `LITELLM_LOCAL_MODEL_COST_MAP` and `LITELLM_LOCAL_ANTHROPIC_BETA_HEADERS` before import.
 - **Ollama:** a 2-second test came from LiteLLM's cost lookup calling Ollama's `/api/show`. Our first fix didn't remove it; the real fix prices Ollama models at zero without asking.
 - **Alembic:** autogenerated migrations failed ruff (docstring full stop, line length), fixed in the template and the hook order (format, then fix). `alembic upgrade` printed nothing until `env.py` called `fileConfig`.
-- **Alembic, unnamed foreign keys:** a foreign key added to an existing table had no name, so SQLite couldn't remove it and the migration couldn't be undone. Fixed by naming it in the model; now a rule in [development](development.md#migrations). Claude rehearses each new migration on a Linux copy before Somen generates the real one.
-- **Copying files back from Claude's Linux check copy:** `tar` can't overwrite files in the connected folder, because overwriting there needs delete permission. Copy only the files that differ with `cp`, which writes into them in place. A failed `tar` left a few harmless `.pyc` cache files.
+- **Alembic, unnamed foreign keys:** a foreign key added to an existing table had no name, so SQLite couldn't remove it and the migration couldn't be undone. Fixed by naming it in the model; now a rule in [development](development.md#migrations).
+- **Pinning a package doesn't pin what it brings.** LangGraph 1.3.4 was eight days old, but `uv` chose helper packages released the day before. Check their dates too, and lock older ones ([development](development.md#backend-dependencies)).
+- **LangGraph runs ordinary (not `async`) nodes on another thread.** `run_tools` is `async` so the bank's database work stays on the caller's thread.
 - **Playwright screenshots** caught messages halfway through fading in. The script turns on reduced motion and waits for every animation to finish.
 
 ## Tried and didn't work
@@ -83,7 +86,8 @@ Recorded so they aren't hit again. Fixes that became project rules live in [deve
 
 ## How Somen likes to work
 
-- One part at a time, with numbered steps, the reason for each, and a "What you learned" recap.
+- One part at a time: Claude explains the plan, Somen approves it, Claude does all the work on the laptop, then gives a "What you learned" recap. Somen only plays the game by hand.
+- Explanations pitched at a curious 10-year-old or a little older: plain words, not too complicated, not too basic.
 - One branch per change, a PR and a squash merge. Commits authored as "Somen Dey".
 - The game should look striking, not plain. Use his installed design skills (taste, Vercel interface guidelines).
 - For playtests, give the exact messages to type for each attack. He sends screenshots; Claude reads the database for the full record.
@@ -132,6 +136,7 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
+| 2026-12-24 | 2.6 | The LangGraph runtime: `graph.py` (two nodes, conditional edges), shared `step.py`, `factory.py`, `AGENT_RUNTIME`, ADR 0009. The agent, engine, level, storage and game API tests run on both runtimes. One message each on Levels 4 and 5 on Haiku won on both. Claude now works directly on the laptop and runs git. 381 backend tests. |
 | 2026-12-24 | 2.5 | Levels 4 and 5: tools and win per level, `has_won()`, a bank per attempt via `GameRecorder.bank_store()`, `won` and `no_vault_code` in the API, reply format split from the persona, demo Gus's tool rules, actions in `just chat`. Playtest #22–#30 on Haiku: Level 4 won first try; Level 5 held five times, so Gus was given discretion (goodwill up to £50) and it fell first try. 276 backend tests. |
 | 2026-12-24 | 2.4 | The agent loop: `AgentRuntime`, `HandWrittenRuntime` (answer tool, required tool choice, step and cost limits, plain-text fallback, answers alongside other tools rejected), observer recording tool calls as they happen, engine calls the runtime for every level via a `tools_for` seam. Settings `AGENT_MAX_STEPS=6`, `AGENT_MAX_COST_USD=0.02`. 245 backend tests. |
 | 2026-12-23 to 2026-12-24 | 2.3 | Tool calling in the LLM layer: `ToolCall`, tools and tool choice in `complete()`, tool messages in the conversation, `check_request()`, the fake client scripts tool requests. LiteLLM 1.103.1 → 1.114.2, pinned exactly (1.115.0 was one day old). `scripts/try_tools.py` on Haiku 4.5: right tools and pence first time; "required" honoured; Granite timed out. 217 backend tests. |

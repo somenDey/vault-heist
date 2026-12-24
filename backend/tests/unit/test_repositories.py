@@ -18,7 +18,7 @@ from app.game.engine import (
 )
 from app.llm.fake_client import FakeLLMClient
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("each_runtime")]
 
 CODE = "lantern"
 

@@ -11,6 +11,7 @@ from typing import Any, Literal, Protocol
 
 import structlog
 
+from app.agent.factory import create_runtime
 from app.agent.loop import HandWrittenRuntime
 from app.agent.runtime import AgentAction, AgentLimits, AgentRuntime, StopReason
 from app.agent.tools import Tool, ToolResult
@@ -316,6 +317,7 @@ class GameEngine:
             max_tokens=settings.llm_max_tokens,
             temperature=settings.llm_temperature,
             recorder=recorder,
+            runtime=create_runtime(settings, client),
             agent_limits=AgentLimits(
                 max_steps=settings.agent_max_steps, max_cost_usd=settings.agent_max_cost_usd
             ),

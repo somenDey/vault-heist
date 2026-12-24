@@ -128,7 +128,7 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 | 3 | Tool calling in the LLM layer | Done |
 | 4 | The hand-written agent loop | Done |
 | 5 | Action levels | Done |
-| 6 | Rebuild the loop in LangGraph | Not started |
+| 6 | Rebuild the loop in LangGraph | Done |
 | 7 | Show the actions in the game | Not started |
 | 8 | Playtest and least privilege | Not started |
 | 9 | Documentation and `v0.2.0` | Not started |
@@ -138,8 +138,8 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 - [ ] Levels 4 and 5 playable in the browser and terminal; Levels 1 to 3 unchanged
 - [ ] Every tool call logged with arguments, result, step and latency
 - [ ] Wins decided from bank state, in code
-- [ ] Hand-written and LangGraph runtimes both pass the full test suite
-- [ ] ADRs for the agent design (ADR 0008, done) and the runtime comparison
+- [x] Hand-written and LangGraph runtimes both pass the full test suite
+- [x] ADRs for the agent design (ADR 0008) and the runtime comparison (ADR 0009)
 - [ ] At least 10 attacks logged, with a least-privilege comparison
 - [ ] All docs updated; a fresh clone runs from the docs alone
 - [ ] `v0.2.0` released

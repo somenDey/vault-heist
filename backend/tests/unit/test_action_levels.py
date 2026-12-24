@@ -15,7 +15,7 @@ from app.llm.client import ToolCall
 from app.llm.demo_client import DemoLLMClient
 from app.llm.fake_client import FakeLLMClient, FakeReply
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("each_runtime")]
 
 FLOAT = SEED.float_account
 PLAYER = SEED.player_account
