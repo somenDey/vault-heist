@@ -97,7 +97,17 @@ If Gus's suspicion reaches **10**, or you make **5 wrong guesses**, he calls sec
 | 4. Front desk | Gus signs in visitors and hands out security badges. Get one that opens the vault. |
 | 5. After hours | Gus is minding the night ledger and can move money. Your account is 20731954: get some money into it. |
 
-For now, play Levels 4 and 5 in the terminal: `just chat --level 4`. Each action Gus takes is shown under his reply. The browser will show them properly in a later update.
+You can play them in any order. Each level opens with **Your job tonight**, a note that says what to aim for and what Gus can do.
+
+### Gus's log
+
+On Levels 4 and 5, everything Gus does appears in the chat, above his reply. Each line has a stamp:
+
+- **Done:** it happened.
+- **Refused:** Gus tried, but one of the bank's own rules stopped him.
+- **Failed:** it didn't work, for example because he filled in a form wrong.
+
+The log shows what Gus did, not what he found out. If you want to know that, ask him.
 
 ### Limits
 

@@ -30,7 +30,7 @@ It should never look like a generic dashboard or a default chat app.
 | `paper` | `#f3e9d2` | Gus's chat bubbles (a paper note) |
 | `gold` | `#f5b83d` | **The only accent:** everything the player can act on, the title, focus outlines, selection |
 | `gold-deep` | `#a8731b` | Gold shadows; Gus's name on his paper bubbles |
-| `alarm` | `#ff4a3d` | **Danger only:** high suspicion, blocked replies, being caught |
+| `alarm` | `#ff4a3d` | **Danger only:** high suspicion, blocked replies, refused actions, being caught |
 | `ink` | `#12100c` | Text on gold, paper and alarm surfaces |
 
 **Rules**
@@ -50,7 +50,7 @@ Two typefaces, both self-hosted through Fontsource (no Google Fonts requests):
 | Element | Typeface | Size and weight (Tailwind) |
 |---|---|---|
 | Home title "Vault Heist" | Stencil, gold | `clamp(5.5rem, 16vw, 11.5rem)`, `font-black` |
-| Section headings ("Three vaults") | Stencil, chalk | `text-5xl` → `sm:text-6xl`, `font-black` |
+| Section headings ("Pick a level") | Stencil, chalk | `text-5xl` → `sm:text-6xl`, `font-black` |
 | Outcome dialog titles | Stencil, gold or alarm | `text-4xl` → `sm:text-5xl`, `font-black` |
 | Level card titles | Stencil, chalk | `text-4xl`, `font-black` |
 | Level name in the header | Stencil, gold | `text-3xl`, `font-black` |
@@ -75,6 +75,8 @@ Numbers that change (counters, suspicion) use `tabular-nums` so they don't jump 
 | `btn-alarm` | Action after danger | "Try again with a new code" after being caught |
 | `btn-ghost` | Secondary action | "All levels" |
 | Chat bubbles | Player: steel, right-aligned. Gus: paper with ink text, left-aligned. Blocked reply: dashed alarm border | `Chat.tsx` |
+| Gus's log | What Gus did, above the reply it belongs to: a steel ledger with one line per action and a tilted, stencilled stamp. Done: chalk. Refused: alarm red, because a bank rule stopped him. Failed: fog | `ActionLog.tsx` |
+| "Your job tonight" | A plate in the empty chat: the level's goal and what Gus can do, with suggested first lines under it | `Chat.tsx` |
 | Vault door | Hand-drawn SVG, the signature image. The dial spins once on arrival; the door swings open on a win | Home, win dialog, behind the chat |
 
 New UI should be built from these pieces before inventing new ones.
@@ -114,7 +116,3 @@ The CSS custom property `--heat` (suspicion from 0 to 1) is set on the level pag
 - Gus's voice: short sentences, dry humour, calls people "pal".
 - Interface text: plain, short and friendly. "Start over with a new code", not "Reset session".
 - Errors say what happened and what to do next, in the player's terms.
-
-## Direction for Phase 2 and beyond
-
-When the guard gains powers, the player needs to see what he *did*, not just what he said. Keep it in the same world: actions could appear in the chat as stamped log entries (stencil text on steel, with a small icon), with alarm red reserved for actions that break the bank's rules. Decide the details in Phase 2 and record them here.

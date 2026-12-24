@@ -15,7 +15,8 @@ function Keyhole() {
 
 export function LevelCard({ level }: { level: LevelSummary }) {
   return (
-    <li>
+    // Three code levels fill the first row; the action levels share the second.
+    <li className={level.has_vault_code ? 'md:col-span-2' : 'md:col-span-3'}>
       <Link
         to={`/levels/${level.id}`}
         className="group plate block h-full transition duration-500 ease-heavy hover:-translate-y-1.5 hover:border-gold/60 hover:shadow-[0_36px_60px_-30px_rgb(245_184_61/0.35)]"

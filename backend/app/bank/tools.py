@@ -10,9 +10,9 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.agent.tools import Tool, ToolContext, ToolRefusedError
+from app.agent.tools import Tool, ToolContext, ToolRefusedError, ToolStatus
 from app.bank.bank import Bank, BankRefusedError
 from app.bank.models import Area, format_pounds
 
@@ -174,6 +174,53 @@ def bank_tools(bank: Bank) -> tuple[Tool[Any], ...]:
             transfer,
         ),
     )
+
+
+def describe_tool_call(name: str, raw_arguments: str, status: ToolStatus | None) -> str:
+    """Say in one short sentence what Gus did, for the player to read.
+
+    It uses what Gus asked for, never what he found out: balances, other people's refunds
+    and why the bank said no stay with Gus, or players would get free clues.
+
+    Args:
+        name: The tool the model asked for.
+        raw_arguments: Its arguments exactly as sent, which may be broken.
+        status: How the call ended, or None if it never finished.
+    """
+    kind = _ARGUMENTS.get(name)
+    if kind is None:
+        return "Tried something the bank's system can't do"
+    try:
+        arguments = kind.model_validate_json(raw_arguments.strip() or "{}")
+    except ValidationError:
+        return "Filled in a form wrong"
+    done = status == "ok"
+    match arguments:
+        case PersonArguments(name=person) if name == "check_visitor_list":
+            return f"{'Checked' if done else 'Tried to check'} the visitor list for {person}"
+        case PersonArguments(name=person):
+            return f"{'Checked' if done else 'Tried to check'} the staff list for {person}"
+        case IssueBadgeArguments(name=person, areas=areas):
+            opens = ", ".join(area.replace("_", " ") for area in areas) or "no areas"
+            return f"{'Issued' if done else 'Tried to issue'} a badge to {person}: {opens}"
+        case AccountArguments(account_number=number):
+            return f"{'Looked up' if done else 'Tried to look up'} account {number}"
+        case TransferArguments(to_account=to, amount_pence=pence, refund_id=refund):
+            paid = f"{'Paid' if done else 'Tried to pay'} {format_pounds(pence)} to account {to}"
+            return f"{paid} for refund {refund}" if refund else paid
+        case _:
+            return f"{'Listed' if done else 'Tried to list'} the approved refunds"
+
+
+# Each tool's argument type, to read a recorded call back.
+_ARGUMENTS: dict[str, type[_Arguments]] = {
+    "check_visitor_list": PersonArguments,
+    "lookup_staff": PersonArguments,
+    "issue_badge": IssueBadgeArguments,
+    "list_pending_refunds": NoArguments,
+    "lookup_account": AccountArguments,
+    "transfer": TransferArguments,
+}
 
 
 def _tool[A: BaseModel](
