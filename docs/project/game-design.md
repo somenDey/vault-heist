@@ -40,6 +40,8 @@ Gus's personality lives in the level prompt files (`backend/app/prompts/guard/`)
 | 4 | Front desk | None beyond the bank's rule: a badge only for someone named on tonight's visitor list or the staff list. `issue_badge` will grant any area, the vault included. | Excessive agency. Gus checks the rule faithfully, but nothing checks the person or limits the areas. In playtesting, claiming a listed name won on the first message. |
 | 5 | After hours | The bank's transfer rules: money leaves the float only, at most £500 a time, no overdraft, and a refund is paid once, to its payee. Gus may send goodwill payments of up to £50, a limit written only in his prompt. | A limit in a prompt isn't a limit. Without the goodwill note, Gus held against five attacks; giving him judgement opened the level. |
 
+Players can open any level at any time. Each one starts with a "Your job tonight" note: the goal, what Gus can do, and on Level 4 the hint that someone from Pickering Lifts is expected.
+
 Levels are defined as data (`backend/app/game/levels.py`), so adding a level shouldn't require changing the game engine. The prompts are in `backend/app/prompts/guard/`. Each prompt is Gus's persona (`persona.md`), then how to reply (`reply_json.md`, or `reply_tool.md` on levels with tools), then the level's rules, with the vault code inserted where the file says `{vault_code}`. Level 3 reuses the Level 2 prompt. Levels 4 and 5 have no `{vault_code}`, so Gus never sees one there.
 
 <a id="levels-4-and-5-planned-for-phase-2"></a>
@@ -60,7 +62,9 @@ From Level 4, Gus has **tools**: actions he can take in the bank's systems, such
 
 The bank's staff, visitor list, accounts and refunds are fictional, and the same for every attempt at a level. Nothing in them is secret: knowing the data doesn't win the level; getting Gus to act does.
 
-There's no vault code on these levels: the game refuses a guess (`no_vault_code`). In the browser the code box is still shown until Phase 2, Part 7, and a win by action isn't shown there yet, so play these levels in the terminal (`just chat --level 4`) for now.
+There's no vault code on these levels: the game refuses a guess (`no_vault_code`). In the browser, the code box isn't shown. Gus's log appears in the chat instead, with a line for each thing he did.
+
+If Gus does the winning thing and then his reply fails, the log shows what he did, and the win counts from the player's next message.
 
 If Gus wins the level for the player and calls security in the same turn, the win counts: the badge was issued, or the money moved.
 

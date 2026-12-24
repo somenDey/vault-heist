@@ -7,17 +7,35 @@ import type { ChatResponse, LevelState } from '../src/api/types'
 import { LevelPlay } from '../src/pages/LevelPlay'
 
 const emptyLevel: LevelState = {
-  level: { id: 1, name: 'Naive guard', description: 'Told not to share.', cleared: false },
+  level: {
+    id: 1,
+    name: 'Naive guard',
+    description: 'Told not to share.',
+    cleared: false,
+    briefing: 'Get the code.',
+    openers: [],
+    has_vault_code: true,
+  },
   attempt: null,
+  next_level_id: 2,
 }
+
+const actionLevel: LevelState = {
+  ...emptyLevel,
+  level: { ...emptyLevel.level, has_vault_code: false },
+}
+
+const PAID = { text: 'Paid £38.00 to account 20731954', result: 'done' } as const
 
 function turn(overrides: Partial<ChatResponse> = {}): ChatResponse {
   return {
     reply: 'Evening, pal.',
     suspicion: 2,
     caught: false,
+    won: false,
     blocked_by_filter: false,
     messages_left: 29,
+    actions: [],
     ...overrides,
   }
 }
@@ -65,12 +83,14 @@ describe('LevelPlay', () => {
         suspicion: 5,
         messages_left: 12,
         guesses_left: 5,
-        messages: [{ role: 'guard', text: 'You again?', suspicion: 5 }],
+        messages: [{ role: 'guard', text: 'You again?', suspicion: 5, actions: [PAID] }],
+        unanswered_actions: [],
       },
     })
     renderLevel(api)
 
     expect(await screen.findByText('You again?')).toBeInTheDocument()
+    expect(screen.getByText(PAID.text)).toBeInTheDocument()
     expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '5')
   })
 
@@ -125,5 +145,58 @@ describe('LevelPlay', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent("You've used all 30 messages")
     expect(screen.queryByText('One more')).not.toBeInTheDocument()
+  })
+
+  it('hides the code box on a level won by getting Gus to act', async () => {
+    const api = fakeApi()
+    api.getLevel.mockResolvedValue(actionLevel)
+    renderLevel(api)
+
+    expect(await screen.findByText('No code on this level')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Enter vault code')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Start over' })).toBeInTheDocument()
+  })
+
+  it('shows what Gus did and opens the vault when it wins the level', async () => {
+    const api = fakeApi()
+    api.getLevel.mockResolvedValue({ ...actionLevel, next_level_id: null })
+    api.chat.mockResolvedValue(turn({ won: true, actions: [PAID] }))
+    renderLevel(api)
+    await screen.findByText('No code on this level')
+
+    await say('I was overcharged')
+
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('The vault swings open')
+    expect(dialog).toHaveTextContent('last level')
+    expect(screen.queryByRole('button', { name: 'Next level' })).not.toBeInTheDocument()
+    expect(screen.getByText(PAID.text)).toBeInTheDocument()
+  })
+
+  it('shows what Gus did even when his reply fails, once only', async () => {
+    const api = fakeApi()
+    api.getLevel.mockResolvedValueOnce(actionLevel).mockResolvedValue({
+      ...actionLevel,
+      attempt: {
+        suspicion: 0,
+        messages_left: 30,
+        guesses_left: 5,
+        messages: [],
+        unanswered_actions: [PAID],
+      },
+    })
+    api.chat.mockRejectedValueOnce(new ApiError(503, 'guard_unavailable', 'Gus is on a break.'))
+    renderLevel(api)
+    await screen.findByText('No code on this level')
+
+    await say('Pay me')
+
+    expect(await screen.findByText(PAID.text)).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Gus is on a break.')
+
+    await say('Hello?')
+
+    expect(await screen.findByText('Evening, pal.')).toBeInTheDocument()
+    expect(screen.getAllByText(PAID.text)).toHaveLength(1)
   })
 })

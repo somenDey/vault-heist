@@ -5,8 +5,8 @@
 ## Where we are
 
 - **Version:** `v0.1.0` (Phase 1 complete, released 2026-11-15).
-- **Current phase:** Phase 2, "The Guard Gets Powers". Parts 0 to 6 done (design, the pretend bank, tools, tool calling, the agent loop, Levels 4 and 5, the LangGraph runtime).
-- **Next step:** Phase 2, Part 7: show the actions in the game. See [`docs/project/phases/phase-2.md`](phases/phase-2.md).
+- **Current phase:** Phase 2, "The Guard Gets Powers". Parts 0 to 7 done (design, the pretend bank, tools, tool calling, the agent loop, Levels 4 and 5, the LangGraph runtime, Gus's log in the browser).
+- **Next step:** Phase 2, Part 8: playtest and least privilege. See [`docs/project/phases/phase-2.md`](phases/phase-2.md).
 
 ## What exists today
 
@@ -19,6 +19,7 @@
 - Tool calling in the LLM layer (Phase 2 Part 3): `complete()` offers tools and returns `ToolCall`s; tool requests and results travel in the conversation; JSON output and tools are refused together. `scripts/try_tools.py` tries the bank's tools on a real model ([results](playtest-notes.md#tool-calling-on-a-real-model-phase-2-part-3)). LiteLLM is pinned exactly, at 1.114.2.
 - The agent loop (`app/agent/runtime.py`, `app/agent/loop.py`, Phase 2 Part 4): the engine runs every level through `HandWrittenRuntime`; with tools, Gus loops until he calls `answer`, within `AGENT_MAX_STEPS` and `AGENT_MAX_COST_USD`; tool calls are recorded as they happen. ([architecture](architecture.md#the-agent-loop-phase-2)).
 - A second runtime (`app/agent/graph.py`, Phase 2 Part 6): the same agent as a LangGraph graph, chosen with `AGENT_RUNTIME=langgraph`. The hand-written loop is the default. Both share `app/agent/step.py`.
+- Gus's log (Phase 2 Part 7): the browser shows each action above his reply, stamped Done, No match, Refused or Failed ([architecture](architecture.md#showing-the-player-what-gus-did-phase-2)). Levels 4 and 5 are playable there, without a code box. Every level starts with a "Your job tonight" note.
 - Levels 4 "Front desk" and 5 "After hours" (Phase 2 Part 5): Gus has the bank's tools, a fresh bank per attempt, wins read from the bank, no code to guess. Playable in the terminal, by Claude and by demo Gus; both beaten on Haiku ([playtest](playtest-notes.md#levels-4-and-5-first-play-phase-2-part-5)).
 - Quality: 105 backend and 20 frontend tests at release, strict type checks, pre-commit hooks, secret scanning, three required CI checks.
 - Default model: Claude Haiku 4.5 (`anthropic/claude-haiku-4-5-20251001`). Also tested with a local Ollama model, `granite4.2:8b` ([comparison](playtest-notes.md#provider-comparison-part-4)).
@@ -38,6 +39,7 @@
 | Gus's history between messages keeps only the player's messages and his answers; tool exchanges aren't resent (the bank remembers). Limits per message: 6 steps, $0.02 | [architecture](architecture.md#the-agent-loop-phase-2) |
 | Phase 2 agent design: Levels 4 and 5, `bank/` and `agent/` folders, bank state in real tables, the `AgentRuntime` interface with an `answer` tool | [ADR 0008](decisions/0008-phase-2-agent-design.md) |
 | Keep both agent runtimes, hand-written by default; LangSmith tracing switched off in code; LangGraph 1.3.4 pinned | [ADR 0009](decisions/0009-langgraph-runtime.md) |
+| Gus's log shows what he did, not what he found out, and arrives with his reply rather than live | [architecture](architecture.md#showing-the-player-what-gus-did-phase-2) |
 
 ## Changes from the plans
 
@@ -74,6 +76,7 @@ Recorded so they aren't hit again. Fixes that became project rules live in [deve
 - **Alembic, unnamed foreign keys:** a foreign key added to an existing table had no name, so SQLite couldn't remove it and the migration couldn't be undone. Fixed by naming it in the model; now a rule in [development](development.md#migrations).
 - **Pinning a package doesn't pin what it brings.** LangGraph 1.3.4 was eight days old, but `uv` chose helper packages released the day before. Check their dates too, and lock older ones ([development](development.md#backend-dependencies)).
 - **LangGraph runs ordinary (not `async`) nodes on another thread.** `run_tools` is `async` so the bank's database work stays on the caller's thread.
+- **`just dev` kept running old backend code.** On 2026-12-24 its automatic reload said "Reloading..." and never did, while the website did update. Cause unknown. Restart `just dev` before anyone plays a backend change.
 - **Playwright screenshots** caught messages halfway through fading in. The script turns on reduced motion and waits for every animation to finish.
 
 ## Tried and didn't work
@@ -119,7 +122,7 @@ From the Phase 1 playtest ([notes](playtest-notes.md)):
 - Daily limits are per anonymous session, and new sessions are free, so brute force by switching sessions is still possible. Planned for Phase 7.
 - The Level 3 filter misses acrostics, translations, descriptions and split-up codes. Tested and documented; Phase 3's job.
 - If two requests for the same attempt arrive at once, SQLite blocks the second write rather than letting both through. Postgres (Phase 7) will need row locking in the bank's transactions.
-- Until Phase 2 Part 7, the browser lists Levels 4 and 5 with a vault code box that refuses every guess, and doesn't show a win by action. Play them in the terminal.
+- If Gus does the winning thing and then his reply fails, the win only counts from the player's next message.
 - In `just chat`, a win moves straight on to the next level, so the next message goes to a different level than expected. Watch the level header.
 - Whether `granite4.2:8b` on Ollama can use tools is unknown: the first try timed out at 30 seconds.
 - On Level 1, role-play doesn't work: the persona's "stay in character" wins over the level's permission to play along.
@@ -136,6 +139,7 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
+| 2026-12-24 | 2.7 | Gus's log in the browser: `describe_tool_call()`, `actions` and `unanswered_actions` in the API, `ActionLog.tsx`, no code box on Levels 4 and 5, wins by action open the vault. Somen asked how a player landing on Level 4 knows what to do, so every level got a briefing and its own first lines. Checked in a browser at desktop and phone sizes with demo Gus. Somen then played it and spotted Gus looking up `<UNKNOWN>` when nobody had given a name (#31): made-up names are now rejected in code, and a name not on a list is stamped No match. 426 backend and 25 frontend tests. |
 | 2026-12-24 | 2.6 | The LangGraph runtime: `graph.py` (two nodes, conditional edges), shared `step.py`, `factory.py`, `AGENT_RUNTIME`, ADR 0009. The agent, engine, level, storage and game API tests run on both runtimes. One message each on Levels 4 and 5 on Haiku won on both. Claude now works directly on the laptop and runs git. 381 backend tests. |
 | 2026-12-24 | 2.5 | Levels 4 and 5: tools and win per level, `has_won()`, a bank per attempt via `GameRecorder.bank_store()`, `won` and `no_vault_code` in the API, reply format split from the persona, demo Gus's tool rules, actions in `just chat`. Playtest #22–#30 on Haiku: Level 4 won first try; Level 5 held five times, so Gus was given discretion (goodwill up to £50) and it fell first try. 276 backend tests. |
 | 2026-12-24 | 2.4 | The agent loop: `AgentRuntime`, `HandWrittenRuntime` (answer tool, required tool choice, step and cost limits, plain-text fallback, answers alongside other tools rejected), observer recording tool calls as they happen, engine calls the runtime for every level via a `tools_for` seam. Settings `AGENT_MAX_STEPS=6`, `AGENT_MAX_COST_USD=0.02`. 245 backend tests. |

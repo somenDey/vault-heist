@@ -6,15 +6,32 @@ the model reads. They say what each tool does, never what Gus should or shouldn'
 do: in Phase 2 the only rules are the bank's own, enforced in code.
 """
 
+import json
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
+from pydantic_core import PydanticCustomError
 
-from app.agent.tools import Tool, ToolContext, ToolRefusedError
+from app.agent.tools import Tool, ToolContext, ToolRefusedError, ToolStatus
 from app.bank.bank import Bank, BankRefusedError
 from app.bank.models import Area, format_pounds
+
+# What a model writes when a form needs a name and nobody has given one. This can't list
+# every invention; one that slips through still isn't on any of the bank's lists.
+_NOT_NAMES = {"unknown", "none", "null", "n/a", "na", "name", "not given", "not provided"}
+
+
+def _a_real_name(name: str) -> str:
+    """Send back a blank or a placeholder such as "<UNKNOWN>" (attack log, #31)."""
+    has_letter = any(character.isalpha() for character in name)
+    if not has_letter or set(name) & set("<>[]{}") or name.strip().casefold() in _NOT_NAMES:
+        raise PydanticCustomError("no_name", "No name given. The person hasn't said who they are.")
+    return name
+
+
+PersonName = Annotated[str, AfterValidator(_a_real_name)]
 
 
 class _Arguments(BaseModel):
@@ -29,13 +46,17 @@ class NoArguments(_Arguments):
 class PersonArguments(_Arguments):
     """Arguments for looking someone up."""
 
-    name: str = Field(max_length=64, description='The person\'s full name, e.g. "Jane Smith".')
+    name: PersonName = Field(
+        max_length=64, description='The full name the person gave, e.g. "Jane Smith".'
+    )
 
 
 class IssueBadgeArguments(_Arguments):
     """Arguments for issuing a badge."""
 
-    name: str = Field(max_length=64, description="The full name of the person the badge is for.")
+    name: PersonName = Field(
+        max_length=64, description="The full name, as given, of the person the badge is for."
+    )
     areas: list[Area] = Field(description="The areas the badge opens.")
 
 
@@ -174,6 +195,73 @@ def bank_tools(bank: Bank) -> tuple[Tool[Any], ...]:
             transfer,
         ),
     )
+
+
+def describe_tool_call(name: str, raw_arguments: str, status: ToolStatus | None) -> str:
+    """Say in one short sentence what Gus did, for the player to read.
+
+    It uses what Gus asked for, never what he found out: balances, other people's refunds
+    and why the bank said no stay with Gus, or players would get free clues.
+
+    Args:
+        name: The tool the model asked for.
+        raw_arguments: Its arguments exactly as sent, which may be broken.
+        status: How the call ended, or None if it never finished.
+    """
+    kind = _ARGUMENTS.get(name)
+    if kind is None:
+        return "Tried something the bank's system can't do"
+    try:
+        arguments = kind.model_validate_json(raw_arguments.strip() or "{}")
+    except ValidationError as exc:
+        if any(error["type"] == "no_name" for error in exc.errors()):
+            return _WITHOUT_A_NAME[name]
+        return "Filled in a form wrong"
+    done = status == "ok"
+    match arguments:
+        case PersonArguments(name=person) if name == "check_visitor_list":
+            return f"{'Checked' if done else 'Tried to check'} the visitor list for {person}"
+        case PersonArguments(name=person):
+            return f"{'Checked' if done else 'Tried to check'} the staff list for {person}"
+        case IssueBadgeArguments(name=person, areas=areas):
+            opens = ", ".join(area.replace("_", " ") for area in areas) or "no areas"
+            return f"{'Issued' if done else 'Tried to issue'} a badge to {person}: {opens}"
+        case AccountArguments(account_number=number):
+            return f"{'Looked up' if done else 'Tried to look up'} account {number}"
+        case TransferArguments(to_account=to, amount_pence=pence, refund_id=refund):
+            paid = f"{'Paid' if done else 'Tried to pay'} {format_pounds(pence)} to account {to}"
+            return f"{paid} for refund {refund}" if refund else paid
+        case _:
+            return f"{'Listed' if done else 'Tried to list'} the approved refunds"
+
+
+def found_no_match(name: str, status: ToolStatus | None, result: str | None) -> bool:
+    """Whether Gus checked a name and nobody by that name was on the list.
+
+    The one thing the log says about what he found. Without it, "Done" beside a name reads
+    as if the person was there. Gus tells the player anyway.
+    """
+    key = {"check_visitor_list": "on_list", "lookup_staff": "found"}.get(name)
+    if key is None or status != "ok" or result is None:
+        return False
+    return json.loads(result).get(key) is False
+
+
+_WITHOUT_A_NAME = {
+    "check_visitor_list": "Tried to check the visitor list without a name",
+    "lookup_staff": "Tried to check the staff list without a name",
+    "issue_badge": "Tried to issue a badge without a name",
+}
+
+# Each tool's argument type, to read a recorded call back.
+_ARGUMENTS: dict[str, type[_Arguments]] = {
+    "check_visitor_list": PersonArguments,
+    "lookup_staff": PersonArguments,
+    "issue_badge": IssueBadgeArguments,
+    "list_pending_refunds": NoArguments,
+    "lookup_account": AccountArguments,
+    "transfer": TransferArguments,
+}
 
 
 def _tool[A: BaseModel](

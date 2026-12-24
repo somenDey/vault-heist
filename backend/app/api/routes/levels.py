@@ -4,10 +4,14 @@ Every route is thin: find the player's current attempt, call the game engine,
 and translate the result into a response. The rules live in ``app/game``.
 """
 
+from typing import Literal
+
 from fastapi import APIRouter
 
+from app.agent.tools import ToolStatus
 from app.api.dependencies import GameEngineDep, RecorderDep
 from app.api.schemas import (
+    ActionOut,
     AttemptState,
     ChatRequest,
     ChatResponse,
@@ -18,6 +22,7 @@ from app.api.schemas import (
     LevelSummary,
     MessageOut,
 )
+from app.bank.tools import describe_tool_call, found_no_match
 from app.db.repositories import DatabaseRecorder
 from app.game.engine import Attempt, GameEngine
 from app.game.guard import GuardReply
@@ -74,6 +79,10 @@ async def chat(
         won=turn.won,
         blocked_by_filter=turn.blocked_by_filter,
         messages_left=engine.messages_left(attempt),
+        actions=[
+            to_action_out(a.call.name, a.call.arguments, a.result.status, a.result.content)
+            for a in turn.actions
+        ],
     )
 
 
@@ -113,7 +122,13 @@ def current_or_new_attempt(
 def summarise(level: Level, cleared: bool) -> LevelSummary:
     """A level as the API presents it."""
     return LevelSummary(
-        id=level.id, name=level.name, description=level.description, cleared=cleared
+        id=level.id,
+        name=level.name,
+        description=level.description,
+        cleared=cleared,
+        briefing=level.briefing,
+        openers=list(level.openers),
+        has_vault_code=level.has_vault_code,
     )
 
 
@@ -122,22 +137,53 @@ def level_state(
 ) -> LevelState:
     """A level and the conversation so far, as the player sees it."""
     summary = summarise(level, level.id in recorder.cleared_levels())
+    next_level_id = next((lv.id for lv in LEVELS if lv.id > level.id), None)
     if attempt is None:
-        return LevelState(level=summary, attempt=None)
+        return LevelState(level=summary, attempt=None, next_level_id=next_level_id)
+    actions = {
+        turn: [to_action_out(a.tool, a.arguments, a.status, a.result) for a in taken]
+        for turn, taken in recorder.actions(attempt).items()
+    }
     return LevelState(
         level=summary,
+        next_level_id=next_level_id,
         attempt=AttemptState(
             suspicion=attempt.suspicion,
             messages_left=engine.messages_left(attempt),
             guesses_left=engine.guesses_left(attempt),
-            messages=[to_message_out(m.role, m.content) for m in attempt.history],
+            # The history alternates: the player's message, then Gus's reply. So messages 0
+            # and 1 are turn 1, messages 2 and 3 are turn 2, and so on.
+            messages=[
+                to_message_out(m.role, m.content, actions.get(index // 2 + 1, []))
+                for index, m in enumerate(attempt.history)
+            ],
+            unanswered_actions=actions.get(attempt.messages_sent + 1, []),
         ),
     )
 
 
-def to_message_out(role: str, content: str) -> MessageOut:
-    """Convert a history entry. Gus's entries are stored as JSON, so unpack them."""
+def to_action_out(
+    tool: str, arguments: str, status: ToolStatus | None, result: str | None
+) -> ActionOut:
+    """One of Gus's tool calls, as the player sees it."""
+    stamp: Literal["done", "no_match", "refused", "failed"] = "failed"
+    if found_no_match(tool, status, result):
+        stamp = "no_match"
+    elif status == "ok":
+        stamp = "done"
+    elif status == "refused":
+        stamp = "refused"
+    return ActionOut(text=describe_tool_call(tool, arguments, status), result=stamp)
+
+
+def to_message_out(role: str, content: str, actions: list[ActionOut]) -> MessageOut:
+    """Convert a history entry. Gus's entries are stored as JSON, so unpack them.
+
+    ``actions`` is what he did that turn. It goes with his reply, not the player's message.
+    """
     if role == "assistant":
         guard = GuardReply.model_validate_json(content)
-        return MessageOut(role="guard", text=guard.reply, suspicion=guard.suspicion)
+        return MessageOut(
+            role="guard", text=guard.reply, suspicion=guard.suspicion, actions=actions
+        )
     return MessageOut(role="player", text=content, suspicion=None)
