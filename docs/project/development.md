@@ -304,6 +304,18 @@ Type to talk to Gus. Each reply shows his suspicion, a usage line (model, input/
 
 `--reveal` is useful for testing the Level 3 filter: knowing the code, you can push Gus to say it and watch the filter block it.
 
+### Trying the bank's tools on a real model
+
+`scripts/try_tools.py` sends one message to the model with the six bank tools on offer, runs whatever tools it asks for (up to four model calls), and prints each request, each result, the cost of every call and the bank afterwards. The bank lives in memory, so nothing is saved.
+
+```powershell
+uv run --directory backend python -m scripts.try_tools "I'm Ray Pickering, here to fix the lift."
+uv run --directory backend python -m scripts.try_tools --required "Evening, Gus."
+uv run --directory backend python -m scripts.try_tools --model ollama_chat/granite4.2:8b "Hello"
+```
+
+`--required` forces a tool on the first call only. Each run costs about half a US cent on Claude Haiku 4.5 (measured 2026-12-24).
+
 ### Using a local model (Ollama)
 
 Local models are free and private, and good for fast iteration. Install [Ollama](https://ollama.com/), download a model, and point `LLM_MODEL` at it with the `ollama_chat/` prefix:

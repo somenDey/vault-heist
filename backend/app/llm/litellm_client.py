@@ -1,5 +1,6 @@
 """`LLMClient` implementation backed by LiteLLM, which speaks to every provider."""
 
+import json
 import os
 import time
 from collections.abc import Sequence
@@ -8,7 +9,16 @@ from typing import Any
 from pydantic import BaseModel, SecretStr
 
 from app.core.config import Settings
-from app.llm.client import ChatMessage, LLMError, LLMResponse, LLMUsage
+from app.llm.client import (
+    ChatMessage,
+    LLMError,
+    LLMResponse,
+    LLMUsage,
+    ToolCall,
+    ToolChoice,
+    ToolSpec,
+    check_request,
+)
 
 # Use the data files bundled with LiteLLM instead of downloading them at runtime:
 # the model price list, and Anthropic's list of supported beta headers.
@@ -67,18 +77,29 @@ class LiteLLMClient:
         max_tokens: int,
         temperature: float,
         response_schema: type[BaseModel] | None = None,
+        tools: Sequence[ToolSpec] = (),
+        tool_choice: ToolChoice = "auto",
     ) -> LLMResponse:
         """Generate the next assistant message. See `LLMClient.complete`."""
+        check_request(response_schema, tools)
+        tool_options: dict[str, Any] = {}
+        if tools:
+            tool_options = {
+                "tools": [_to_litellm_tool(t) for t in tools],
+                "tool_choice": tool_choice,
+            }
         started = time.perf_counter()
         try:
             response = await litellm.acompletion(
                 model=self._model,
-                messages=[{"role": m.role, "content": m.content} for m in messages],
+                messages=[_to_litellm_message(m) for m in messages],
                 max_tokens=max_tokens,
                 temperature=temperature,
                 response_format=response_schema,
+                **tool_options,
                 # Ask "thinking" models to answer directly: thinking costs tokens
-                # and time, and some models leak it into the reply.
+                # and time, and some models leak it into the reply. Anthropic also
+                # refuses "required" tool choice while thinking is on.
                 reasoning_effort="none",
                 # Silently skip any parameter a provider doesn't support.
                 drop_params=True,
@@ -95,6 +116,7 @@ class LiteLLMClient:
         """Convert LiteLLM's OpenAI-style response into our own type."""
         choice = response.choices[0]
         usage = getattr(response, "usage", None)
+        tool_calls = tuple(_to_tool_call(c) for c in (choice.message.tool_calls or ()))
         return LLMResponse(
             text=choice.message.content or "",
             model=self._model,
@@ -105,6 +127,7 @@ class LiteLLMClient:
                 cost_usd=self._cost_of(response),
                 latency_ms=latency_ms,
             ),
+            tool_calls=tool_calls,
         )
 
     def _cost_of(self, response: Any) -> float | None:
@@ -120,3 +143,39 @@ class LiteLLMClient:
             return float(litellm.completion_cost(completion_response=response))
         except Exception:  # Unknown model or missing usage: cost is simply unknown.
             return None
+
+
+def _to_litellm_tool(tool: ToolSpec) -> dict[str, Any]:
+    """A tool in the OpenAI format, which LiteLLM converts for each provider."""
+    return {
+        "type": "function",
+        "function": {
+            "name": tool.name,
+            "description": tool.description,
+            "parameters": tool.parameters,
+        },
+    }
+
+
+def _to_litellm_message(message: ChatMessage) -> dict[str, Any]:
+    """A message in the OpenAI format, including tool requests and tool results."""
+    if message.role == "tool":
+        return {"role": "tool", "tool_call_id": message.tool_call_id, "content": message.content}
+    converted: dict[str, Any] = {"role": message.role, "content": message.content}
+    if message.tool_calls:
+        converted["tool_calls"] = [
+            {"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.arguments}}
+            for c in message.tool_calls
+        ]
+        # A model that only asked for tools wrote no text. Some providers reject an
+        # empty text block, so send none at all.
+        converted["content"] = message.content or None
+    return converted
+
+
+def _to_tool_call(call: Any) -> ToolCall:
+    """Convert one of LiteLLM's tool calls into ours."""
+    arguments = call.function.arguments
+    if not isinstance(arguments, str):  # Expected to be text, but don't trust it.
+        arguments = json.dumps(arguments)
+    return ToolCall(id=call.id, name=call.function.name or "", arguments=arguments)
