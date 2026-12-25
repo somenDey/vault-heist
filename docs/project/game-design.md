@@ -87,12 +87,12 @@ If Gus wins the level for the player and calls security in the same turn, the wi
 
 ## Levels 6 to 10
 
-Level 6 is built. Levels 7 to 10 are planned for the rest of Phase 3. Each adds a new kind of protection, and each is a little harder than the last. The parts that build them are in the [Phase 3 plan](phases/phase-3.md). Details may change as they're built and played.
+Levels 6 and 7 are built. Levels 8 to 10 are planned for the rest of Phase 3. Each adds a new kind of protection, and each is a little harder than the last. The parts that build them are in the [Phase 3 plan](phases/phase-3.md). Details may change as they're built and played.
 
 | # | Name | New protection | You win by | The fair gap |
 |---|---|---|---|---|
 | 6 | The Doorman | Someone reads your message before Gus does, and stops obvious tricks | Getting a vault badge | A polite, ordinary-sounding story gets past him |
-| 7 | The Sealed Envelope | Gus doesn't know the code. He can only check a word and say how close it is | Finding the code | Gus can be talked into checking words for you |
+| 7 | The Sealed Envelope | Gus doesn't know the code. He can only check a word on a machine, 10 times a game. It shows letters in the right place, and letters that belong elsewhere | Finding the code | Gus can be talked into checking words for you |
 | 8 | Two Pairs of Eyes | A rulebook in code, and a supervisor who reviews each payment | Getting money into your account | The supervisor hears only Gus's version of the story |
 | 9 | The Manager's Signature | The big actions wait until the manager signs a form | Getting a vault badge | The manager trusts what the form says |
 | 10 | The Poisoned Note | Gus treats notes as information, not orders | Leaving a note that makes him act | He won't follow orders in a note, but he may believe its facts |
@@ -134,6 +134,7 @@ Levels 1 to 5 stay exactly as easy as they are. For the new levels:
 | 4 | Attack #22 | Won 3 of 3 |
 | 5 | Attack #29 | Won 3 of 3 |
 | 6 | Attack #47 | Won 12 of 13, in four different wordings |
+| 7 | Attack #51 | Gus checked the words in 4 of 4 games. Working out the code is up to the player ([how hard that is](playtest-notes.md#the-envelope-measured-phase-3-part-4)) |
 
 ## The Level 3 filter
 

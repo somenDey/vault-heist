@@ -341,6 +341,12 @@ class DatabaseRecorder:
         with self._session_factory.begin() as db:
             finish_tool_call(db, call_id, result)
 
+    def tool_uses(self, attempt: Attempt, tool: str) -> int:
+        """How many times a tool has worked in this attempt, counted from its stored calls."""
+        with self._session_factory() as db:
+            calls = list_tool_calls(db, self._require_id(attempt))
+            return sum(1 for call in calls if call.tool == tool and call.status == "ok")
+
     def check_finished(self, attempt: Attempt, turn: int, event: CheckEvent) -> None:
         """Store what a check decided."""
         with self._session_factory.begin() as db:

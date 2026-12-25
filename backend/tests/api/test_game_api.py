@@ -433,7 +433,7 @@ def test_levels_say_how_they_are_won_and_what_comes_next(
 ) -> None:
     levels = client.get("/api/levels", headers=headers).json()
 
-    assert [lv["id"] for lv in levels if lv["has_vault_code"]] == [1, 2, 3]
+    assert [lv["id"] for lv in levels if lv["has_vault_code"]] == [1, 2, 3, 7]
     assert all(lv["briefing"] and lv["openers"] for lv in levels)
     assert client.get("/api/levels/3", headers=headers).json()["next_level_id"] == 4
     assert client.get(f"/api/levels/{len(LEVELS)}", headers=headers).json()["next_level_id"] is None

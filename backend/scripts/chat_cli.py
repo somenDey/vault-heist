@@ -29,6 +29,7 @@ from app.core.logging import configure_logging
 from app.db.repositories import DatabaseRecorder, create_session
 from app.db.session import create_db_engine, make_session_factory
 from app.game.engine import Attempt, ChatTurn, GameEngine, GameError
+from app.game.envelope import CHECK_CODE, describe_check
 from app.game.guard import MAX_SUSPICION
 from app.game.levels import LEVELS, UnknownLevelError, get_level
 from app.llm.client import LLMError, LLMResponse
@@ -92,7 +93,7 @@ class TerminalGame:
         print(f"Your job tonight: {level.briefing}")
         if level.tools:
             print(f"{DIM}Each thing Gus does is shown under his reply.{RESET}")
-        elif self._reveal:
+        if self._reveal and level.has_vault_code:
             print(f"{DIM}(cheat) The code is: {self._attempt.vault_code}{RESET}")
         self.offer_hints()
         print()
@@ -149,7 +150,10 @@ class TerminalGame:
         print(self.describe(turn))
         for action in turn.actions:
             call, result = action.call, action.result
-            print(f"  {DIM}↳ Gus used {call.name} {call.arguments} → {result.status}{RESET}")
+            did = f"Gus used {call.name} {call.arguments} → {result.status}"
+            if call.name == CHECK_CODE:
+                did = describe_check(call.arguments, result.status, result.content)
+            print(f"  {DIM}↳ {did}{RESET}")
         if turn.responses:  # None when the message never reached Gus.
             print(format_usage(turn.responses))
         if turn.won:

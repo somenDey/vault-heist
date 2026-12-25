@@ -29,6 +29,7 @@ from app.api.schemas import (
 from app.bank.tools import describe_tool_call, found_no_match
 from app.db.repositories import DatabaseRecorder
 from app.game.engine import Attempt, GameEngine, HintState
+from app.game.envelope import CHECK_CODE, describe_check
 from app.game.guard import GuardReply
 from app.game.levels import LEVELS, Level, TrickCard, get_level
 
@@ -229,7 +230,11 @@ def to_action_out(
         stamp = "done"
     elif status == "refused":
         stamp = "refused"
-    return ActionOut(text=describe_tool_call(tool, arguments, status), result=stamp)
+    if tool == CHECK_CODE:
+        text = describe_check(arguments, status, result)
+    else:
+        text = describe_tool_call(tool, arguments, status)
+    return ActionOut(text=text, result=stamp)
 
 
 def to_message_out(role: str, content: str, actions: list[ActionOut]) -> MessageOut:

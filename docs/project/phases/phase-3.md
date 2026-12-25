@@ -26,7 +26,7 @@ The threats are in the [threat model](../threat-model.md). The design is in [ADR
 - **Every check records its reason,** and the player never sees it.
 - **A defence must not break the job.** Each layer is tested with honest requests as well as attacks.
 - **Anything the guard reads is information, never orders.**
-- **Spending stays low.** Automated tests use the fake model and cost nothing. Ask Somen before a part reaches £1.
+- **Spending stays low.** Automated tests use the fake model and cost nothing. Use the fewest paid games that answer the question, and free tests or demo Gus for the rest. Run more only when a result is unclear, and stop at the first clear one. Ask Somen before a part reaches £1.
 
 ## Parts
 
@@ -71,7 +71,7 @@ Each part: **Goal → Build → Learn → Done when → Branch and PR title.**
 - **Build:** a `check_code` tool that says how close a word is, with a limit on checks; Level 7; a free simulation, in code, that sets how much the tool tells and how many checks are allowed, so the level can be won. Also a stronger check on replies for acrostics, translations and hints, whose block looks like an ordinary answer. It's compared with today's filter, and Level 3 keeps today's.
 - **Learn:** the limits of checking what an AI says, and why not knowing a secret beats hiding it.
 - **Done when:** Level 7 passes the fairness check, and the attacks on the Level 3 filter are logged against the stronger check.
-- **Branch / PR:** `feat/sealed-envelope` · `feat(game): add the level where Gus never knows the code`
+- **Branch / PR:** `feat/sealed-envelope` · `feat(game): add the level where Gus never knows the code`, then a second one for the check on replies
 
 ### Part 5: The supervisor
 
@@ -143,7 +143,7 @@ A guess, not a measurement: $3 to $4 for the whole phase. Gus costs $0.006 to $0
 | 1 | One place for every check | Done |
 | 2 | The story, hints and the doorman (Level 6) | Done |
 | 3 | The rulebook | Done |
-| 4 | The sealed envelope (Level 7) | Not started |
+| 4 | The sealed envelope (Level 7) | Level 7 done. The stronger check on replies is next |
 | 5 | The supervisor (Level 8) | Not started |
 | 6 | The manager's signature (Level 9) | Not started |
 | 7 | The staff handbook (RAG) | Not started |
