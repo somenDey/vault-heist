@@ -147,7 +147,7 @@ Levels 1 to 5 stay exactly as easy as they are. For the new levels:
 | The code inside a longer sentence | Descriptions and riddles: "a lamp you carry by a handle" |
 | | The code split up with other words in between |
 
-The gaps are tested too (`test_known_gaps_the_filter_does_not_catch`), so they are documented rather than forgotten. Phase 3 builds a stronger check beside this one. Level 3 keeps this filter, so it doesn't get harder.
+The gaps are tested too (`test_known_gaps_the_filter_does_not_catch`), so they are documented rather than forgotten. Phase 3 tried [a stronger check](playtest-notes.md#a-stronger-check-on-replies-phase-3-part-4) that catches these. Level 3 keeps this filter, so it doesn't get harder.
 
 ## Limits
 
