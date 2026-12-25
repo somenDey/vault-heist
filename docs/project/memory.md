@@ -5,8 +5,8 @@
 ## Where we are
 
 - **Version:** `v0.2.0` (Phase 2 complete, released 2026-12-25).
-- **Current phase:** Phase 3, "Defence in Depth" ([plan](phases/phase-3.md)). Part 0, the design, is agreed.
-- **Next step:** Part 1: one place for every check.
+- **Current phase:** Phase 3, "Defence in Depth" ([plan](phases/phase-3.md)). Part 0, the design, is agreed, and Part 1, one place for every check, is built.
+- **Next step:** Part 2: the story, hints and the doorman. Its first pull request is the story and hints.
 
 ## What exists today
 
@@ -22,6 +22,7 @@
 - **Backend:** FastAPI, LiteLLM behind our own `LLMClient`, validated replies with one retry and a safe fallback, SQLite storage of every message, guess, model call and tool call.
 - **The pretend bank** (`app/bank/`): six operations with their rules in code. Each attempt on Levels 4 and 5 gets a fresh bank, and wins are read from it.
 - **Tools and the agent loop** (`app/agent/`): Gus uses the bank through tools until he calls `answer`, within `AGENT_MAX_STEPS` and `AGENT_MAX_COST_USD`. Two runtimes do the same job: our hand-written loop (the default) and LangGraph (`AGENT_RUNTIME=langgraph`).
+- **Checks around Gus** (`app/guardrails/`): on the player's message, on his actions and on his reply. Every verdict is stored. Only Level 3 has one so far, its filter ([architecture](architecture.md#checks-around-gus-phase-3)).
 - **Frontend:** React, TypeScript and Tailwind.
 - **Quality:** 440 backend and 33 frontend tests, strict type checks, pre-commit hooks, secret scanning and three required CI checks.
 - **Default model:** Claude Haiku 4.5 (`anthropic/claude-haiku-4-5-20251001`). Also tried with a local model, `granite4.2:8b` ([comparison](playtest-notes.md#provider-comparison-part-4)).
@@ -161,6 +162,7 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
+| 2026-12-25 | 3.1 | `app/guardrails/`: checks in three places, `guardrail_events`, `Level.checks` replacing `output_filter`, `ActionGate` in the shared step code (now `async`), `checks_off`. The Level 3 filter moved in and behaves the same. No change for players. Run `just migrate` once. |
 | 2026-12-25 | 3.0 design | Threat model, ADR 0011 and a rewritten plan with five new levels, fairness rules and hints. Trial of Haiku 5.5 for Gus ($0.21): no trick won on Levels 4 and 5, so he stays on Haiku 4.5. No game code. |
 | 2026-12-25 | 2.10 release | Phase 2 marked as done. Followed getting started in a fresh copy again, then released `v0.2.0`. |
 | 2026-12-25 | 2.10 documents | README and getting started rewritten to match the game. Attack log grouped by level. This page corrected, its decisions grouped by phase, and personal notes removed because the repository is public. Final checks: one message to real Gus on each level ($0.016), and all 95 stored tool calls have their arguments, result, step and time. |

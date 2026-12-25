@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.models import AttemptRecord
-from app.game.filters import BLOCKED_REPLY
+from app.guardrails.secret_filter import BLOCKED_REPLY
 from app.llm.client import ToolCall
 from app.llm.fake_client import FakeLLMClient
 

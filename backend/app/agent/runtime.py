@@ -5,7 +5,7 @@ LangGraph graph (``graph.py``). The engine doesn't know which one it has.
 See docs/project/decisions/0008-phase-2-agent-design.md and 0009-langgraph-runtime.md.
 """
 
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 
@@ -20,6 +20,10 @@ StopReason = Literal["answered", "step_limit", "budget", "fallback"]
 # The tool an agent calls to give its final reply. Ending on a tool call gives the loop
 # one stop rule for every provider, and avoids asking for JSON output and tools at once.
 ANSWER_TOOL = "answer"
+
+# Asked before every tool runs, apart from answering. It gets the request, exactly as the
+# model sent it, and the id of its record. It returns whether the tool may run.
+ActionGate = Callable[[ToolCall, int | None], Awaitable[bool]]
 
 
 @dataclass(frozen=True)
@@ -117,6 +121,7 @@ class AgentRuntime(Protocol):
         fallback: T,
         limits: AgentLimits,
         observer: AgentObserver | None = None,
+        gate: ActionGate | None = None,
     ) -> AgentResult[T]:
         """Run the agent.
 
@@ -128,6 +133,7 @@ class AgentRuntime(Protocol):
             fallback: The answer to give when the agent doesn't produce a valid one.
             limits: The stop conditions.
             observer: Told about each tool call as it happens.
+            gate: Decides whether each tool may run. Without one, every tool may.
 
         Raises:
             LLMError: If a model call fails. Tool calls already made have been reported

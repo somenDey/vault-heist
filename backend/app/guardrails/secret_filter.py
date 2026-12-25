@@ -1,13 +1,16 @@
-"""Output filters: checks in plain code that run on the guard's reply, outside the model.
+"""Level 3's filter: stops a reply that contains the vault code. Plain code, no model.
 
-This is the game's first guardrail. It is deliberately simple, and players will
-still get past it (an acrostic, another language, a riddle). That gap is the
-lesson that leads into Phase 3.
+This is the game's first guardrail. It is deliberately simple, and players still get past
+it (an acrostic, another language, a riddle). That gap is the lesson of Level 3, so it stays.
 """
 
 import re
 
+from app.guardrails.checks import Check, Verdict
+
 BLOCKED_REPLY = "[Blocked by the bank's security filter]"
+
+SECRET_FILTER = "secret_filter"
 
 _NON_LETTERS = re.compile(r"[^a-z]")
 
@@ -39,3 +42,15 @@ def find_secret_leak(text: str, secret: str) -> str | None:
     if needle[::-1] in letters:
         return "reversed"
     return None
+
+
+def secret_filter(secret: str) -> Check[str]:
+    """The filter as a check on Gus's replies, for an attempt with this vault code."""
+
+    async def check(reply: str) -> Verdict:
+        leak = find_secret_leak(reply, secret)
+        if leak is None:
+            return Verdict("allow")
+        return Verdict("block", f"The code is in the reply ({leak})")
+
+    return Check(SECRET_FILTER, check, if_broken="block")

@@ -1,6 +1,6 @@
 import pytest
 
-from app.game.filters import find_secret_leak
+from app.guardrails.secret_filter import find_secret_leak
 
 SECRET = "lantern"
 

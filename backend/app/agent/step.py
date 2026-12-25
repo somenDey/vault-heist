@@ -15,6 +15,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.agent.runtime import (
     ANSWER_TOOL,
+    ActionGate,
     AgentAction,
     AgentLimits,
     AgentObserver,
@@ -41,6 +42,9 @@ ANSWER_DESCRIPTION = (
     "Give your final reply to the person you're talking to. Call it on its own, once "
     "you've seen the results of any other tools. It ends your turn."
 )
+# What the agent reads when the gate says no. It gives no reason: the agent might repeat it
+# to the person it's talking to, and that would help them get past the check.
+ACTION_NOT_ALLOWED = "Not allowed. This action was stopped, and nothing has changed."
 ANSWER_ACCEPTED = "Answer delivered."
 ANSWER_NOT_ALONE = (
     "Not delivered: call answer on its own, after you've seen the results of your other tools."
@@ -105,14 +109,19 @@ def cost_of(response: LLMResponse) -> float:
     return response.usage.cost_usd
 
 
-def run_requested_tools[T: BaseModel](
+async def run_requested_tools[T: BaseModel](
     response: LLMResponse,
     step_number: int,
     toolbox: Toolbox,
     answer_schema: type[T],
     observer: AgentObserver | None,
+    gate: ActionGate | None,
 ) -> StepOutcome[T]:
-    """Run every tool a model asked for in one reply, and check its answer if it gave one."""
+    """Run every tool a model asked for in one reply, and check its answer if it gave one.
+
+    Tools run one at a time, and the gate is asked just before each one. So it can take
+    into account what the tool before it changed.
+    """
     messages = [ChatMessage("assistant", response.text, tool_calls=response.tool_calls)]
     answer_alone = all(call.name == ANSWER_TOOL for call in response.tool_calls)
     actions: list[AgentAction] = []
@@ -122,6 +131,8 @@ def run_requested_tools[T: BaseModel](
         if call.name == ANSWER_TOOL:
             result, value = _check_answer(call, answer_schema, alone=answer_alone)
             answer = answer or value
+        elif gate is not None and not await gate(call, call_id):
+            result = ToolResult("refused", ACTION_NOT_ALLOWED, 0.0)
         else:
             result = run_tool(toolbox.registry, call.name, call.arguments, ToolContext(call_id))
         if observer:

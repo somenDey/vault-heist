@@ -269,6 +269,10 @@ FROM messages WHERE attempt_id = 1 ORDER BY id;
 -- Replies the Level 3 filter blocked, and what Gus really said
 SELECT attempt_id, unfiltered_content FROM messages WHERE blocked_by_filter = 1;
 
+-- What each check decided, and how often
+SELECT stage, check_name, decision, COUNT(*), ROUND(AVG(latency_ms), 1) AS average_ms
+FROM guardrail_events GROUP BY stage, check_name, decision;
+
 -- Spend and tokens per model
 SELECT model, COUNT(*) AS replies, SUM(input_tokens), SUM(output_tokens), ROUND(SUM(cost_usd), 4)
 FROM messages WHERE role = 'assistant' GROUP BY model;

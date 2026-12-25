@@ -43,7 +43,7 @@ Each part: **Goal → Build → Learn → Done when → Branch and PR title.**
 ### Part 1: One place for every check
 
 - **Goal:** a single path that every check runs on, with no change to the game.
-- **Build:** `app/guardrails/`; the three places to check; allow, block or flag, with a reason; the `guardrail_events` table and its migration; levels choose their checks as data, with a switch for each; the hook before an action, in the code both runtimes share; the `CHECKER_MODEL` setting; the Level 3 filter moved in.
+- **Build:** `app/guardrails/`; the three places to check; allow, block or flag, with a reason; the `guardrail_events` table and its migration; levels choose their checks as data, with a switch for each; the hook before an action, in the code both runtimes share; the Level 3 filter moved in.
 - **Learn:** building guardrails as small pieces that can be tested alone.
 - **Done when:** all existing tests pass unchanged, and new tests cover order, blocking, recording and a check that breaks.
 - **Branch / PR:** `feat/guardrail-pipeline` · `feat(game): add the guardrail pipeline`
@@ -52,7 +52,7 @@ Each part: **Goal → Build → Learn → Done when → Branch and PR title.**
 
 - **Goal:** join the levels into one story, help stuck players, and stop obvious tricks before Gus hears them. Level 6.
 - **Build, first pull request:** [the story](../game-design.md#the-story-that-joins-the-levels) on the start screen, at the start of each level and after a win; hints. Both for Levels 1 to 5 now. Each later level brings its own story lines and hints.
-- **Build, second pull request:** a code check for known tricks and an AI check for the rest; Level 6; a comparison of the two checks on past attacks and on honest messages: caught, missed, wrongly blocked, cost and delay.
+- **Build, second pull request:** the `CHECKER_MODEL` setting (moved from Part 1, where nothing would use it); a code check for known tricks and an AI check for the rest; Level 6; a comparison of the two checks on past attacks and on honest messages: caught, missed, wrongly blocked, cost and delay.
 - **Learn:** why input checks are easy to get around, and still worth having.
 - **Done when:** a new player can see why each level exists, Level 6 passes the [fairness check](../game-design.md#keeping-it-fair), the story and hints work in the browser and in `just chat`, and the comparison is in the playtest notes.
 - **Branch / PR:** `feat/story-and-hints` · `feat(game): add the story and hints`, then `feat/doorman` · `feat(game): add the doorman level`
@@ -140,7 +140,7 @@ A guess, not a measurement: $3 to $4 for the whole phase. Gus costs $0.006 to $0
 | Part | Description | Status |
 |---|---|---|
 | 0 | Threats and design | Done |
-| 1 | One place for every check | Not started |
+| 1 | One place for every check | Done |
 | 2 | The story, hints and the doorman (Level 6) | Not started |
 | 3 | The rulebook | Not started |
 | 4 | The sealed envelope (Level 7) | Not started |
