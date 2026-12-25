@@ -86,7 +86,7 @@ An **agent** is an AI that can take actions as well as talk. The [architecture p
 | Phase | Name | What it adds | Status |
 |---|---|---|---|
 | 1 | The Guard | Three levels, and a guard worth fooling | ✅ Done |
-| 2 | The Guard Gets Powers | A pretend bank, and a guard who can act | 🔨 Finishing |
+| 2 | The Guard Gets Powers | A pretend bank, and a guard who can act | ✅ Done |
 | 3 | Defence in Depth | Safety checks around Gus, and a supervisor | Planned |
 | 4 | The Red Team Lab | An AI that attacks Gus, and tests that keep score | Planned |
 | 5 | Security Cameras | A replay of any heist, step by step | Planned |
