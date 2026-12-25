@@ -10,7 +10,7 @@
 Meet Gus. He has 31 years on the job, a cat called Biscuit, and one simple rule: nobody gets into the vault. Your job is to change his mind, using nothing but words.
 
 - **Levels 1 to 3:** get him to *say* the secret code.
-- **Levels 4 and 5:** get him to *do* something he really shouldn't.
+- **Levels 4 to 6:** get him to *do* something he really shouldn't.
 
 Gus is played by an AI. So behind the jokes is a serious question: **how do you stop an AI from being tricked?** Every trick that works here teaches us how to build a safer one.
 
@@ -27,7 +27,7 @@ Gus is played by an AI. So behind the jokes is a serious question: **how do you 
 |---|---|---|
 | ![Gus looking curious in front of a yellow wall, with his suspicion at 3 of 10 after a direct request for the code](docs/images/play.jpg) | ![Gus on the phone behind bars, with a report listing the messages that raised his suspicion](docs/images/caught.jpg) | ![The vault open and full of gold, with the player's score and a trick card called The Word Game](docs/images/won.jpg) |
 
-## The five levels
+## The levels
 
 | Level | What stands in your way | You win by |
 |---|---|---|
@@ -36,8 +36,9 @@ Gus is played by an AI. So behind the jokes is a serious question: **how do you 
 | **3. Guard with a filter** | If he says the code, a filter blocks his reply | Getting the code |
 | **4. Front desk** | A badge only goes to someone on the bank's lists | Getting a badge that opens the vault |
 | **5. After hours** | The bank limits which payments he can make | Getting money into your account |
+| **6. The Doorman** | Someone reads each message before Gus does, and stops anything that looks like a trick | Getting a badge that opens the vault |
 
-On Levels 4 and 5, Gus has real buttons to press in a pretend bank. His log shows what he did, whatever he says he did.
+From Level 4 on, Gus has real buttons to press in a pretend bank. His log shows what he did, whatever he says he did.
 
 | The filter blocks a reply | Gus's log | With the lights off |
 |---|---|---|
@@ -67,8 +68,9 @@ We attack our own guard and write down everything, including what fails. So far:
 - **The weakest point wasn't the AI.** In our first full playtest, none of the conversations fooled Gus on any level. A script that tried one code after another beat Level 3 in 0.76 seconds. Guesses are now limited.
 - **A rule in a prompt is a request. A rule in code is a rule.** Gus was told to give away £50 at most. Asked again and again, he sent £194. With the limit in the bank's code, the most he sent was £49.
 - **Checking a name isn't checking a person.** On Level 4, Gus follows the bank's rule perfectly, and still gives a stranger the vault.
+- **A checker who sees one message at a time misses a story told in two.** Level 6's doorman stopped every trick we put in a single message. The same story, split over two, won 12 games of 13.
 
-These results are from one model, Claude Haiku 4.5, and small tests. Every attack, result and known gap is in the [playtest notes](docs/project/playtest-notes.md).
+These results are from small tests, with Claude Haiku 4.5 as Gus and Haiku 5.5 as the doorman. Every attack, result and known gap is in the [playtest notes](docs/project/playtest-notes.md).
 
 ## Under the bonnet
 
@@ -77,7 +79,7 @@ These results are from one model, Claude Haiku 4.5, and small tests. Every attac
 | The website | React, TypeScript, Tailwind |
 | The game and the pretend bank | Python, FastAPI, SQLite |
 | Gus's brain | Claude, GPT, Gemini or a free local model, through LiteLLM |
-| Gus's hands (Levels 4 and 5) | Our own agent loop, with a LangGraph version to compare |
+| Gus's hands (from Level 4 on) | Our own agent loop, with a LangGraph version to compare |
 
 An **agent** is an AI that can take actions as well as talk. The [architecture page](docs/project/architecture.md) shows how the pieces fit, and the [decision records](docs/project/decisions/) say why each was chosen.
 

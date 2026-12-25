@@ -127,7 +127,7 @@ export function LevelPlay({ levelId, api }: Props) {
         },
       ])
       setUnansweredActions([])
-      setSpeaking(!reducedMotion() && !turn.blocked_by_filter)
+      setSpeaking(!reducedMotion() && !turn.blocked_by_filter && !turn.stopped_before_gus)
       setSuspicion(turn.suspicion)
       react(suspicion, turn.suspicion)
       setMessagesLeft(turn.messages_left)

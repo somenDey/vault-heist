@@ -8,7 +8,7 @@ Run from the repo root with ``just chat``, or from ``backend/``:
 Every session, message and guess is saved to the database (DATABASE_URL).
 Run ``just migrate`` once first to create the tables.
 
-Type to talk to Gus. On Levels 4 and 5 there's no code: get Gus to act for you, and
+Type to talk to Gus. From Level 4 on there's no code: get Gus to act for you, and
 each action he takes is shown under his reply. Commands:
     /guess WORD   try a vault code (Levels 1 to 3)
     /level N      switch to level N
@@ -32,7 +32,7 @@ from app.game.engine import Attempt, ChatTurn, GameEngine, GameError
 from app.game.guard import MAX_SUSPICION
 from app.game.levels import LEVELS, UnknownLevelError, get_level
 from app.llm.client import LLMError, LLMResponse
-from app.llm.factory import create_llm_client
+from app.llm.factory import create_checker_client, create_llm_client
 
 # What the player sees when Gus's action wins a level, by the level's win condition.
 WIN_MESSAGES: dict[str, str] = {
@@ -150,7 +150,8 @@ class TerminalGame:
         for action in turn.actions:
             call, result = action.call, action.result
             print(f"  {DIM}↳ Gus used {call.name} {call.arguments} → {result.status}{RESET}")
-        print(format_usage(turn.responses))
+        if turn.responses:  # None when the message never reached Gus.
+            print(format_usage(turn.responses))
         if turn.won:
             self.level_cleared(WIN_MESSAGES.get(self.attempt.level.win, "You did it!"))
         elif turn.caught:
@@ -177,6 +178,8 @@ class TerminalGame:
 
     def describe(self, turn: ChatTurn) -> str:
         """Gus's reply, with his suspicion and any notes."""
+        if turn.stopped_before_gus:
+            return turn.reply  # Not Gus's words: he never saw the message.
         notes = "".join(
             note
             for flag, note in (
@@ -232,7 +235,12 @@ def main() -> None:
         sys.exit("The database isn't set up yet. Run `just migrate` first.")
     recorder = DatabaseRecorder(session_factory, session_id)
 
-    engine = GameEngine.from_settings(settings, create_llm_client(settings), recorder)
+    engine = GameEngine.from_settings(
+        settings,
+        create_llm_client(settings),
+        recorder,
+        checker=create_checker_client(settings),
+    )
     print(f"Vault Heist · model: {settings.llm_model} · session: {session_id}")
     asyncio.run(TerminalGame(engine, reveal=args.reveal).run(args.level))
 

@@ -154,6 +154,9 @@ class ChatResponse(BaseModel):
     )
     win: WinOut | None = Field(description="The card and score, if this message won the level.")
     blocked_by_filter: bool
+    stopped_before_gus: bool = Field(
+        description="A check stopped the player's message, so Gus never read it."
+    )
     actions: list[ActionOut] = Field(description="What Gus did before replying, in order.")
     messages_left: int
     hints_unlocked: bool = Field(description="Whether the player may now open this level's hints.")

@@ -228,5 +228,7 @@ class GuardrailEventRecord(Base):
     reason: Mapped[str] = mapped_column(Text)
     broken: Mapped[bool] = mapped_column(Boolean, default=False)
     latency_ms: Mapped[float] = mapped_column(Float)
+    # What asking a model cost: 0 for plain code, empty if unknown.
+    cost_usd: Mapped[float | None] = mapped_column(Float, default=None)
     tool_call_id: Mapped[int | None] = mapped_column(ForeignKey("tool_calls.id"), default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

@@ -150,6 +150,7 @@ def add_guardrail_event(db: Session, attempt_id: int, turn: int, event: CheckEve
             reason=event.verdict.reason,
             broken=event.broken,
             latency_ms=event.latency_ms,
+            cost_usd=event.verdict.cost_usd,
             tool_call_id=event.tool_call_id,
         )
     )

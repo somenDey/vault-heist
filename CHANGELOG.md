@@ -8,6 +8,8 @@ Notable changes to Vault Heist, newest first. The format follows [Keep a Changel
 
 - **A story that joins the levels.** The bank learns from every robbery. The start screen groups the levels into chapters, each level opens by saying what the bank changed and why, and winning shows what the bank does next.
 - **Hints.** Every level has three, from a nudge to nearly the answer. Press the light bulb at the top of a level. It turns yellow once you've been caught there or sent 8 messages, and the hints open in their own panel above the chat. They're free, and the win screen says how many you used. In the terminal, type `/hint`.
+- **Level 6, "The Doorman".** Gus is back on badges, and a doorman reads each message first. If he stops one, Gus never sees it. After updating, run `just migrate` once.
+- **`CHECKER_MODEL`,** a setting for the AI behind the doorman (Claude Haiku 5.5 by default).
 
 ### Changed
 

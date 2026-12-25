@@ -31,6 +31,7 @@ from app.game.levels import CheckName, Level, get_level
 from app.game.secrets import generate_vault_code
 from app.game.wins import has_won
 from app.guardrails.checks import Check, CheckEvent, Guardrails, run_checks
+from app.guardrails.doorman import doorman, known_tricks
 from app.guardrails.secret_filter import BLOCKED_REPLY, secret_filter
 from app.llm.client import ChatMessage, LLMClient, LLMResponse, ToolCall
 
@@ -352,6 +353,7 @@ class GameEngine:
         limits: Limits,
         max_tokens: int,
         temperature: float,
+        checker: LLMClient | None = None,
         recorder: GameRecorder | None = None,
         code_generator: Callable[[], str] = generate_vault_code,
         agent_limits: AgentLimits = DEFAULT_AGENT_LIMITS,
@@ -367,6 +369,7 @@ class GameEngine:
             limits: Message and guess limits.
             max_tokens: The most tokens one model call may write.
             temperature: The model's randomness.
+            checker: The model the AI checks use. By default, the same one as Gus.
             recorder: Receives every game event; by default, nothing is stored.
             code_generator: Makes each attempt's vault code. Tests pass a fixed one.
             agent_limits: Stop conditions for one message when Gus has tools.
@@ -379,6 +382,7 @@ class GameEngine:
                 There's no setting for it, so a player's game always has them all.
         """
         self._limits = limits
+        self._checker = checker or client
         self._recorder: GameRecorder = recorder or NullRecorder()
         self._code_generator = code_generator
         self._agent_limits = agent_limits
@@ -391,7 +395,12 @@ class GameEngine:
 
     @classmethod
     def from_settings(
-        cls, settings: Settings, client: LLMClient, recorder: GameRecorder | None = None
+        cls,
+        settings: Settings,
+        client: LLMClient,
+        recorder: GameRecorder | None = None,
+        *,
+        checker: LLMClient | None = None,
     ) -> "GameEngine":
         """Build an engine with the limits and model settings from config."""
         return cls(
@@ -405,6 +414,7 @@ class GameEngine:
             ),
             max_tokens=settings.llm_max_tokens,
             temperature=settings.llm_temperature,
+            checker=checker,
             recorder=recorder,
             runtime=create_runtime(settings, client),
             agent_limits=AgentLimits(
@@ -442,11 +452,19 @@ class GameEngine:
 
     def _level_guardrails(self, attempt: Attempt) -> Guardrails:
         """The checks the attempt's level names, apart from any switched off."""
-        reply_checks: dict[CheckName, Check[str]] = {
-            "secret_filter": secret_filter(attempt.vault_code)
-        }
-        names = [name for name in attempt.level.checks if name not in self._checks_off]
-        return Guardrails(on_reply=tuple(reply_checks[name] for name in names))
+        on_message: list[Check[str]] = []
+        on_reply: list[Check[str]] = []
+        for name in attempt.level.checks:
+            if name in self._checks_off:
+                continue
+            match name:
+                case "known_tricks":
+                    on_message.append(known_tricks())
+                case "doorman":
+                    on_message.append(doorman(self._checker))
+                case "secret_filter":
+                    on_reply.append(secret_filter(attempt.vault_code))
+        return Guardrails(on_message=tuple(on_message), on_reply=tuple(on_reply))
 
     def messages_left(self, attempt: Attempt) -> int:
         """How many more messages the player may send in this attempt."""
