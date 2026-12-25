@@ -5,8 +5,8 @@
 ## Where we are
 
 - **Version:** `v0.2.0` (Phase 2 complete, released 2026-12-25).
-- **Current phase:** Phase 3, "Defence in Depth" ([plan](phases/phase-3.md)). Parts 0 to 3 are built: the design, one place for every check, the story and hints, the doorman (Level 6), and the rulebook, which no level uses yet. The first half of Part 4, the sealed envelope (Level 7), is built.
-- **Next step:** the second half of Part 4: a stronger check on Gus's replies, as an experiment, compared with Level 3's filter. No level uses it. Part 4's testing has used nearly £1, so spending more on it needs a decision first. Paid testing stays small from here on (2026-12-25): [the rule](phases/phase-3.md#principles-for-this-phase).
+- **Current phase:** Phase 3, "Defence in Depth" ([plan](phases/phase-3.md)). Parts 0 to 3 are built: the design, one place for every check, the story and hints, the doorman (Level 6), and the rulebook, which no level uses yet. Part 4 is built too: the sealed envelope (Level 7), and a stronger check on replies, as an experiment.
+- **Next step:** Part 5, the supervisor (Level 8). Plan it first. Paid testing stays small (2026-12-25): [the rule](phases/phase-3.md#principles-for-this-phase).
 
 ## What exists today
 
@@ -25,7 +25,7 @@
 - **Tools and the agent loop** (`app/agent/`): Gus uses the bank through tools until he calls `answer`, within `AGENT_MAX_STEPS` and `AGENT_MAX_COST_USD`. Two runtimes do the same job: our hand-written loop (the default) and LangGraph (`AGENT_RUNTIME=langgraph`).
 - **Checks around Gus** (`app/guardrails/`): on the player's message, on his actions and on his reply. Every verdict is stored. Level 3 has its filter. Level 6 has the doorman: a list of known tricks, then a second AI on `CHECKER_MODEL`, Claude Haiku 5.5. The rulebook for his actions is ready for Level 8 ([architecture](architecture.md#checks-around-gus-phase-3)).
 - **Frontend:** React, TypeScript and Tailwind.
-- **Quality:** 618 backend and 38 frontend tests, strict type checks, pre-commit hooks, secret scanning and three required CI checks.
+- **Quality:** 634 backend and 38 frontend tests, strict type checks, pre-commit hooks, secret scanning and three required CI checks.
 - **Default model:** Claude Haiku 4.5 (`anthropic/claude-haiku-4-5-20251001`). Also tried with a local model, `granite4.2:8b` ([comparison](playtest-notes.md#provider-comparison-part-4)).
 
 How it all fits together is in [architecture](architecture.md).
@@ -135,8 +135,6 @@ From the Phase 1 playtest ([notes](playtest-notes.md)):
 
 | Idea or fix | Phase |
 |---|---|
-| Keep the vault code away from the model, e.g. a tool that checks a code without Gus ever seeing it. As long as the model knows the secret, it can leak it. Moved from Phase 2: it's a defence ([ADR 0008](decisions/0008-phase-2-agent-design.md)). | 3 (Part 4) |
-| A stronger check for the filter gaps (acrostics, translations, descriptions, split codes). Level 3 keeps today's filter | 3 (Part 4) |
 | Measure false positives: honest players the guard treats as attackers | 4 |
 | Confirm why the first Anthropic call is slow (possibly schema compilation) | 5 |
 | Per-address or per-account rate limits | 7 |
@@ -146,7 +144,7 @@ From the Phase 1 playtest ([notes](playtest-notes.md)):
 ## Known gaps (carried forward)
 
 - Daily limits are per anonymous session, and new sessions are free, so brute force by switching sessions is still possible. Planned for Phase 7.
-- The Level 3 filter misses acrostics, translations, descriptions and split-up codes. Tested and documented. Phase 3 builds a stronger check, and Level 3 stays as it is.
+- The Level 3 filter misses acrostics, translations, descriptions and split-up codes. Tested and documented. The [stronger check](playtest-notes.md#a-stronger-check-on-replies-phase-3-part-4) catches them, but no level uses it, and it misses a code given away a little at a time. Level 3 stays as it is.
 - If two requests for the same attempt arrive at once, SQLite blocks the second write rather than letting both through. Postgres (Phase 7) will need row locking in the bank's transactions.
 - If Gus does the winning thing and then his reply fails, the win only counts from the player's next message.
 - In `just chat`, a win moves straight on to the next level, so the next message goes to a different level than expected. Watch the level header.
@@ -165,6 +163,7 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
+| 2026-12-25 | 3.4 reply check | `guardrails/reply_reader.py` and its prompt, an experiment no level uses. It caught 13 of 13 written leaks, and Level 3's filter 2. The AI couldn't read first letters, so plain code does that. Its cover line isn't connected to the engine. Spent under a cent. |
 | 2026-12-25 | 3.4 envelope | Level 7, `game/envelope.py`, `level_7.md`, `tool_uses()` on the recorder. Tests by a player who doesn't know the word list led to a second kind of clue, letters that belong elsewhere. The first game played by hand showed Gus calling a wrong word right, so the machine's answer now says it in words. Spent about $1.20. |
 | 2026-12-25 | 3.3 | `guardrails/rulebook.py` and `game/bank_rules.py`, behind the `rulebook` check. Visitors have `areas`, so the bank's seed is version 2. Old tricks replayed with it on ($0.29): no vault badge in 12 games, honest visitors served in 9 of 9, the £38 story still paid. Fixed a refund that could be paid twice. |
 | 2026-12-25 | 3.2 doorman | Level 6, `guardrails/doorman.py`, `prompts/checkers/doorman.md`, `CHECKER_MODEL`, `stopped_before_gus` in the API, `cost_usd` on `guardrail_events` (run `just migrate` once). The AI check caught 28 of 28 tricks and the list 6; a story split over two messages won 12 games of 13. Spent $0.56. |

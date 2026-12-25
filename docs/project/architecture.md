@@ -269,6 +269,7 @@ flowchart LR
 - **The rulebook** (`rulebook`) is a check on actions, in plain code. It never sees the chat. An action without a rule is blocked, and so is a request it can't read. It reads the request with the tool's own argument type, so it can't approve one thing while the tool does another. How a rulebook works is in `guardrails/rulebook.py`. The bank's rules are in `game/bank_rules.py`, because `guardrails/` doesn't know about the bank. No level uses it until Level 8.
 - **Level 7 protects the code without a check:** Gus's prompt doesn't have it. His one tool, `check_code` (`game/envelope.py`), compares a word with it. The tool counts the attempt's stored calls before each check, so neither a reload nor many checks in one reply gets past the limit of 10. Its answer is shown in Gus's log, because he sometimes reads it out wrongly.
 - **The doorman's model** gets his instructions and one message, written as a JSON string so it can't pretend to have ended. It never gets the earlier chat: that's the gap Level 6 is built on.
+- **The reply reader** (`reply_reader`) is an experiment that no level uses. Plain code looks for the code hidden in first letters, then a second model reads the reply for translations, riddles and split words. If it breaks, the reply is blocked. How it did is in the [playtest notes](playtest-notes.md#a-stronger-check-on-replies-phase-3-part-4).
 - **Every verdict is stored** in `guardrail_events`. The player and Gus are never told which check objected, or why.
 - **A check that breaks** uses its own `if_broken` setting. Checks on actions must block. The doorman lets the message through.
 - **Action checks run in `step.py`,** through a function the engine passes in (`ActionGate`). Both runtimes share that code, so neither can skip a check.
@@ -312,7 +313,8 @@ vault-heist/
 │   │   │                         #   envelope.py (Level 7's machine)
 │   │   ├── guardrails/           # checks.py (what a check is, running them),
 │   │   │                         #   secret_filter.py (Level 3), doorman.py (Level 6),
-│   │   │                         #   rulebook.py (rules for actions)
+│   │   │                         #   rulebook.py (rules for actions), reply_reader.py (an
+│   │   │                         #   experiment, used by no level)
 │   │   ├── llm/                  # client.py (LLMClient interface), litellm_client.py,
 │   │   │                         #   fake_client.py (tests), demo_client.py (demo/gus),
 │   │   │                         #   factory.py (picks one), structured.py (validate/retry/fallback)

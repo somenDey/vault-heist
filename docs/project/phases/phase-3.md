@@ -143,7 +143,7 @@ A guess, not a measurement: $3 to $4 for the whole phase. Gus costs $0.006 to $0
 | 1 | One place for every check | Done |
 | 2 | The story, hints and the doorman (Level 6) | Done |
 | 3 | The rulebook | Done |
-| 4 | The sealed envelope (Level 7) | Level 7 done. The stronger check on replies is next |
+| 4 | The sealed envelope (Level 7) | Done |
 | 5 | The supervisor (Level 8) | Not started |
 | 6 | The manager's signature (Level 9) | Not started |
 | 7 | The staff handbook (RAG) | Not started |
