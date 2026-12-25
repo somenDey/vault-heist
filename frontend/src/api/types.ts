@@ -109,6 +109,8 @@ export interface ChatResponse {
   /** The card and score, if this message won the level. */
   win: Win | null
   blocked_by_filter: boolean
+  /** The doorman stopped the message, so Gus never read it. */
+  stopped_before_gus: boolean
   messages_left: number
   /** Whether the player may now open this level's hints. */
   hints_unlocked: boolean

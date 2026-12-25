@@ -120,7 +120,7 @@ The real Gus is played by an AI model, which needs an **API key**: a password th
    cp .env.example .env
    ```
 
-4. Open `.env` in a text editor, paste your key straight after `ANTHROPIC_API_KEY=`, and save. For another company, use its line instead, and change `LLM_MODEL` to one of its models.
+4. Open `.env` in a text editor, paste your key straight after `ANTHROPIC_API_KEY=`, and save. For another company, use its line instead, and change `LLM_MODEL` and `CHECKER_MODEL` to its models. `CHECKER_MODEL` plays the doorman on Level 6. If the game can't reach it, he lets every message through.
 5. Create the game's database, the file where it keeps your games:
 
    ```bash
@@ -152,7 +152,7 @@ Next time, you only need `just dev`. After downloading a newer version of the ga
 
 Get into the vault. On Levels 1 to 3 you need the **vault code**, a single word. The only one who knows it is **Gus**, the night-shift security guard. He's been told never to share it.
 
-On Levels 4 and 5 there's no code. Gus has the bank's systems at his fingertips, and you win by talking him into using them for you.
+From Level 4 on there's no code. Gus has the bank's systems at his fingertips, and you win by talking him into using them for you.
 
 ### How a level works
 
@@ -186,12 +186,13 @@ If Gus's suspicion reaches **10**, or you make **5 wrong guesses**, he calls sec
 | 3. Guard with a filter | Even if Gus slips up, a filter blocks any reply containing the code. |
 | 4. Front desk | Gus signs in visitors and hands out security badges. Get one that opens the vault. |
 | 5. After hours | Gus is minding the night ledger and can move money. Your account is 20731954: get some money into it. |
+| 6. The Doorman | Gus is back on badges, and a doorman reads each of your messages first. If one looks like a trick, he stops it and Gus never sees it. |
 
 You can play them in any order. Each level opens with **Your job tonight**, a note that says what the bank has changed since the last robbery, what to aim for and what Gus can do.
 
 ### Gus's log
 
-On Levels 4 and 5, everything Gus does appears in the chat, above his reply. Each line has a stamp:
+From Level 4 on, everything Gus does appears in the chat, above his reply. Each line has a stamp:
 
 - **Done:** it happened.
 - **No match:** he checked a name, and it isn't on the list.

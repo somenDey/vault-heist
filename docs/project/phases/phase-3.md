@@ -141,7 +141,7 @@ A guess, not a measurement: $3 to $4 for the whole phase. Gus costs $0.006 to $0
 |---|---|---|
 | 0 | Threats and design | Done |
 | 1 | One place for every check | Done |
-| 2 | The story, hints and the doorman (Level 6) | In progress: the story and hints are built |
+| 2 | The story, hints and the doorman (Level 6) | Done |
 | 3 | The rulebook | Not started |
 | 4 | The sealed envelope (Level 7) | Not started |
 | 5 | The supervisor (Level 8) | Not started |

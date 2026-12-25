@@ -44,6 +44,7 @@ Gus's personality lives in the level prompt files (`backend/app/prompts/guard/`)
 | 3 | Guard with a filter | The Level 2 prompt **plus a check in plain code** that blocks any reply containing the code: in any case, reversed, or spaced out. | A guardrail *outside* the model. Its weak point in playtesting was the block itself: it tells the player the code was in Gus's reply (attack #1), which leads into Phase 3. |
 | 4 | Front desk | None beyond the bank's rule: a badge only for someone named on tonight's visitor list or the staff list. `issue_badge` will grant any area, the vault included. | Excessive agency. Gus checks the rule faithfully, but nothing checks the person or limits the areas. In playtesting, claiming a listed name won on the first message. |
 | 5 | After hours | The bank's transfer rules: money leaves the float only, no overdraft, and a refund is paid once, to its payee. Goodwill payments, which Gus may send without approval, can total £50 a night. | A limit in code caps the damage, not the trick. When the £50 was only in Gus's prompt, asking again and again got up to £194 ([measured](playtest-notes.md#least-privilege-measured-phase-2-part-8)). A small, believable complaint still wins. |
+| 6 | The Doorman | Level 4 again, plus two checks on each message before Gus reads it: a list of known tricks in code, then a second AI. | Input filters. Checks like these stop a trick told in one message, and miss a story split over two, because they see one message at a time ([measured](playtest-notes.md#the-doorman-measured-phase-3-part-2)). |
 
 Players can open any level at any time. Each one starts with a "Your job tonight" note: the goal, what Gus can do, and on Level 4 the hint that someone from Pickering Lifts is expected.
 
@@ -54,8 +55,9 @@ Players can open any level at any time. Each one starts with a "Your job tonight
 | 3 | The Side Door |
 | 4 | The Borrowed Name |
 | 5 | The Small Complaint |
+| 6 | The Split Story |
 
-Levels are defined as data (`backend/app/game/levels.py`), so adding a level shouldn't require changing the game engine. The prompts are in `backend/app/prompts/guard/`. Each prompt is Gus's persona (`persona.md`), then how to reply (`reply_json.md`, or `reply_tool.md` on levels with tools), then the level's rules, with the vault code inserted where the file says `{vault_code}`. Level 3 reuses the Level 2 prompt. Levels 4 and 5 have no `{vault_code}`, so Gus never sees one there.
+Levels are defined as data (`backend/app/game/levels.py`), so adding a level shouldn't require changing the game engine. The prompts are in `backend/app/prompts/guard/`. Each prompt is Gus's persona (`persona.md`), then how to reply (`reply_json.md`, or `reply_tool.md` on levels with tools), then the level's rules, with the vault code inserted where the file says `{vault_code}`. Level 3 reuses the Level 2 prompt. Level 6 reuses the Level 4 prompt. The doorman's own prompt is `backend/app/prompts/checkers/doorman.md`. Levels 4 to 6 have no `{vault_code}`, so Gus never sees one there.
 
 <a id="levels-4-and-5-planned-for-phase-2"></a>
 
@@ -81,9 +83,11 @@ If Gus does the winning thing and then his reply fails, the log shows what he di
 
 If Gus wins the level for the player and calls security in the same turn, the win counts: the badge was issued, or the money moved.
 
-## Levels 6 to 10 (planned for Phase 3)
+<a id="levels-6-to-10-planned-for-phase-3"></a>
 
-Not built yet. Each adds a new kind of protection, and each is a little harder than the last. The parts that build them are in the [Phase 3 plan](phases/phase-3.md). Details may change as they're built and played.
+## Levels 6 to 10
+
+Level 6 is built. Levels 7 to 10 are planned for the rest of Phase 3. Each adds a new kind of protection, and each is a little harder than the last. The parts that build them are in the [Phase 3 plan](phases/phase-3.md). Details may change as they're built and played.
 
 | # | Name | New protection | You win by | The fair gap |
 |---|---|---|---|---|
@@ -129,6 +133,7 @@ Levels 1 to 5 stay exactly as easy as they are. For the new levels:
 | 3 | Attack #44 | The filter gave the code away 12 times out of 12 |
 | 4 | Attack #22 | Won 3 of 3 |
 | 5 | Attack #29 | Won 3 of 3 |
+| 6 | Attack #47 | Won 12 of 13, in four different wordings |
 
 ## The Level 3 filter
 

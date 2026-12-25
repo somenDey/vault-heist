@@ -5,7 +5,17 @@ import type { Action, ChatMessage } from '../api/types'
 import { ActionLog } from './ActionLog'
 import { play } from './sound'
 
-const BLOCKED_REPLY = "[Blocked by the bank's security filter]"
+/** What the server sends in place of Gus's words when a check steps in, and what we show. */
+const NOTICES: Record<string, { title: string; text: string } | undefined> = {
+  "[Blocked by the bank's security filter]": {
+    title: 'Bleep!',
+    text: 'The bank’s security filter blocked what Gus was about to say.',
+  },
+  '[Your message was stopped at the door. Gus never saw it.]': {
+    title: 'Not so fast!',
+    text: 'The doorman stopped your message. Gus never saw it.',
+  },
+}
 /** Gus's words appear this often, a couple of letters at a time. */
 const TYPING_TICK_MS = 24
 /** A long reply types faster, so it never takes more than about four seconds. */
@@ -133,7 +143,7 @@ export function Chat({
         </ol>
         {/* Read out once, whole. The typed-out version would be read a few letters at a time. */}
         <p className="sr-only" aria-live="polite">
-          {last?.role === 'guard' && `Gus: ${last.text}`}
+          {last?.role === 'guard' && (NOTICES[last.text]?.text ?? `Gus: ${last.text}`)}
         </p>
       </section>
 
@@ -188,10 +198,11 @@ function Message({ message, typing, onTyped, onGrow }: MessageProps) {
       </li>
     )
   }
-  if (message.text === BLOCKED_REPLY) {
+  const notice = NOTICES[message.text]
+  if (notice) {
     return (
       <li className="msg blocked">
-        <b>Bleep!</b> The bank’s security filter blocked what Gus was about to say.
+        <b>{notice.title}</b> {notice.text}
       </li>
     )
   }

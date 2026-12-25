@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     llm_temperature: float = Field(default=0.7, ge=0, le=2)
     llm_max_tokens: int = Field(default=400, gt=0)
     llm_timeout_seconds: float = Field(default=30, gt=0)
+    # The model behind the AI checks around Gus, such as Level 6's doorman (ADR 0011).
+    checker_model: str = "anthropic/claude-haiku-5-5"
     # SecretStr hides the value in logs and error messages: it prints as '**********'.
     anthropic_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None

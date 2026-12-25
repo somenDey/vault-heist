@@ -13,7 +13,7 @@ from app.core.config import Settings, get_settings
 from app.db.repositories import DatabaseRecorder, get_session
 from app.game.engine import GameEngine
 from app.llm.client import LLMClient
-from app.llm.factory import create_llm_client
+from app.llm.factory import create_checker_client, create_llm_client
 
 SESSION_HEADER = "X-Session-ID"
 
@@ -40,6 +40,15 @@ def get_llm_client(request: Request, settings: SettingsDep) -> LLMClient:
     if client is None:
         client = create_llm_client(settings)
         request.app.state.llm_client = client
+    return client
+
+
+def get_checker_client(request: Request, settings: SettingsDep) -> LLMClient:
+    """The model client for the AI checks, shared by all requests like Gus's."""
+    client: LLMClient | None = getattr(request.app.state, "checker_client", None)
+    if client is None:
+        client = create_checker_client(settings)
+        request.app.state.checker_client = client
     return client
 
 
@@ -76,10 +85,11 @@ RecorderDep = Annotated[DatabaseRecorder, Depends(get_recorder)]
 def get_game_engine(
     settings: SettingsDep,
     client: Annotated[LLMClient, Depends(get_llm_client)],
+    checker: Annotated[LLMClient, Depends(get_checker_client)],
     recorder: RecorderDep,
 ) -> GameEngine:
     """A game engine that records everything for this player's session."""
-    return GameEngine.from_settings(settings, client, recorder)
+    return GameEngine.from_settings(settings, client, recorder, checker=checker)
 
 
 GameEngineDep = Annotated[GameEngine, Depends(get_game_engine)]

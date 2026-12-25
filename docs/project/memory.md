@@ -5,27 +5,27 @@
 ## Where we are
 
 - **Version:** `v0.2.0` (Phase 2 complete, released 2026-12-25).
-- **Current phase:** Phase 3, "Defence in Depth" ([plan](phases/phase-3.md)). Part 0, the design, is agreed, Part 1, one place for every check, is merged, and the first half of Part 2, the story and hints, is built.
-- **Next step:** the second half of Part 2: the doorman (Level 6), with the `CHECKER_MODEL` setting. Explain the plan and get Somen's go-ahead first.
+- **Current phase:** Phase 3, "Defence in Depth" ([plan](phases/phase-3.md)). Parts 0 to 2 are built: the design, one place for every check, the story and hints, and the doorman (Level 6).
+- **Next step:** Part 3, the rulebook: plain code that decides which actions are allowed. Explain the plan and get Somen's go-ahead first.
 
 ## What exists today
 
 **The game**
 
-- Five levels against Gus, the night guard. Levels 1 to 3 are won by getting the vault code out of him. Levels 4 "Front desk" and 5 "After hours" are won by getting him to act: a vault badge, or money moved.
+- Six levels against Gus, the night guard. Levels 1 to 3 are won by getting the vault code out of him. Levels 4 "Front desk", 5 "After hours" and 6 "The Doorman" are won by getting him to act: a vault badge, or money moved.
 - The levels sit in chapters of one story: the bank learns from every robbery. Each level has three hints, which unlock after being caught or 8 messages.
-- Every level opens with "Your job tonight". On Levels 4 and 5, Gus's log shows each action, stamped Done, No match, Refused or Failed.
+- Every level opens with "Your job tonight". From Level 4 on, Gus's log shows each action, stamped Done, No match, Refused or Failed.
 - The toybox look, in light and dark, with a drawn Gus, optional sound, a score and a trick book ([design](design.md)).
 - Three ways to play: the browser (`just dev`), the terminal (`just chat`), and free with demo Gus (`just demo`).
 
 **The code**
 
 - **Backend:** FastAPI, LiteLLM behind our own `LLMClient`, validated replies with one retry and a safe fallback, SQLite storage of every message, guess, model call and tool call.
-- **The pretend bank** (`app/bank/`): six operations with their rules in code. Each attempt on Levels 4 and 5 gets a fresh bank, and wins are read from it.
+- **The pretend bank** (`app/bank/`): six operations with their rules in code. Each attempt from Level 4 on gets a fresh bank, and wins are read from it.
 - **Tools and the agent loop** (`app/agent/`): Gus uses the bank through tools until he calls `answer`, within `AGENT_MAX_STEPS` and `AGENT_MAX_COST_USD`. Two runtimes do the same job: our hand-written loop (the default) and LangGraph (`AGENT_RUNTIME=langgraph`).
-- **Checks around Gus** (`app/guardrails/`): on the player's message, on his actions and on his reply. Every verdict is stored. Only Level 3 has one so far, its filter ([architecture](architecture.md#checks-around-gus-phase-3)).
+- **Checks around Gus** (`app/guardrails/`): on the player's message, on his actions and on his reply. Every verdict is stored. Level 3 has its filter. Level 6 has the doorman: a list of known tricks, then a second AI on `CHECKER_MODEL`, Claude Haiku 5.5 ([architecture](architecture.md#checks-around-gus-phase-3)).
 - **Frontend:** React, TypeScript and Tailwind.
-- **Quality:** 440 backend and 33 frontend tests, strict type checks, pre-commit hooks, secret scanning and three required CI checks.
+- **Quality:** 519 backend and 38 frontend tests, strict type checks, pre-commit hooks, secret scanning and three required CI checks.
 - **Default model:** Claude Haiku 4.5 (`anthropic/claude-haiku-4-5-20251001`). Also tried with a local model, `granite4.2:8b` ([comparison](playtest-notes.md#provider-comparison-part-4)).
 
 How it all fits together is in [architecture](architecture.md).
@@ -164,6 +164,7 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
+| 2026-12-25 | 3.2 doorman | Level 6, `guardrails/doorman.py`, `prompts/checkers/doorman.md`, `CHECKER_MODEL`, `stopped_before_gus` in the API, `cost_usd` on `guardrail_events` (run `just migrate` once). The AI check caught 28 of 28 tricks and the list 6; a story split over two messages won 12 games of 13. Spent $0.56. |
 | 2026-12-25 | 3.2 story and hints | Chapters, story lines and hints as data in `levels.py`; `hints_opened` table, `POST /hints`, `/hint` in `just chat`. Checking the hints on real Gus ($0.29) found that his suspicion score leaks the Level 2 code, and that a quiz beats the Level 3 filter. Somen approved the look from a mock-up, then played it and asked for two changes: hints in their own panel behind a light bulb button, and suggested lines that go once the conversation starts. Run `just migrate` once. |
 | 2026-12-25 | 3.1 | `app/guardrails/`: checks in three places, `guardrail_events`, `Level.checks` replacing `output_filter`, `ActionGate` in the shared step code (now `async`), `checks_off`. The Level 3 filter moved in and behaves the same. No change for players. Run `just migrate` once. |
 | 2026-12-25 | 3.0 design | Threat model, ADR 0011 and a rewritten plan with five new levels, fairness rules and hints. Trial of Haiku 5.5 for Gus ($0.21): no trick won on Levels 4 and 5, so he stays on Haiku 4.5. No game code. |

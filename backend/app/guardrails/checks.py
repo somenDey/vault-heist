@@ -32,10 +32,12 @@ class Verdict:
         decision: Allow, flag or block.
         reason: Why, for our records. The player and Gus never see it, because it would
             help the next attempt. It must not contain the vault code.
+        cost_usd: What asking a model cost, in US dollars. ``None`` if unknown.
     """
 
     decision: Decision
     reason: str = ""
+    cost_usd: float | None = 0.0
 
 
 @dataclass(frozen=True)
@@ -109,7 +111,8 @@ async def run_checks[S](
         except Exception as exc:  # Any bug or failed model call: ``if_broken`` decides.
             logger.exception("check_broke", stage=stage, check=check.name)
             broken = True
-            verdict = Verdict(check.if_broken, f"The check broke: {type(exc).__name__}")
+            reason = f"The check broke: {type(exc).__name__}"
+            verdict = Verdict(check.if_broken, reason, cost_usd=None)
         latency_ms = (time.perf_counter() - started) * 1000
         report(CheckEvent(stage, check.name, verdict, latency_ms, broken, tool_call_id))
         if verdict.decision != "allow":

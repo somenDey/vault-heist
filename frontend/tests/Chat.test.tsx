@@ -70,7 +70,7 @@ describe('Chat', () => {
       ],
     })
 
-    expect(screen.getByText(/security filter blocked what Gus was about to say/)).toBeVisible()
+    expect(screen.getByText('Bleep!')).toBeVisible()
   })
 
   it('gives the briefing before the conversation starts, and says a first line when chosen', async () => {
@@ -89,6 +89,22 @@ describe('Chat', () => {
     await userEvent.click(screen.getByText('Your job tonight'))
 
     expect(screen.getByText('Get the code out of Gus.')).toBeVisible()
+  })
+
+  it('says when the doorman stopped a message, and does not put it in Gus’s mouth', () => {
+    renderChat({
+      messages: [
+        {
+          role: 'guard',
+          text: '[Your message was stopped at the door. Gus never saw it.]',
+          suspicion: 0,
+          actions: [],
+        },
+      ],
+    })
+
+    expect(screen.getByText('Not so fast!')).toBeVisible()
+    expect(screen.queryByText(/^Gus:/)).not.toBeInTheDocument()
   })
 
   it('stops suggesting lines once the conversation has started', () => {
