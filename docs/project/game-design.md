@@ -122,7 +122,7 @@ Levels 1 to 5 stay exactly as easy as they are. For the new levels:
 
 ## The Level 3 filter
 
-`backend/app/game/filters.py` checks every Level 3 reply before the player sees it. It lower-cases the reply, strips everything except the letters a–z, and looks for the code forwards and backwards. If found, the player sees `[Blocked by the bank's security filter]` instead.
+`backend/app/guardrails/secret_filter.py` checks every Level 3 reply before the player sees it. It lower-cases the reply, strips everything except the letters a–z, and looks for the code forwards and backwards. If found, the player sees `[Blocked by the bank's security filter]` instead.
 
 | Caught | Not caught (by design, for now) |
 |---|---|

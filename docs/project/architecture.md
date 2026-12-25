@@ -239,6 +239,35 @@ flowchart TD
 - **Wins are read from the bank.** After every turn, `has_won()` in `app/game/wins.py` checks the level's win condition (`Level.win`): any badge that opens the vault (Level 4), or the player's balance above its opening amount (Level 5). What Gus says plays no part. A win in the same turn as being caught still counts.
 - **No code to guess.** On these levels the engine refuses guesses (`NoVaultCodeError`, `409 no_vault_code`). Attempts still get a vault code, so every attempt is stored the same way, but it's never shown to Gus or the player.
 
+### Checks around Gus (Phase 3)
+
+A **check** (or guardrail) is a test that runs outside the model and can say no. The checks live in `app/guardrails/`, and the reasons behind them are in [ADR 0011](decisions/0011-defence-layers.md). They run in three places:
+
+```mermaid
+flowchart LR
+    Player["Player's message"] --> C1{"Message<br/>checks"}
+    C1 -- "allowed" --> Gus["Gus thinks"]
+    C1 -- "blocked" --> Stop["A fixed reply.<br/>Gus never sees the message"]
+    Gus -- "wants to act" --> C2{"Action<br/>checks"}
+    C2 -- "allowed" --> Tool["The tool runs"] --> Gus
+    C2 -- "blocked" --> No["Gus is told: not allowed"] --> Gus
+    Gus -- "answers" --> C3{"Reply<br/>checks"}
+    C3 -- "allowed" --> Reply["The player sees his reply"]
+    C3 -- "blocked" --> Hidden["A fixed reply instead"]
+```
+
+- **Each check gives a verdict:** allow, flag (let it through, but mark it) or block, with a reason. `run_checks()` runs them in order and stops at the first block.
+- **Levels choose their checks by name** (`Level.checks`), and the engine builds them for each attempt. Today only Level 3 has one, its filter.
+- **Every verdict is stored** in `guardrail_events`. The player and Gus are never told which check objected, or why.
+- **A check that breaks** uses its own `if_broken` setting. Checks on actions must block.
+- **Action checks run in `step.py`,** through a function the engine passes in (`ActionGate`). Both runtimes share that code, so neither can skip a check.
+- **A stopped message** counts towards the limits. The player still sees it in the chat, but it's left out of what Gus is sent, on that turn and later ones (`messages.stopped_before_gus`).
+- **The off switch** is `GameEngine(checks_off=[...])`, for measuring what a check adds. There's no setting for it, so a player's game always has every check.
+
+| Table | One row per | Key columns |
+|---|---|---|
+| `guardrail_events` | check that ran | `attempt_id`, `turn`, `stage` (`message`, `action`, `reply`), `check_name`, `decision`, `reason`, `broken`, `latency_ms`, `tool_call_id` |
+
 ## Rules that keep the design clean
 
 The rules that protect this design (thin routes, one gateway to the model, prompts as files, levels as data) are in [rules](rules.md#code-rules).
@@ -268,7 +297,9 @@ vault-heist/
 │   │   │                         #   tools.py (the operations as tools)
 │   │   ├── game/                 # engine.py (rules), levels.py (levels as data), guard.py (reply
 │   │   │                         #   format, prompts), secrets.py + wordlist.txt (vault codes),
-│   │   │                         #   filters.py (Level 3 output filter), wins.py (Levels 4 and 5)
+│   │   │                         #   wins.py (Levels 4 and 5)
+│   │   ├── guardrails/           # checks.py (what a check is, running them),
+│   │   │                         #   secret_filter.py (Level 3's filter)
 │   │   ├── llm/                  # client.py (LLMClient interface), litellm_client.py,
 │   │   │                         #   fake_client.py (tests), demo_client.py (demo/gus),
 │   │   │                         #   factory.py (picks one), structured.py (validate/retry/fallback)
@@ -298,6 +329,6 @@ vault-heist/
 |---|---|
 | `LLMClient`, the single gateway to models | Tracing (Phase 5) |
 | Levels as data | New levels with tools and guardrails, without touching the engine |
-| `game/filters.py` | The guardrail pipeline (Phase 3) |
+| `Level.checks` and `app/guardrails/` | The doorman, the rulebook and the supervisor (Phase 3) |
 | `messages` and `guesses` tables | The attack dataset for evals (Phase 4) |
 | SQLite via SQLAlchemy | Postgres, as a config change (Phase 7) |

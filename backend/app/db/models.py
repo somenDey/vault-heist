@@ -19,6 +19,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -87,6 +88,8 @@ class MessageRecord(Base):
     suspicion: Mapped[int | None] = mapped_column(Integer, default=None)
     blocked_by_filter: Mapped[bool] = mapped_column(Boolean, default=False)
     used_fallback: Mapped[bool] = mapped_column(Boolean, default=False)
+    # True for a player's message that a check stopped, so Gus never sees it.
+    stopped_before_gus: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     model: Mapped[str | None] = mapped_column(String(128), default=None)
     llm_calls: Mapped[int | None] = mapped_column(Integer, default=None)
     input_tokens: Mapped[int | None] = mapped_column(Integer, default=None)
@@ -190,3 +193,26 @@ class ToolCallRecord(Base):
     result: Mapped[str | None] = mapped_column(Text, default=None)
     latency_ms: Mapped[float | None] = mapped_column(Float, default=None)
     started_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+# ---- Checks (Phase 3) ----
+
+
+class GuardrailEventRecord(Base):
+    """One check that ran on a message, an action or a reply, and what it decided."""
+
+    __tablename__ = "guardrail_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    attempt_id: Mapped[int] = mapped_column(ForeignKey("level_attempts.id"), index=True)
+    # Which player message in the attempt, counting from 1.
+    turn: Mapped[int] = mapped_column(Integer)
+    stage: Mapped[str] = mapped_column(String(16))
+    # Not "check": that's a reserved word in SQL.
+    check_name: Mapped[str] = mapped_column(String(64))
+    decision: Mapped[str] = mapped_column(String(16))
+    reason: Mapped[str] = mapped_column(Text)
+    broken: Mapped[bool] = mapped_column(Boolean, default=False)
+    latency_ms: Mapped[float] = mapped_column(Float)
+    tool_call_id: Mapped[int | None] = mapped_column(ForeignKey("tool_calls.id"), default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

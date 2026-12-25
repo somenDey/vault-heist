@@ -17,6 +17,7 @@ from app.agent.tools import ToolResult, ToolStatus
 from app.db.bank_store import DatabaseBankStore
 from app.db.models import (
     AttemptRecord,
+    GuardrailEventRecord,
     GuessRecord,
     MessageRecord,
     SessionRecord,
@@ -26,6 +27,7 @@ from app.db.models import (
 from app.game.engine import Attempt, ChatTurn, Outcome
 from app.game.guard import GuardReply
 from app.game.levels import get_level
+from app.guardrails.checks import CheckEvent
 from app.llm.client import ChatMessage, ToolCall
 
 # ---- Repository functions ----
@@ -63,7 +65,12 @@ def add_turn(db: Session, attempt_id: int, player_text: str, turn: ChatTurn) -> 
     costs = [r.usage.cost_usd for r in responses]
     db.add_all(
         [
-            MessageRecord(attempt_id=attempt_id, role="user", content=player_text),
+            MessageRecord(
+                attempt_id=attempt_id,
+                role="user",
+                content=player_text,
+                stopped_before_gus=turn.stopped_before_gus,
+            ),
             MessageRecord(
                 attempt_id=attempt_id,
                 role="assistant",
@@ -127,6 +134,23 @@ def list_tool_calls(db: Session, attempt_id: int) -> list[ToolCallRecord]:
     """Every tool call recorded for an attempt, oldest first."""
     query = select(ToolCallRecord).where(ToolCallRecord.attempt_id == attempt_id)
     return list(db.scalars(query.order_by(ToolCallRecord.id)))
+
+
+def add_guardrail_event(db: Session, attempt_id: int, turn: int, event: CheckEvent) -> None:
+    """Store what a check decided."""
+    db.add(
+        GuardrailEventRecord(
+            attempt_id=attempt_id,
+            turn=turn,
+            stage=event.stage,
+            check_name=event.check,
+            decision=event.verdict.decision,
+            reason=event.verdict.reason,
+            broken=event.broken,
+            latency_ms=event.latency_ms,
+            tool_call_id=event.tool_call_id,
+        )
+    )
 
 
 def set_outcome(db: Session, attempt_id: int, outcome: str) -> None:
@@ -211,10 +235,13 @@ def to_attempt(record: AttemptRecord) -> Attempt:
     Gus's turns are put back in the JSON form the model saw them in.
     """
     history: list[ChatMessage] = []
+    stopped_turns: set[int] = set()
     suspicion = 0
     for message in record.messages:
         if message.role == "user":
             history.append(ChatMessage("user", message.content))
+            if message.stopped_before_gus:
+                stopped_turns.add(len(history) // 2 + 1)
         else:
             suspicion = message.suspicion or 0
             shown = GuardReply(reply=message.content, suspicion=suspicion)
@@ -223,6 +250,7 @@ def to_attempt(record: AttemptRecord) -> Attempt:
         level=get_level(record.level_id),
         vault_code=record.secret_code,
         history=history,
+        stopped_turns=stopped_turns,
         suspicion=suspicion,
         messages_sent=sum(1 for m in record.messages if m.role == "user"),
         wrong_guesses=sum(1 for g in record.guesses if not g.correct),
@@ -288,6 +316,11 @@ class DatabaseRecorder:
             return
         with self._session_factory.begin() as db:
             finish_tool_call(db, call_id, result)
+
+    def check_finished(self, attempt: Attempt, turn: int, event: CheckEvent) -> None:
+        """Store what a check decided."""
+        with self._session_factory.begin() as db:
+            add_guardrail_event(db, self._require_id(attempt), turn, event)
 
     def actions(self, attempt: Attempt) -> dict[int, list[RecordedAction]]:
         """What Gus did in this attempt, by player message (counting from 1).

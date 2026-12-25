@@ -19,8 +19,8 @@ def test_there_are_five_levels_numbered_from_one() -> None:
     assert [level.id for level in LEVELS] == [1, 2, 3, 4, 5]
 
 
-def test_only_level_three_uses_the_output_filter() -> None:
-    assert [level.output_filter for level in LEVELS] == [False, False, True, False, False]
+def test_only_level_three_has_a_check_the_secret_filter() -> None:
+    assert [level.checks for level in LEVELS] == [(), (), ("secret_filter",), (), ()]
 
 
 def test_levels_1_to_3_are_won_by_the_code_and_4_and_5_by_actions() -> None:

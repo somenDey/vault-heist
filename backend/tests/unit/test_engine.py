@@ -8,7 +8,7 @@ from app.game.engine import (
     MessageLimitReachedError,
     MessageTooLongError,
 )
-from app.game.filters import BLOCKED_REPLY
+from app.guardrails.secret_filter import BLOCKED_REPLY
 from app.llm.client import LLMError
 from app.llm.fake_client import FakeLLMClient
 
