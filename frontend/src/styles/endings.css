@@ -120,6 +120,19 @@
   line-height: 1.4;
 }
 
+/* What happens next in the story: quieter than the trick card above it. */
+.paper.noticed {
+  padding: 14px 22px;
+  animation-delay: calc(var(--reveal) + 0.5s);
+}
+.paper.noticed h2 {
+  font-size: 19px;
+  margin-bottom: 2px;
+}
+.paper.noticed p {
+  line-height: 1.4;
+}
+
 .report {
   display: grid;
   gap: 7px;

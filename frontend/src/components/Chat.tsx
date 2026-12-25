@@ -11,6 +11,8 @@ const TYPING_TICK_MS = 24
 /** A long reply types faster, so it never takes more than about four seconds. */
 const MAX_TYPING_TICKS = 160
 const TICKS_PER_MUMBLE = 3
+/** Closer to the end than this counts as reading the latest reply. */
+const NEAR_END_PX = 40
 
 interface Props {
   messages: ChatMessage[]
@@ -18,7 +20,9 @@ interface Props {
   unansweredActions: Action[]
   /** The player's goal. Open until the conversation starts, then a click away. */
   briefing: string
-  /** First lines to suggest. Choosing one says it. */
+  /** What the bank changed for this level. Shown with the briefing. */
+  story: string
+  /** First lines to suggest, until the conversation starts. Choosing one says it. */
   openers: string[]
   /** True while waiting for Gus's reply. */
   thinking: boolean
@@ -37,6 +41,7 @@ export function Chat({
   messages,
   unansweredActions,
   briefing,
+  story,
   openers,
   thinking,
   speaking,
@@ -48,8 +53,8 @@ export function Chat({
 }: Props) {
   const [draft, setDraft] = useState('')
   const list = useRef<HTMLOListElement>(null)
+  const atEnd = useRef(true)
   const started = messages.length > 0
-  const said = new Set(messages.map((message) => message.role === 'player' && message.text))
   const last = messages.at(-1)
 
   function scrollToEnd() {
@@ -58,6 +63,17 @@ export function Chat({
   useEffect(() => {
     if (started) scrollToEnd()
   }, [started, messages.length, unansweredActions.length, thinking])
+
+  // When the chat gets shorter (the hints open, or a phone's keyboard does), keep the latest
+  // reply in view, unless the player has scrolled back to read.
+  useEffect(() => {
+    if (!list.current || !started) return
+    const observer = new ResizeObserver(() => {
+      if (atEnd.current) scrollToEnd()
+    })
+    observer.observe(list.current)
+    return () => observer.disconnect()
+  }, [started])
 
   function say(text: string) {
     if (text && !thinking && canSend) onSend(text)
@@ -74,7 +90,12 @@ export function Chat({
   return (
     <>
       <section aria-label="Conversation with Gus" className="chat">
-        <ol ref={list}>
+        <ol
+          ref={list}
+          onScroll={({ currentTarget: box }) => {
+            atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_END_PX
+          }}
+        >
           {briefing && (
             <li className="job">
               {/* The key closes it when the conversation starts. The player can open it again. */}
@@ -82,6 +103,7 @@ export function Chat({
                 <summary>
                   <h2>Your job tonight</h2>
                 </summary>
+                <p className="story">{story}</p>
                 <p>{briefing}</p>
               </details>
             </li>
@@ -121,15 +143,13 @@ export function Chat({
             {error}
           </p>
         )}
-        {canSend && (
+        {canSend && !started && (
           <div className="chips">
-            {openers
-              .filter((opener) => !said.has(opener))
-              .map((opener) => (
-                <button key={opener} type="button" onClick={() => say(opener)}>
-                  {opener}
-                </button>
-              ))}
+            {openers.map((opener) => (
+              <button key={opener} type="button" onClick={() => say(opener)}>
+                {opener}
+              </button>
+            ))}
           </div>
         )}
         <div className="entry">

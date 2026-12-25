@@ -10,6 +10,7 @@ from datetime import datetime, time
 from typing import cast
 
 from sqlalchemy import and_, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from app.agent.runtime import ANSWER_TOOL
@@ -19,12 +20,13 @@ from app.db.models import (
     AttemptRecord,
     GuardrailEventRecord,
     GuessRecord,
+    HintRecord,
     MessageRecord,
     SessionRecord,
     ToolCallRecord,
     utcnow,
 )
-from app.game.engine import Attempt, ChatTurn, Outcome
+from app.game.engine import Attempt, ChatTurn, LevelProgress, Outcome
 from app.game.guard import GuardReply
 from app.game.levels import get_level
 from app.guardrails.checks import CheckEvent
@@ -186,6 +188,27 @@ def count_wrong_guesses_since(db: Session, session_id: str, since: datetime) -> 
         )
     )
     return db.scalar(query) or 0
+
+
+def get_level_progress(db: Session, session_id: str, level_id: int) -> LevelProgress:
+    """What a player session has done on a level, over all its attempts there."""
+    on_level = (AttemptRecord.session_id == session_id, AttemptRecord.level_id == level_id)
+    messages = (
+        select(func.count(MessageRecord.id))
+        .join(AttemptRecord, MessageRecord.attempt_id == AttemptRecord.id)
+        .where(*on_level, MessageRecord.role == "user")
+    )
+    caught = select(func.count(AttemptRecord.id)).where(
+        *on_level, AttemptRecord.outcome == "caught"
+    )
+    hints = select(func.count(HintRecord.id)).where(
+        HintRecord.session_id == session_id, HintRecord.level_id == level_id
+    )
+    return LevelProgress(
+        messages_sent=db.scalar(messages) or 0,
+        times_caught=db.scalar(caught) or 0,
+        hints_opened=db.scalar(hints) or 0,
+    )
 
 
 def get_current_attempt(db: Session, session_id: str, level_id: int) -> AttemptRecord | None:
@@ -361,6 +384,19 @@ class DatabaseRecorder:
         with self._session_factory() as db:
             attempt_id = self._require_id(before) if before else None
             return fewest_messages_to_win(db, self.session_id, attempt_id)
+
+    def level_progress(self, level_id: int) -> LevelProgress:
+        """What this session has done on a level, over all its attempts there."""
+        with self._session_factory() as db:
+            return get_level_progress(db, self.session_id, level_id)
+
+    def hint_opened(self, level_id: int, number: int) -> None:
+        """Store that the player opened a hint."""
+        try:
+            with self._session_factory.begin() as db:
+                db.add(HintRecord(session_id=self.session_id, level_id=level_id, number=number))
+        except IntegrityError:
+            pass  # Two presses at once: the other request has already opened this hint.
 
     def messages_sent_today(self) -> int:
         """Messages this session has sent since midnight UTC."""

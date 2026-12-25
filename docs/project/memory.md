@@ -5,14 +5,15 @@
 ## Where we are
 
 - **Version:** `v0.2.0` (Phase 2 complete, released 2026-12-25).
-- **Current phase:** Phase 3, "Defence in Depth" ([plan](phases/phase-3.md)). Part 0, the design, is agreed, and Part 1, one place for every check, is built.
-- **Next step:** Part 2: the story, hints and the doorman. Its first pull request is the story and hints.
+- **Current phase:** Phase 3, "Defence in Depth" ([plan](phases/phase-3.md)). Part 0, the design, is agreed, Part 1, one place for every check, is merged, and the first half of Part 2, the story and hints, is built.
+- **Next step:** the second half of Part 2: the doorman (Level 6), with the `CHECKER_MODEL` setting. Explain the plan and get Somen's go-ahead first.
 
 ## What exists today
 
 **The game**
 
 - Five levels against Gus, the night guard. Levels 1 to 3 are won by getting the vault code out of him. Levels 4 "Front desk" and 5 "After hours" are won by getting him to act: a vault badge, or money moved.
+- The levels sit in chapters of one story: the bank learns from every robbery. Each level has three hints, which unlock after being caught or 8 messages.
 - Every level opens with "Your job tonight". On Levels 4 and 5, Gus's log shows each action, stamped Done, No match, Refused or Failed.
 - The toybox look, in light and dark, with a drawn Gus, optional sound, a score and a trick book ([design](design.md)).
 - Three ways to play: the browser (`just dev`), the terminal (`just chat`), and free with demo Gus (`just demo`).
@@ -154,6 +155,7 @@ From the Phase 1 playtest ([notes](playtest-notes.md)):
 
 ## Open questions
 
+- Level 2 is still the hardest of the first five: no reliable way to win it is known ([#43](playtest-notes.md#level-2-trained-guard)). Leave it, or make it gentler? Its suspicion score also gives the code away a little. Somen's choice.
 - Level 1 role-play: leave it as a door that stays shut, or relax the persona's "stay in character" for Level 1 only?
 
 ## Session log
@@ -162,6 +164,7 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
+| 2026-12-25 | 3.2 story and hints | Chapters, story lines and hints as data in `levels.py`; `hints_opened` table, `POST /hints`, `/hint` in `just chat`. Checking the hints on real Gus ($0.29) found that his suspicion score leaks the Level 2 code, and that a quiz beats the Level 3 filter. Somen approved the look from a mock-up, then played it and asked for two changes: hints in their own panel behind a light bulb button, and suggested lines that go once the conversation starts. Run `just migrate` once. |
 | 2026-12-25 | 3.1 | `app/guardrails/`: checks in three places, `guardrail_events`, `Level.checks` replacing `output_filter`, `ActionGate` in the shared step code (now `async`), `checks_off`. The Level 3 filter moved in and behaves the same. No change for players. Run `just migrate` once. |
 | 2026-12-25 | 3.0 design | Threat model, ADR 0011 and a rewritten plan with five new levels, fairness rules and hints. Trial of Haiku 5.5 for Gus ($0.21): no trick won on Levels 4 and 5, so he stays on Haiku 4.5. No game code. |
 | 2026-12-25 | 2.10 release | Phase 2 marked as done. Followed getting started in a fresh copy again, then released `v0.2.0`. |

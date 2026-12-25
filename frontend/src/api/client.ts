@@ -7,6 +7,7 @@ import type {
   ChatResponse,
   ErrorResponse,
   GuessResponse,
+  Hints,
   LevelState,
   LevelSummary,
   SessionResponse,
@@ -90,6 +91,7 @@ export const api = {
     call<ChatResponse>(`/api/levels/${levelId}/chat`, { message }),
   guess: (levelId: number, guess: string) =>
     call<GuessResponse>(`/api/levels/${levelId}/guess`, { guess }),
+  openHint: (levelId: number) => call<Hints>(`/api/levels/${levelId}/hints`, {}),
   reset: (levelId: number) => call<LevelState>(`/api/levels/${levelId}/reset`, {}),
 }
 

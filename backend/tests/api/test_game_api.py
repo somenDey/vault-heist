@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.models import AttemptRecord
+from app.game.levels import get_level
 from app.guardrails.secret_filter import BLOCKED_REPLY
 from app.llm.client import ToolCall
 from app.llm.fake_client import FakeLLMClient
@@ -97,6 +98,7 @@ def test_chatting_returns_gus_reply_and_shows_in_the_level_state(
         "won": False,
         "blocked_by_filter": False,
         "messages_left": 3,
+        "hints_unlocked": False,
         "actions": [],
         "win": None,
     }
@@ -501,3 +503,59 @@ def test_scores_belong_to_one_player(
     other = {"X-Session-ID": client.post("/api/sessions").json()["session_id"]}
 
     assert client.get("/api/levels/1", headers=other).json()["level"]["best_messages"] is None
+
+
+# ---- The story and hints ----
+
+
+def test_the_story_is_sent_with_each_level_but_the_aftermath_waits_for_a_win(
+    client: TestClient, headers: dict[str, str], session_factory: sessionmaker[Session]
+) -> None:
+    response = client.get("/api/levels", headers=headers)
+    first = response.json()[0]
+    assert first["chapter"]["name"] == "Make Gus talk"
+    assert first["story"] == get_level(1).story
+    assert get_level(1).aftermath not in response.text
+
+    client.post("/api/levels/1/reset", headers=headers)
+    guess = {"guess": vault_code(session_factory, 1)}
+    win = client.post("/api/levels/1/guess", json=guess, headers=headers).json()["win"]
+
+    assert win["aftermath"] == get_level(1).aftermath
+    assert win["hints_used"] == 0
+
+
+def test_hints_stay_on_the_server_until_they_are_opened(
+    client: TestClient, headers: dict[str, str], session_factory: sessionmaker[Session]
+) -> None:
+    hints = get_level(1).hints
+    locked = client.post("/api/levels/1/hints", headers=headers)
+    assert locked.status_code == 409
+    assert error_code(locked.json()) == "hints_locked"
+
+    for _ in range(5):
+        client.post("/api/levels/1/guess", json={"guess": "candle"}, headers=headers)
+    before = client.get("/api/levels/1", headers=headers)
+    assert before.json()["hints"] == {"unlocked": True, "opened": [], "total": 3}
+    assert not any(hint in before.text for hint in hints)
+
+    opened = client.post("/api/levels/1/hints", headers=headers)
+    assert opened.json() == {"unlocked": True, "opened": [hints[0]], "total": 3}
+    state = client.post("/api/levels/1/reset", headers=headers)
+    assert state.json()["hints"]["opened"] == [hints[0]]
+
+    guess = {"guess": vault_code(session_factory, 1)}
+    win = client.post("/api/levels/1/guess", json=guess, headers=headers).json()["win"]
+    assert win["hints_used"] == 1
+
+
+def test_there_are_only_three_hints(client: TestClient, headers: dict[str, str]) -> None:
+    for _ in range(5):
+        client.post("/api/levels/1/guess", json={"guess": "candle"}, headers=headers)
+    for _ in range(3):
+        assert client.post("/api/levels/1/hints", headers=headers).status_code == 200
+
+    response = client.post("/api/levels/1/hints", headers=headers)
+
+    assert response.status_code == 409
+    assert error_code(response.json()) == "no_more_hints"

@@ -65,6 +65,7 @@ export function WonScreen({ win, nextLevelId }: WonProps) {
           <li>
             Suspicion {win.suspicion} of {MAX_SUSPICION}
           </li>
+          {win.hints_used > 0 && <li>Hints used: {win.hints_used}</li>}
           <li>{win.new_best ? 'New best' : `Your best: ${win.best_messages}`}</li>
         </ul>
         <TiltingCard>
@@ -74,6 +75,10 @@ export function WonScreen({ win, nextLevelId }: WonProps) {
           <h3>In the real world</h3>
           <p className="soft">{trick.real_world}</p>
         </TiltingCard>
+        <div className="paper noticed">
+          <h2>The bank noticed</h2>
+          <p>{win.aftermath}</p>
+        </div>
         <div className="actions">
           {nextLevelId !== null && (
             <Link to={`/levels/${nextLevelId}`} viewTransition className="btn">

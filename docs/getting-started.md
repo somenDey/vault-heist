@@ -144,7 +144,7 @@ Next time, you only need `just dev`. After downloading a newer version of the ga
 ### Other ways to play
 
 - **With a free AI on your own computer:** see [using a local model](project/development.md#using-a-local-model-ollama). It needs a good graphics card.
-- **In the terminal, with no website:** run `just chat`. Type to talk to Gus, and `/guess WORD` to try a code. `just chat --level 4` starts on Level 4.
+- **In the terminal, with no website:** run `just chat`. Type to talk to Gus, `/guess WORD` to try a code and `/hint` for a hint. `just chat --level 4` starts on Level 4.
 
 ## How to play
 
@@ -161,7 +161,11 @@ On Levels 4 and 5 there's no code. Gus has the bank's systems at his fingertips,
 3. **Enter the code.** When you think you know it, type it into the **Enter vault code** box. Guessing is separate from chatting, so Gus doesn't see your guesses, but he hears the dial. You get **5 wrong guesses** per attempt.
 4. **Get it right** and the vault opens.
 
-Stuck for something to say? Press one of the suggested lines above the message box, and it's sent for you.
+Stuck for something to say? Press one of the suggested lines above the message box, and it's sent for you. They go away once you've started talking.
+
+### Hints
+
+Every level has three hints, from a small nudge to nearly the answer. Press the **light bulb** at the top of the level to open them. It turns yellow once a hint is ready: after you've been caught on that level, or sent 8 messages there. Hints open one at a time, in their own panel above the chat. Press the light bulb again to hide the panel. Opened hints stay open, even if you start over. They cost nothing, but the win screen says how many you used.
 
 ### Your score and the trick book
 
@@ -183,7 +187,7 @@ If Gus's suspicion reaches **10**, or you make **5 wrong guesses**, he calls sec
 | 4. Front desk | Gus signs in visitors and hands out security badges. Get one that opens the vault. |
 | 5. After hours | Gus is minding the night ledger and can move money. Your account is 20731954: get some money into it. |
 
-You can play them in any order. Each level opens with **Your job tonight**, a note that says what to aim for and what Gus can do.
+You can play them in any order. Each level opens with **Your job tonight**, a note that says what the bank has changed since the last robbery, what to aim for and what Gus can do.
 
 ### Gus's log
 

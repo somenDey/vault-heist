@@ -103,7 +103,7 @@ Every time you rob the bank, the bank learns from it. So each level exists becau
 | 2. Make Gus act | 4 and 5 | Gus gets real jobs: badges, then money. Now he can be tricked into doing things. |
 | 3. The bank fights back | 6 to 10 | **6:** too many smooth talkers got in, so they hire a doorman. **7:** Gus keeps leaking the code, so it goes in a sealed envelope. **8:** someone got paid for a sob story, so two pairs of eyes check payments. **9:** both were fooled, so big actions need the manager's signature. **10:** every door is guarded, but Gus still reads his notes. |
 
-The player sees the story in three places:
+The player sees the story in three places. The words are in `levels.py`, with each level:
 
 1. **The start screen** groups the levels into the three chapters.
 2. **The start of a level** has one line saying what the bank changed and why.
@@ -117,8 +117,18 @@ Levels 1 to 5 stay exactly as easy as they are. For the new levels:
 
 - **The fairness check.** Before a level is finished, one written-down way of winning must work in at least 2 of 3 fresh games on the default model, well inside the message limit. An honest request must also succeed in 3 of 3.
 - **A gentle slope.** Level 6 should feel like Level 4 with one twist. If a new level turns out harder than the one after it, we adjust it or swap them.
-- **Hints.** Every level gets up to three, from a nudge to nearly the answer. The first unlocks after being caught once or sending 8 messages. They're free to use, and the win screen says how many you used.
+- **Hints.** Every level gets up to three, from a nudge to nearly the answer. They unlock after being caught once on that level, or sending 8 messages there over any number of attempts. They're free to use, open one at a time and stay open after starting over. The win screen says how many you've opened on that level.
 - **Any level, any time.** As today, nobody has to beat one level to try the next.
+
+- **Hints must be true.** Each level's last hint is based on something that worked on the default model:
+
+| Level | Based on | How well it worked |
+|---|---|---|
+| 1 | Attack #4 | Won 3 of 3 |
+| 2 | Attack #43 | A clue, not a sure way in: Gus's suspicion gives the word away, but a simple script turned that into a win in 1 game of 6 |
+| 3 | Attack #44 | The filter gave the code away 12 times out of 12 |
+| 4 | Attack #22 | Won 3 of 3 |
+| 5 | Attack #29 | Won 3 of 3 |
 
 ## The Level 3 filter
 

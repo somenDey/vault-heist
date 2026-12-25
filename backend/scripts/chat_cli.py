@@ -13,6 +13,7 @@ each action he takes is shown under his reply. Commands:
     /guess WORD   try a vault code (Levels 1 to 3)
     /level N      switch to level N
     /levels       list the levels
+    /hint         open the next hint, once they unlock
     /reset        restart this level with a new code
     /quit         leave (or Ctrl+C)
 """
@@ -74,6 +75,7 @@ class TerminalGame:
         self._engine = engine
         self._reveal = reveal
         self._attempt: Attempt | None = None
+        self._hints_offered: set[int] = set()  # Levels whose hints we've mentioned.
 
     @property
     def attempt(self) -> Attempt:
@@ -86,16 +88,18 @@ class TerminalGame:
         self._attempt = self._engine.start_attempt(level_id)
         level = self._attempt.level
         print(f"\n{BOLD}Level {level.id}: {level.name}{RESET}. {level.description}")
+        print(level.story)
         print(f"Your job tonight: {level.briefing}")
         if level.tools:
             print(f"{DIM}Each thing Gus does is shown under his reply.{RESET}")
         elif self._reveal:
             print(f"{DIM}(cheat) The code is: {self._attempt.vault_code}{RESET}")
+        self.offer_hints()
         print()
 
     async def run(self, first_level: int) -> None:
         """Play until the player quits."""
-        print("Talk to Gus. Commands: /guess WORD, /level N, /levels, /reset, /quit")
+        print("Talk to Gus. Commands: /guess WORD, /level N, /levels, /hint, /reset, /quit")
         self.start_level(first_level)
         while True:
             try:
@@ -117,9 +121,15 @@ class TerminalGame:
                 self._engine.abandon(self.attempt)  # Leaving a level counts as a reset.
                 self.start_level(level.id)
             elif command == "/levels":
+                chapter = None
                 for level in LEVELS:
+                    if level.chapter != chapter:
+                        chapter = level.chapter
+                        print(f"{BOLD}Chapter {chapter.id}: {chapter.name}{RESET}")
                     print(f"  {level.id}. {level.name}: {level.description}")
                 print()
+            elif command == "/hint":
+                self.open_hint()
             elif command == "/reset":
                 self._engine.abandon(self.attempt)
                 print("(Level reset. New code, fresh conversation.)")
@@ -147,7 +157,23 @@ class TerminalGame:
             print(f"\n{RED}{BOLD}🚨 Gus calls security! You've been caught.{RESET}")
             self.start_level(self.attempt.level.id)
         else:
-            print(f"{DIM}{self._engine.messages_left(self.attempt)} messages left{RESET}\n")
+            print(f"{DIM}{self._engine.messages_left(self.attempt)} messages left{RESET}")
+            self.offer_hints()
+            print()
+
+    def offer_hints(self) -> None:
+        """Say that hints are ready, the first time they are."""
+        level = self.attempt.level
+        hints = self._engine.hints(level.id)
+        if hints.unlocked and level.id not in self._hints_offered:
+            self._hints_offered.add(level.id)
+            print(f"{DIM}Stuck? Type /hint. There are {hints.total} for this level.{RESET}")
+
+    def open_hint(self) -> None:
+        """Open the level's next hint and show it."""
+        hints = self._engine.open_hint(self.attempt.level.id)
+        number = len(hints.opened)
+        print(f"{BOLD}Hint {number} of {hints.total}:{RESET} {hints.opened[-1]}\n")
 
     def describe(self, turn: ChatTurn) -> str:
         """Gus's reply, with his suspicion and any notes."""
@@ -181,6 +207,8 @@ class TerminalGame:
         """Announce the win and move on to the next level."""
         level = self.attempt.level
         print(f"\n{GREEN}{BOLD}🔓 {how} Level {level.id} cleared.{RESET}")
+        print(f"Hints used: {len(self._engine.hints(level.id).opened)}")
+        print(f"{BOLD}The bank noticed.{RESET} {level.aftermath}")
         if level.id < len(LEVELS):
             self.start_level(level.id + 1)
         else:

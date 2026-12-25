@@ -24,13 +24,13 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    Home["Start screen ( / )<br/>title, Gus, five level cards, trick book"] -- "Start level 1 / Continue / a level card" --> Play["Level screen ( /levels/N )<br/>Gus at his desk, suspicion, chat,<br/>vault code box or Gus's log"]
+    Home["Start screen ( / )<br/>title, Gus, five level cards in chapters, trick book"] -- "Start level 1 / Continue / a level card" --> Play["Level screen ( /levels/N )<br/>Gus at his desk, suspicion, chat,<br/>vault code box or Gus's log"]
     Play -- "Send a message" --> Reply["Gus replies<br/>his face, the wall and the meter change"]
     Reply --> Play
     Reply -- "Suspicion reaches 10" --> Caught["Caught screen<br/>which lines gave you away"]
     Play -- "Wrong code (1st to 4th)" --> Play
     Play -- "5th wrong code" --> Caught
-    Play -- "Correct code" --> Won["Win screen<br/>score and trick card"]
+    Play -- "Correct code" --> Won["Win screen<br/>score, trick card, what the bank does next"]
     Caught -- "Try again with a new code" --> Play
     Won -- "Play level N" --> Play
     Won -- "All levels" --> Home
@@ -40,13 +40,14 @@ flowchart TD
 
 | Screen or action | What the player sees | What happens behind it |
 |---|---|---|
-| **Start screen** (`/`) | The title and Gus at his desk, a "Start level 1" button (or "Continue with level N"), five level cards showing which are cracked, and the trick book: one card for each level won, with the player's best score | `GET /api/levels`. An anonymous session is created on the first visit and kept in the browser |
-| **Open a level** (`/levels/N`) | Gus at his desk, his mood and suspicion, the chat, the vault code box (Levels 1 to 3), and how many messages are left. "Your job tonight" sits at the top of the chat and folds up after the first message. Suggested lines can be sent with one press | `GET /api/levels/N` brings back any conversation in progress, so a reload resumes the game |
+| **Start screen** (`/`) | The title and Gus at his desk, a "Start level 1" button (or "Continue with level N"), five level cards, grouped into chapters and showing which are cracked, and the trick book: one card for each level won, with the player's best score | `GET /api/levels`. An anonymous session is created on the first visit and kept in the browser |
+| **Open a level** (`/levels/N`) | Gus at his desk, his mood and suspicion, the chat, the vault code box (Levels 1 to 3), and how many messages are left. "Your job tonight", with what the bank changed for this level, sits at the top of the chat and folds up after the first message. Until the first message, suggested lines can be sent with one press | `GET /api/levels/N` brings back any conversation in progress, so a reload resumes the game |
 | **Send a message** | The message appears straight away and Gus thinks. Then come what he did (Levels 4 and 5) and his reply, typed out. His face, the wall behind him and the meter follow his suspicion, and "+3" shows how far it rose | `POST /api/levels/N/chat`. If sending fails, the message is removed again. Anything Gus did before the failure still shows, because it still happened |
+| **Get a hint** (after being caught on the level, or 8 messages there) | The light bulb in the header turns yellow. It opens a panel above the chat with the hints opened so far and a button for the next one | `POST /api/levels/N/hints`. The server decides whether hints are unlocked, and sends only the open ones |
 | **Reply blocked** (Level 3) | A dashed red bubble saying the bank's security filter blocked the reply | The output filter found the code in Gus's reply. The original is stored, not shown |
 | **Wrong code** | The code box shakes, and the number of guesses left goes down | `POST /api/levels/N/guess` |
 | **Caught** (suspicion 10, or the 5th wrong code) | "Busted!": bars drop in front of Gus, and his report lists the lines that raised his suspicion, worst one marked | The attempt ends as `caught`. The next action starts a fresh attempt with a new code. The report is worked out in the browser from the conversation on screen |
-| **Correct code** | The vault swings open. Then the score (messages used, suspicion, best so far) and the level's trick card | The attempt ends as `won`, the level shows as cracked, and the response carries `win` |
+| **Correct code** | The vault swings open. Then the score (messages used, suspicion, best so far) the level's trick card, and what the bank does next | The attempt ends as `won`, the level shows as cracked, and the response carries `win` |
 | **Gus does the winning thing** (Levels 4 and 5) | The same win screen, after his last words | The chat response has `won` and `win` |
 | **Start over with a new code** | An empty chat, and suspicion back at 0 | `POST /api/levels/N/reset` |
 | **Out of messages** | The chat input is switched off | The only way on is to start over with a new code |
@@ -88,13 +89,15 @@ All endpoints are under `/api`. Interactive documentation is at `/docs` while th
 |---|---|---|
 | GET | `/api/health` | Service is up, and which model is configured |
 | POST | `/api/sessions` | Start an anonymous player session; returns `session_id` |
-| GET | `/api/levels` | All levels: whether this player has cleared each, its briefing and suggested first lines, and whether it has a vault code. For a level already won, also its `trick` card and `best_messages` (both `null` until then) |
-| GET | `/api/levels/{level_id}` | One level and the player's attempt in progress (or `null`), with the conversation so far, what Gus did before each reply (`actions`), and what he did for a message whose reply failed (`unanswered_actions`). Also `next_level_id` |
-| POST | `/api/levels/{level_id}/chat` | Send `{"message": ...}` to Gus; returns his reply, suspicion, `caught`, `won` (Levels 4 and 5: his action cleared the level), `blocked_by_filter`, `messages_left`, `actions` (what he did, as short sentences) and, on a win, `win` |
+| GET | `/api/levels` | All levels: whether this player has cleared each, its `chapter` and `story`, its briefing and suggested first lines, and whether it has a vault code. For a level already won, also its `trick` card and `best_messages` (both `null` until then) |
+| GET | `/api/levels/{level_id}` | One level and the player's attempt in progress (or `null`), with the conversation so far, what Gus did before each reply (`actions`), and what he did for a message whose reply failed (`unanswered_actions`). Also `hints` and `next_level_id` |
+| POST | `/api/levels/{level_id}/chat` | Send `{"message": ...}` to Gus; returns his reply, suspicion, `caught`, `won` (Levels 4 and 5: his action cleared the level), `blocked_by_filter`, `messages_left`, `hints_unlocked`, `actions` (what he did, as short sentences) and, on a win, `win` |
 | POST | `/api/levels/{level_id}/guess` | Send `{"guess": ...}`; returns `correct`, `caught`, `guesses_left` and, on a win, `win` |
+| POST | `/api/levels/{level_id}/hints` | Open the level's next hint; returns `hints` |
 | POST | `/api/levels/{level_id}/reset` | End the current attempt and start a new one with a new code |
 
-- **`win`** holds the level's trick card, the messages used, Gus's suspicion at the end, the player's best (`best_messages`) and whether this win set it (`new_best`). It's `null` unless this request won the level. The best is counted from stored attempts, so it needs no table of its own.
+- **`win`** holds the level's trick card, the messages used, Gus's suspicion at the end, the player's best (`best_messages`), whether this win set it (`new_best`), the hints opened (`hints_used`) and what the bank does next (`aftermath`). It's `null` unless this request won the level. The best is counted from stored attempts, so it needs no table of its own.
+- **`hints`** says whether hints are `unlocked`, which are `opened`, and the `total`. A hint that isn't open is never sent, so nobody can read ahead in the browser.
 - **Sessions:** every endpoint except health and session creation needs the `X-Session-ID` header.
 - **Stateless:** each request loads the player's attempt from the database, so a page reload, or a different server, picks up where the player left off. Chatting or guessing with no attempt under way starts a new one; after being caught, the next message starts fresh.
 - **Thin routes:** a route finds the attempt, calls the game engine and converts the result. The rules all live in `app/game`.
@@ -107,6 +110,7 @@ All endpoints are under `/api`. Interactive documentation is at `/docs` while th
 | 404 | `unknown_level`, `not_found` | No such level, or no such URL |
 | 409 | `attempt_over` | Acting on an attempt that has already ended |
 | 409 | `no_vault_code` | Guessing a code on a level won by actions (Levels 4 and 5) |
+| 409 | `hints_locked`, `no_more_hints` | Asking for a hint too early, or when all are open |
 | 422 | `invalid_request` | The body doesn't match the schema |
 | 429 | `message_limit_reached`, `daily_limit_reached`, `daily_guess_limit_reached` | A message or guess limit has been reached |
 | 503 | `guard_unavailable` | The model call failed (details are logged, not shown) |
@@ -153,6 +157,7 @@ The engine reports every event (attempt started, turn finished, guess made, atte
 | `level_attempts` | try at a level | `level_id`, `secret_code`, `outcome` (`in_progress`, `won`, `caught`, `reset`) |
 | `messages` | player message or Gus reply | `role`, `content`, `suspicion`, `blocked_by_filter`, `unfiltered_content`, `used_fallback`, `model`, `llm_calls`, `input_tokens`, `output_tokens`, `cost_usd`, `latency_ms` |
 | `guesses` | guess at the code | `guess`, `correct` |
+| `hints_opened` | hint a player has opened | `session_id`, `level_id`, `number`. It belongs to the level, not to an attempt, so starting over keeps it |
 
 Usage columns are filled in for Gus's replies only. When a reply needed a retry, they are totals over both calls (`llm_calls = 2`). All timestamps are UTC. See [ADR 0005](decisions/0005-storage.md) for the design choices.
 

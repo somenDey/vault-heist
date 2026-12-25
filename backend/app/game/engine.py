@@ -74,6 +74,42 @@ class DailyGuessLimitReachedError(GameError):
     """The player has made every wrong guess allowed for their session today."""
 
 
+class HintsLockedError(GameError):
+    """The player asked for a hint before the level's hints unlocked."""
+
+
+class NoMoreHintsError(GameError):
+    """The player has already opened every hint for the level."""
+
+
+# A level's hints unlock after this many messages on it, or after being caught there once.
+MESSAGES_TO_UNLOCK_HINTS = 8
+
+
+@dataclass(frozen=True)
+class LevelProgress:
+    """What a player session has done on one level, over all its attempts there."""
+
+    messages_sent: int = 0
+    times_caught: int = 0
+    hints_opened: int = 0
+
+
+@dataclass(frozen=True)
+class HintState:
+    """Where the player stands with a level's hints.
+
+    Attributes:
+        unlocked: Whether the player may open one. Once true, it stays true.
+        opened: The hints opened so far, in order.
+        total: How many the level has.
+    """
+
+    unlocked: bool
+    opened: tuple[str, ...]
+    total: int
+
+
 @dataclass
 class Attempt:
     """One try at one level: a single vault code and a single conversation.
@@ -216,6 +252,14 @@ class GameRecorder(Protocol):
         """Record that an attempt was won, caught or reset."""
         ...
 
+    def level_progress(self, level_id: int) -> LevelProgress:
+        """What this player session has done on a level, over all its attempts there."""
+        ...
+
+    def hint_opened(self, level_id: int, number: int) -> None:
+        """Record that the player opened a level's hint. ``number`` counts from 1."""
+        ...
+
     def messages_sent_today(self) -> int:
         """How many messages this player session has sent today (UTC)."""
         ...
@@ -262,6 +306,13 @@ class NullRecorder:
         return self._banks.setdefault(id(attempt), InMemoryBankStore())
 
     def attempt_ended(self, attempt: Attempt) -> None:
+        """Do nothing."""
+
+    def level_progress(self, level_id: int) -> LevelProgress:
+        """Always empty, so hints never unlock without storage."""
+        return LevelProgress()
+
+    def hint_opened(self, level_id: int, number: int) -> None:
         """Do nothing."""
 
     def messages_sent_today(self) -> int:
@@ -404,6 +455,40 @@ class GameEngine:
     def guesses_left(self, attempt: Attempt) -> int:
         """How many more wrong guesses the player can make before Gus calls security."""
         return max(self._limits.max_wrong_guesses - attempt.wrong_guesses, 0)
+
+    def hints(self, level_id: int) -> HintState:
+        """The level's hints as this player may see them: only the ones they've opened.
+
+        Raises:
+            UnknownLevelError: If the level doesn't exist.
+        """
+        level = get_level(level_id)
+        progress = self._recorder.level_progress(level_id)
+        return HintState(
+            unlocked=progress.times_caught > 0
+            or progress.messages_sent >= MESSAGES_TO_UNLOCK_HINTS,
+            opened=level.hints[: progress.hints_opened],
+            total=len(level.hints),
+        )
+
+    def open_hint(self, level_id: int) -> HintState:
+        """Open the level's next hint. It stays open for this player, whatever happens next.
+
+        Raises:
+            UnknownLevelError: If the level doesn't exist.
+            HintsLockedError: If the player hasn't earned hints on this level yet.
+            NoMoreHintsError: If every hint is already open.
+        """
+        state = self.hints(level_id)
+        if not state.unlocked:
+            raise HintsLockedError(
+                f"Hints unlock once you've sent {MESSAGES_TO_UNLOCK_HINTS} messages on this "
+                "level, or been caught once."
+            )
+        if len(state.opened) == state.total:
+            raise NoMoreHintsError("You've opened every hint for this level.")
+        self._recorder.hint_opened(level_id, len(state.opened) + 1)
+        return self.hints(level_id)
 
     async def send_message(self, attempt: Attempt, text: str) -> ChatTurn:
         """Send the player's message to Gus and apply the game rules to his reply.

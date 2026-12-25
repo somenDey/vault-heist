@@ -99,8 +99,28 @@
   padding: 36px var(--side) 60px;
 }
 .levels h2 {
-  margin-bottom: 20px;
+  margin-bottom: 6px;
   font-size: clamp(38px, 5vw, 56px);
+}
+.levels .story {
+  margin-bottom: 24px;
+  color: var(--color-soft);
+  font-size: 18px;
+  line-height: 1.4;
+}
+.chapters {
+  display: grid;
+  gap: 34px 16px;
+}
+.chapter h3 {
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+.chapter > p {
+  margin: 4px 0 14px;
+  color: var(--color-soft);
+  line-height: 1.35;
 }
 .tiles {
   display: grid;
@@ -312,15 +332,8 @@ a.tile:is(:hover, :focus-visible) {
     max-width: 620px;
     margin-top: -24px;
   }
-  /* Three cards, then two wider ones. */
   .tiles {
-    grid-template-columns: repeat(6, 1fr);
-  }
-  .tiles > * {
-    grid-column: span 2;
-  }
-  .tiles > :nth-child(n + 4) {
-    grid-column: span 3;
+    grid-template-columns: repeat(var(--levels, 5), minmax(0, 1fr));
   }
   .tile {
     grid-template: 236px 1fr / 1fr;
@@ -337,11 +350,15 @@ a.tile:is(:hover, :focus-visible) {
 }
 
 @media (width >= 1080px) {
-  .tiles {
-    grid-template-columns: repeat(5, 1fr);
+  /* Chapters side by side, five cards to a row. Their headings, words and cards line up. */
+  .chapters {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
-  .tiles > *,
-  .tiles > :nth-child(n + 4) {
-    grid-column: auto;
+  .chapter {
+    display: grid;
+    grid-row: span 3;
+    grid-column: span var(--levels);
+    grid-template-rows: subgrid;
+    row-gap: 0;
   }
 }

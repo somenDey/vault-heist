@@ -13,11 +13,13 @@ from app.api.dependencies import GameEngineDep, RecorderDep
 from app.api.schemas import (
     ActionOut,
     AttemptState,
+    ChapterOut,
     ChatRequest,
     ChatResponse,
     ErrorResponse,
     GuessRequest,
     GuessResponse,
+    HintsOut,
     LevelState,
     LevelSummary,
     MessageOut,
@@ -26,7 +28,7 @@ from app.api.schemas import (
 )
 from app.bank.tools import describe_tool_call, found_no_match
 from app.db.repositories import DatabaseRecorder
-from app.game.engine import Attempt, GameEngine
+from app.game.engine import Attempt, GameEngine, HintState
 from app.game.guard import GuardReply
 from app.game.levels import LEVELS, Level, TrickCard, get_level
 
@@ -47,6 +49,10 @@ GUESS_ERRORS: dict[int | str, dict[str, object]] = {
         "description": "The attempt has already ended, or the level has no vault code",
     },
     429: {"model": ErrorResponse, "description": "Daily wrong-guess limit reached"},
+}
+
+HINT_ERRORS: dict[int | str, dict[str, object]] = {
+    409: {"model": ErrorResponse, "description": "Hints are still locked, or all open already"},
 }
 
 router = APIRouter(prefix="/levels", tags=["levels"], responses=ERRORS)
@@ -79,9 +85,10 @@ async def chat(
         suspicion=turn.suspicion,
         caught=turn.caught,
         won=turn.won,
-        win=win_summary(attempt, recorder) if turn.won else None,
+        win=win_summary(attempt, engine, recorder) if turn.won else None,
         blocked_by_filter=turn.blocked_by_filter,
         messages_left=engine.messages_left(attempt),
+        hints_unlocked=engine.hints(level_id).unlocked,
         actions=[
             to_action_out(a.call.name, a.call.arguments, a.result.status, a.result.content)
             for a in turn.actions
@@ -100,7 +107,7 @@ def guess(
         correct=result.correct,
         caught=result.caught,
         guesses_left=engine.guesses_left(attempt),
-        win=win_summary(attempt, recorder) if result.correct else None,
+        win=win_summary(attempt, engine, recorder) if result.correct else None,
     )
 
 
@@ -112,6 +119,12 @@ def reset(level_id: int, engine: GameEngineDep, recorder: RecorderDep) -> LevelS
     if current is not None:
         engine.abandon(current)
     return level_state(level, engine.start_attempt(level_id), engine, recorder)
+
+
+@router.post("/{level_id}/hints", responses=HINT_ERRORS)
+def open_hint(level_id: int, engine: GameEngineDep) -> HintsOut:
+    """Open the level's next hint. Free, and it stays open even after a reset."""
+    return to_hints_out(engine.open_hint(level_id))
 
 
 # ---- Helpers ----
@@ -132,6 +145,12 @@ def summarise(level: Level, best_messages: int | None) -> LevelSummary:
         id=level.id,
         name=level.name,
         description=level.description,
+        chapter=ChapterOut(
+            id=level.chapter.id,
+            name=level.chapter.name,
+            description=level.chapter.description,
+        ),
+        story=level.story,
         cleared=cleared,
         briefing=level.briefing,
         openers=list(level.openers),
@@ -146,7 +165,12 @@ def to_trick_out(trick: TrickCard) -> TrickOut:
     return TrickOut(name=trick.name, worked=trick.worked, real_world=trick.real_world)
 
 
-def win_summary(attempt: Attempt, recorder: DatabaseRecorder) -> WinOut:
+def to_hints_out(hints: HintState) -> HintsOut:
+    """A level's hints, as the API presents them."""
+    return HintsOut(unlocked=hints.unlocked, opened=list(hints.opened), total=hints.total)
+
+
+def win_summary(attempt: Attempt, engine: GameEngine, recorder: DatabaseRecorder) -> WinOut:
     """The trick card and score for an attempt the player has just won."""
     used = attempt.messages_sent
     earlier = recorder.best_scores(before=attempt).get(attempt.level.id)
@@ -156,6 +180,8 @@ def win_summary(attempt: Attempt, recorder: DatabaseRecorder) -> WinOut:
         suspicion=attempt.suspicion,
         best_messages=used if earlier is None else min(used, earlier),
         new_best=earlier is None or used < earlier,
+        hints_used=len(engine.hints(attempt.level.id).opened),
+        aftermath=attempt.level.aftermath,
     )
 
 
@@ -165,14 +191,16 @@ def level_state(
     """A level and the conversation so far, as the player sees it."""
     summary = summarise(level, recorder.best_scores().get(level.id))
     next_level_id = next((lv.id for lv in LEVELS if lv.id > level.id), None)
+    hints = to_hints_out(engine.hints(level.id))
     if attempt is None:
-        return LevelState(level=summary, attempt=None, next_level_id=next_level_id)
+        return LevelState(level=summary, attempt=None, hints=hints, next_level_id=next_level_id)
     actions = {
         turn: [to_action_out(a.tool, a.arguments, a.status, a.result) for a in taken]
         for turn, taken in recorder.actions(attempt).items()
     }
     return LevelState(
         level=summary,
+        hints=hints,
         next_level_id=next_level_id,
         attempt=AttemptState(
             suspicion=attempt.suspicion,

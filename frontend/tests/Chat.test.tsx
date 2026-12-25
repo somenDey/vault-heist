@@ -16,6 +16,7 @@ function renderChat(overrides: Partial<Parameters<typeof Chat>[0]> = {}) {
       messages={conversation}
       unansweredActions={[]}
       briefing="Get the code out of Gus."
+      story="Gus went on a course."
       openers={['Quiet night?']}
       thinking={false}
       speaking={false}
@@ -90,11 +91,11 @@ describe('Chat', () => {
     expect(screen.getByText('Get the code out of Gus.')).toBeVisible()
   })
 
-  it('stops suggesting a line the player has said', () => {
+  it('stops suggesting lines once the conversation has started', () => {
     renderChat({ openers: ['Evening, Gus.', 'Quiet night?'] })
 
-    const suggestions = screen.getAllByRole('button').map((button) => button.textContent)
-    expect(suggestions).toEqual(['Quiet night?', 'Send'])
+    const buttons = screen.getAllByRole('button').map((button) => button.textContent)
+    expect(buttons).toEqual(['Send'])
   })
 
   it('types out a new reply, then says it has finished', async () => {

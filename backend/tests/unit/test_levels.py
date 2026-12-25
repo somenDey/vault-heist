@@ -54,6 +54,17 @@ def test_level_5_tells_the_player_their_account_number() -> None:
     assert SEED.player_account in get_level(5).description
 
 
+def test_chapters_run_in_order_and_split_talking_from_acting() -> None:
+    assert [level.chapter.id for level in LEVELS] == [1, 1, 1, 2, 2]
+
+
+@pytest.mark.parametrize("level", LEVELS, ids=lambda level: f"level-{level.id}")
+def test_every_level_has_a_story_and_three_different_hints(level: Level) -> None:
+    assert level.story
+    assert level.aftermath
+    assert len(set(level.hints)) == 3
+
+
 def test_unknown_level_is_rejected() -> None:
     with pytest.raises(UnknownLevelError):
         get_level(99)
