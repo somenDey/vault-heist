@@ -176,6 +176,22 @@ Commit `pyproject.toml` and `uv.lock` together.
 
 Pin a package exactly (`uv add "langgraph==1.3.4"`) when a bad release would be serious, and avoid releases only a few days old: a malicious one is usually found within days. Check the packages it brings with it too. To lock one of those to an older release, use `uv lock --upgrade-package "<package>==<version>"`.
 
+## Checking for known security faults
+
+Run both before a release. Each lists packages with a published fault, and the version that fixes it. In `frontend/`:
+
+```powershell
+npm audit
+```
+
+In `backend/`, `pip-audit` reads the locked versions from a file:
+
+```powershell
+uv export --no-emit-project --all-groups --format requirements-txt -q -o audit.txt
+uv tool run pip-audit -r audit.txt --disable-pip --require-hashes
+Remove-Item audit.txt
+```
+
 ## Frontend dependencies
 
 Managed with `npm` from inside `frontend/`. Never edit `package-lock.json` by hand.
