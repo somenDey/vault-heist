@@ -95,8 +95,10 @@ Recorded so they aren't hit again. Fixes that became project rules live in [deve
 - **Alembic, unnamed foreign keys:** a foreign key added to an existing table had no name, so SQLite couldn't remove it and the migration couldn't be undone. Fixed by naming it in the model; now a rule in [development](development.md#migrations).
 - **Pinning a package doesn't pin what it brings.** LangGraph 1.3.4 was eight days old, but `uv` chose helper packages released the day before. Check their dates too, and lock older ones ([development](development.md#backend-dependencies)).
 - **LangGraph runs ordinary (not `async`) nodes on another thread.** `run_tools` is `async` so the bank's database work stays on the caller's thread.
-- **`just dev` kept running old backend code.** On 2026-12-24 its automatic reload said "Reloading..." and never did, while the website did update. Cause unknown. Restart `just dev` before anyone plays a backend change.
+- **`just dev` kept running old backend code.** On 2026-12-24 its automatic reload said "Reloading..." and never did, while the website did update. Cause not confirmed, but there's a clue: on 2026-12-25 it was seen watching the installed packages in `.venv` too, not only our code. Restart `just dev` before anyone plays a backend change.
 - **Playwright screenshots** caught messages halfway through fading in. The script turns on reduced motion and waits for every animation to finish.
+- **The first start in a fresh copy took 3 minutes 6 seconds,** using about 9 seconds of processor time, so it was mostly waiting for the disk (a virus scan of the new files is a guess). The website is ready first, so the page says it can't reach the bank's server. The second start took 15 seconds. [Getting started](../getting-started.md) now says to wait.
+- **Windows needs PowerShell 7 for `just`,** and the guide didn't say so. It does now.
 
 ## Tried and didn't work
 

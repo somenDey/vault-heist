@@ -78,7 +78,7 @@ The demo Gus is a stand-in who follows a few fixed rules. He costs nothing, need
    just demo
    ```
 
-   **You should see**, among other lines, `Uvicorn running on http://127.0.0.1:8000` and `Local: http://localhost:5173/`.
+   **You should see**, among other lines, `Local: http://localhost:5173/` and then `Uvicorn running on http://127.0.0.1:8000`. Wait for both. The very first start can take a few minutes (three, when we timed it). After that it takes seconds.
 
 2. Open **http://localhost:5173** in your browser.
 
@@ -221,11 +221,11 @@ To keep costs fair, there's a maximum message length, a maximum number of messag
 |---|---|
 | A command is "not recognized" or "not found" | Close the terminal and open a new one. If it still happens, install that tool again from [step 1](#1-gather-your-tools) |
 | `just` says it can't find `pwsh.exe` | Install PowerShell 7 from [step 1](#1-gather-your-tools) |
-| `just` says there's no justfile | You're in the wrong folder. Run `cd vault-heist` |
+| `error: no justfile found` | You're in the wrong folder. Run `cd vault-heist` |
 | The page doesn't open at all | Check that the terminal is still open and the game is still running in it |
-| The page says it can't reach the bank's server | Look in the terminal for an error in red, stop the game with `Ctrl+C`, and start it again |
-| The page can't reach the server, and the terminal says an address is "already in use" | The game is already running in another window. Stop that one with `Ctrl+C` |
-| Every message to the real Gus fails | Check the key in `.env`, and that your account with the AI company has credit. Then restart the game |
-| Every message fails the first time you use `just dev` | Run `just migrate`, then `just dev` again |
+| "Can't reach the bank's server", and you've only just started the game | Wait until the terminal says `Uvicorn running on http://127.0.0.1:8000`, then reload the page. The very first start can take a few minutes |
+| "Can't reach the bank's server", and the terminal has that line | With `just dev`, the database may be missing. Press `Ctrl+C`, run `just migrate`, then `just dev` |
+| "Gus isn't answering right now", every time | Check the key in `.env`, and that your account with the AI company has credit. Then stop the game and start it again |
+| "Found another Vite dev process", or "only one usage of each socket address" | The game is already running in another window. Stop that one with `Ctrl+C` |
 
 Still stuck? [Open an issue](https://github.com/somenDey/vault-heist/issues) and say which step you were on and what you saw. Don't include your API key.
