@@ -316,6 +316,20 @@ const PROPS: Record<number, ReactNode> = {
       <path d="M26 114c4-32 60-32 64 0z" fill="#ddd3f0" />
     </g>
   ),
+  // The doorman's sign
+  6: (
+    <g transform="translate(98 292) rotate(-4)">
+      <rect width="204" height="112" rx="14" fill="#e8364f" stroke={OUTLINE} strokeWidth="5" />
+      <g textAnchor="middle" className="prop-text" fontSize="40" fill="#fff">
+        <text x="102" y="50">
+          NO
+        </text>
+        <text x="102" y="94">
+          TRICKS
+        </text>
+      </g>
+    </g>
+  ),
   // A stack of notes
   5: (
     <g transform="translate(110 330)">

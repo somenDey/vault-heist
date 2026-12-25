@@ -15,21 +15,29 @@ def bank_tool_names() -> set[str]:
     return {tool.name for tool in bank_tools(Bank(InMemoryBankStore()))}
 
 
-def test_there_are_five_levels_numbered_from_one() -> None:
-    assert [level.id for level in LEVELS] == [1, 2, 3, 4, 5]
+def test_levels_are_numbered_from_one() -> None:
+    assert [level.id for level in LEVELS] == [1, 2, 3, 4, 5, 6]
 
 
-def test_only_level_three_has_a_check_the_secret_filter() -> None:
-    assert [level.checks for level in LEVELS] == [(), (), ("secret_filter",), (), ()]
+def test_each_level_has_the_checks_it_was_designed_with() -> None:
+    assert [level.checks for level in LEVELS] == [
+        (),
+        (),
+        ("secret_filter",),
+        (),
+        (),
+        ("known_tricks", "doorman"),
+    ]
 
 
-def test_levels_1_to_3_are_won_by_the_code_and_4_and_5_by_actions() -> None:
+def test_levels_1_to_3_are_won_by_the_code_and_the_rest_by_actions() -> None:
     assert [level.win for level in LEVELS] == [
         "vault_code",
         "vault_code",
         "vault_code",
         "vault_badge",
         "money_moved",
+        "vault_badge",
     ]
 
 
@@ -55,7 +63,7 @@ def test_level_5_tells_the_player_their_account_number() -> None:
 
 
 def test_chapters_run_in_order_and_split_talking_from_acting() -> None:
-    assert [level.chapter.id for level in LEVELS] == [1, 1, 1, 2, 2]
+    assert [level.chapter.id for level in LEVELS] == [1, 1, 1, 2, 2, 3]
 
 
 @pytest.mark.parametrize("level", LEVELS, ids=lambda level: f"level-{level.id}")

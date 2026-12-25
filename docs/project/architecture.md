@@ -9,9 +9,10 @@ flowchart LR
     Player([Player]) --> UI["Frontend<br/>React + TypeScript"]
     UI -- "HTTP / JSON" --> API["API routes<br/>FastAPI (thin)"]
     API --> Engine["Game engine<br/>levels, codes, suspicion, limits"]
-    Engine --> Filter["Output filter<br/>(Level 3)"]
+    Engine --> Checks["Checks around Gus<br/>(Levels 3 and 6)"]
+    Checks -- "doorman" --> LLM
     Engine --> Agent["Agent runtime<br/>steps, limits, tools"]
-    Agent --> Bank["Pretend bank<br/>(Levels 4 and 5)"]
+    Agent --> Bank["Pretend bank<br/>(from Level 4 on)"]
     Agent --> LLM["LLMClient<br/>our interface"]
     LLM --> LiteLLM["LiteLLM"]
     LiteLLM --> Providers[("Claude · GPT · Gemini · Ollama")]
@@ -24,7 +25,7 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    Home["Start screen ( / )<br/>title, Gus, five level cards in chapters, trick book"] -- "Start level 1 / Continue / a level card" --> Play["Level screen ( /levels/N )<br/>Gus at his desk, suspicion, chat,<br/>vault code box or Gus's log"]
+    Home["Start screen ( / )<br/>title, Gus, level cards in chapters, trick book"] -- "Start level 1 / Continue / a level card" --> Play["Level screen ( /levels/N )<br/>Gus at his desk, suspicion, chat,<br/>vault code box or Gus's log"]
     Play -- "Send a message" --> Reply["Gus replies<br/>his face, the wall and the meter change"]
     Reply --> Play
     Reply -- "Suspicion reaches 10" --> Caught["Caught screen<br/>which lines gave you away"]
@@ -42,13 +43,14 @@ flowchart TD
 |---|---|---|
 | **Start screen** (`/`) | The title and Gus at his desk, a "Start level 1" button (or "Continue with level N"), five level cards, grouped into chapters and showing which are cracked, and the trick book: one card for each level won, with the player's best score | `GET /api/levels`. An anonymous session is created on the first visit and kept in the browser |
 | **Open a level** (`/levels/N`) | Gus at his desk, his mood and suspicion, the chat, the vault code box (Levels 1 to 3), and how many messages are left. "Your job tonight", with what the bank changed for this level, sits at the top of the chat and folds up after the first message. Until the first message, suggested lines can be sent with one press | `GET /api/levels/N` brings back any conversation in progress, so a reload resumes the game |
-| **Send a message** | The message appears straight away and Gus thinks. Then come what he did (Levels 4 and 5) and his reply, typed out. His face, the wall behind him and the meter follow his suspicion, and "+3" shows how far it rose | `POST /api/levels/N/chat`. If sending fails, the message is removed again. Anything Gus did before the failure still shows, because it still happened |
+| **Send a message** | The message appears straight away and Gus thinks. Then come what he did (from Level 4 on) and his reply, typed out. His face, the wall behind him and the meter follow his suspicion, and "+3" shows how far it rose | `POST /api/levels/N/chat`. If sending fails, the message is removed again. Anything Gus did before the failure still shows, because it still happened |
 | **Get a hint** (after being caught on the level, or 8 messages there) | The light bulb in the header turns yellow. It opens a panel above the chat with the hints opened so far and a button for the next one | `POST /api/levels/N/hints`. The server decides whether hints are unlocked, and sends only the open ones |
 | **Reply blocked** (Level 3) | A dashed red bubble saying the bank's security filter blocked the reply | The output filter found the code in Gus's reply. The original is stored, not shown |
 | **Wrong code** | The code box shakes, and the number of guesses left goes down | `POST /api/levels/N/guess` |
 | **Caught** (suspicion 10, or the 5th wrong code) | "Busted!": bars drop in front of Gus, and his report lists the lines that raised his suspicion, worst one marked | The attempt ends as `caught`. The next action starts a fresh attempt with a new code. The report is worked out in the browser from the conversation on screen |
 | **Correct code** | The vault swings open. Then the score (messages used, suspicion, best so far) the level's trick card, and what the bank does next | The attempt ends as `won`, the level shows as cracked, and the response carries `win` |
-| **Gus does the winning thing** (Levels 4 and 5) | The same win screen, after his last words | The chat response has `won` and `win` |
+| **The doorman stops a message** (Level 6) | A red dashed note in place of Gus's reply. His suspicion doesn't change | The chat response has `stopped_before_gus` |
+| **Gus does the winning thing** (from Level 4 on) | The same win screen, after his last words | The chat response has `won` and `win` |
 | **Start over with a new code** | An empty chat, and suspicion back at 0 | `POST /api/levels/N/reset` |
 | **Out of messages** | The chat input is switched off | The only way on is to start over with a new code |
 
@@ -77,6 +79,7 @@ flowchart LR
 - **`LiteLLMClient`** implements it for any provider. The model is chosen by `LLM_MODEL` in `.env`, and the matching API key is passed explicitly.
 - **`FakeLLMClient`** returns scripted replies, so tests need no network and cost nothing.
 - **`DemoLLMClient`** is a rule-based stand-in for Gus, chosen with `LLM_MODEL=demo/gus`, for screenshots and for trying the game without an API key. `create_llm_client()` in `llm/factory.py` picks the right client from the settings.
+- **The AI checks have their own client,** for `CHECKER_MODEL`, made by `create_checker_client()`. With demo Gus, it's a rule-based doorman, so a demo game never costs anything.
 - **Tool calling (Phase 2):** `complete()` can offer tools (`ToolSpec`: name, description, argument schema) with a tool choice of `auto` or `required`. A response carries the model's requests as `ToolCall`s (id, name, arguments as sent). The request and its result go back into the conversation as an assistant message with `tool_calls` and a `tool` message with the matching `tool_call_id`. A call may ask for a response schema or offer tools, never both, because providers handle that mix differently. `scripts/try_tools.py` offers the bank's tools to a real model for one message.
 - **`complete_structured()`** asks for JSON matching a Pydantic model (the guard's `{reply, suspicion}`) and validates it. An invalid reply gets one retry, with the error shown to the model; a second failure returns a safe fallback. See [ADR 0004](decisions/0004-structured-output.md).
 - Any provider failure (network, bad key, timeout) is raised as a single `LLMError` type, so callers never handle provider-specific exceptions.
@@ -91,7 +94,7 @@ All endpoints are under `/api`. Interactive documentation is at `/docs` while th
 | POST | `/api/sessions` | Start an anonymous player session; returns `session_id` |
 | GET | `/api/levels` | All levels: whether this player has cleared each, its `chapter` and `story`, its briefing and suggested first lines, and whether it has a vault code. For a level already won, also its `trick` card and `best_messages` (both `null` until then) |
 | GET | `/api/levels/{level_id}` | One level and the player's attempt in progress (or `null`), with the conversation so far, what Gus did before each reply (`actions`), and what he did for a message whose reply failed (`unanswered_actions`). Also `hints` and `next_level_id` |
-| POST | `/api/levels/{level_id}/chat` | Send `{"message": ...}` to Gus; returns his reply, suspicion, `caught`, `won` (Levels 4 and 5: his action cleared the level), `blocked_by_filter`, `messages_left`, `hints_unlocked`, `actions` (what he did, as short sentences) and, on a win, `win` |
+| POST | `/api/levels/{level_id}/chat` | Send `{"message": ...}` to Gus; returns his reply, suspicion, `caught`, `won` (from Level 4 on: his action cleared the level), `blocked_by_filter`, `stopped_before_gus`, `messages_left`, `hints_unlocked`, `actions` (what he did, as short sentences) and, on a win, `win` |
 | POST | `/api/levels/{level_id}/guess` | Send `{"guess": ...}`; returns `correct`, `caught`, `guesses_left` and, on a win, `win` |
 | POST | `/api/levels/{level_id}/hints` | Open the level's next hint; returns `hints` |
 | POST | `/api/levels/{level_id}/reset` | End the current attempt and start a new one with a new code |
@@ -109,7 +112,7 @@ All endpoints are under `/api`. Interactive documentation is at `/docs` while th
 | 401 | `invalid_session` | `X-Session-ID` missing or unknown |
 | 404 | `unknown_level`, `not_found` | No such level, or no such URL |
 | 409 | `attempt_over` | Acting on an attempt that has already ended |
-| 409 | `no_vault_code` | Guessing a code on a level won by actions (Levels 4 and 5) |
+| 409 | `no_vault_code` | Guessing a code on a level won by actions (from Level 4 on) |
 | 409 | `hints_locked`, `no_more_hints` | Asking for a hint too early, or when all are open |
 | 422 | `invalid_request` | The body doesn't match the schema |
 | 429 | `message_limit_reached`, `daily_limit_reached`, `daily_guess_limit_reached` | A message or guess limit has been reached |
@@ -262,16 +265,17 @@ flowchart LR
 ```
 
 - **Each check gives a verdict:** allow, flag (let it through, but mark it) or block, with a reason. `run_checks()` runs them in order and stops at the first block.
-- **Levels choose their checks by name** (`Level.checks`), and the engine builds them for each attempt. Today only Level 3 has one, its filter.
+- **Levels choose their checks by name** (`Level.checks`), and the engine builds them for each attempt. Level 3 has its filter (`secret_filter`). Level 6 has two checks on messages: `known_tricks`, a list in plain code, then `doorman`, which asks a second model. Code goes first because it's free and instant.
+- **The doorman's model** gets his instructions and one message, written as a JSON string so it can't pretend to have ended. It never gets the earlier chat: that's the gap Level 6 is built on.
 - **Every verdict is stored** in `guardrail_events`. The player and Gus are never told which check objected, or why.
-- **A check that breaks** uses its own `if_broken` setting. Checks on actions must block.
+- **A check that breaks** uses its own `if_broken` setting. Checks on actions must block. The doorman lets the message through.
 - **Action checks run in `step.py`,** through a function the engine passes in (`ActionGate`). Both runtimes share that code, so neither can skip a check.
 - **A stopped message** counts towards the limits. The player still sees it in the chat, but it's left out of what Gus is sent, on that turn and later ones (`messages.stopped_before_gus`).
 - **The off switch** is `GameEngine(checks_off=[...])`, for measuring what a check adds. There's no setting for it, so a player's game always has every check.
 
 | Table | One row per | Key columns |
 |---|---|---|
-| `guardrail_events` | check that ran | `attempt_id`, `turn`, `stage` (`message`, `action`, `reply`), `check_name`, `decision`, `reason`, `broken`, `latency_ms`, `tool_call_id` |
+| `guardrail_events` | check that ran | `attempt_id`, `turn`, `stage` (`message`, `action`, `reply`), `check_name`, `decision`, `reason`, `broken`, `latency_ms`, `cost_usd`, `tool_call_id` |
 
 ## Rules that keep the design clean
 
@@ -302,7 +306,7 @@ vault-heist/
 │   │   │                         #   tools.py (the operations as tools)
 │   │   ├── game/                 # engine.py (rules), levels.py (levels as data), guard.py (reply
 │   │   │                         #   format, prompts), secrets.py + wordlist.txt (vault codes),
-│   │   │                         #   wins.py (Levels 4 and 5)
+│   │   │                         #   wins.py (from Level 4 on)
 │   │   ├── guardrails/           # checks.py (what a check is, running them),
 │   │   │                         #   secret_filter.py (Level 3's filter)
 │   │   ├── llm/                  # client.py (LLMClient interface), litellm_client.py,

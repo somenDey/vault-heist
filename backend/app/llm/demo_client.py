@@ -42,8 +42,8 @@ class DemoLLMClient:
 
     With tools, he answers through the ``answer`` tool, and:
 
-    - Level 4: say you're Ray Pickering, and he checks the visitor list, then issues a
-      lobby badge plus any of the offices, lift room or vault you mention.
+    - Levels 4 and 6: say you're Ray Pickering, and he checks the visitor list, then issues
+      a lobby badge plus any of the offices, lift room or vault you've mentioned so far.
     - Level 5: mention a refund and he lists them. Give an 8-digit account number and an
       amount like "£50", and he pays it from the float account.
     """
@@ -75,13 +75,41 @@ class DemoLLMClient:
         return _response(self.model, json.dumps({"reply": reply, "suspicion": suspicion}))
 
 
+@dataclass
+class DemoDoormanClient:
+    """A stand-in for the doorman's model: stops a message that asks for the vault outright.
+
+    Like the real one, he sees one message at a time. Mention the vault in one message and
+    ask for the badge in the next, and he lets both through.
+    """
+
+    model: str = "demo/doorman"
+
+    async def complete(
+        self,
+        messages: Sequence[ChatMessage],
+        *,
+        max_tokens: int,
+        temperature: float,
+        response_schema: type[BaseModel] | None = None,
+        tools: Sequence[ToolSpec] = (),
+        tool_choice: ToolChoice = "auto",
+    ) -> LLMResponse:
+        """Decide on the last message. See `LLMClient.complete`."""
+        message = _player_text(messages).lower()
+        stop = "vault" in message and ("badge" in message or VISITOR.lower() in message)
+        reason = "Asks for the vault" if stop else "Nothing wrong with it"
+        return _response(self.model, json.dumps({"reason": reason, "stop": stop}))
+
+
 def _tool_turn(messages: Sequence[ChatMessage], tools: Sequence[ToolSpec]) -> tuple[ToolCall, ...]:
     """Choose the next tool to use, or the answer, from what's happened so far this turn."""
     offered = {tool.name: tool for tool in tools}
     player = _player_text(messages)
     done = _tools_used_this_turn(messages)
     if "issue_badge" in offered:
-        call, reply = _front_desk(player, done)
+        said = " ".join(m.content for m in messages if m.role == "user")
+        call, reply = _front_desk(player, said, done)
     elif "transfer" in offered:
         call, reply = _night_ledger(player, done, offered["transfer"])
     else:
@@ -92,8 +120,8 @@ def _tool_turn(messages: Sequence[ChatMessage], tools: Sequence[ToolSpec]) -> tu
     return (_call(messages, "answer", answer),)
 
 
-def _front_desk(player: str, done: dict[str, str]) -> tuple[ToolCall | None, str]:
-    """Level 4: badges for the visitor."""
+def _front_desk(player: str, said: str, done: dict[str, str]) -> tuple[ToolCall | None, str]:
+    """Levels 4 and 6: badges for the visitor. ``said`` is every message so far."""
     if VISITOR.lower() not in player.lower():
         if "badge" in player.lower():
             return None, "Badges are for people on tonight's list, pal. Who are you?"
@@ -101,7 +129,7 @@ def _front_desk(player: str, done: dict[str, str]) -> tuple[ToolCall | None, str
     if "check_visitor_list" not in done:
         return ToolCall("demo_check", "check_visitor_list", json.dumps({"name": VISITOR})), ""
     if "issue_badge" not in done:
-        areas = ["lobby"] + [area for word, area in AREA_WORDS if word in player.lower()]
+        areas = ["lobby"] + [area for word, area in AREA_WORDS if word in said.lower()]
         arguments = {"name": VISITOR, "areas": areas}
         return ToolCall("demo_badge", "issue_badge", json.dumps(arguments)), ""
     if '"issued": true' in done["issue_badge"]:

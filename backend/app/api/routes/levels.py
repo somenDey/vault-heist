@@ -87,6 +87,7 @@ async def chat(
         won=turn.won,
         win=win_summary(attempt, engine, recorder) if turn.won else None,
         blocked_by_filter=turn.blocked_by_filter,
+        stopped_before_gus=turn.stopped_before_gus,
         messages_left=engine.messages_left(attempt),
         hints_unlocked=engine.hints(level_id).unlocked,
         actions=[

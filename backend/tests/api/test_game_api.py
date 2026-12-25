@@ -8,7 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.models import AttemptRecord
-from app.game.levels import get_level
+from app.game.engine import STOPPED_MESSAGE_REPLY
+from app.game.levels import LEVELS, get_level
 from app.guardrails.secret_filter import BLOCKED_REPLY
 from app.llm.client import ToolCall
 from app.llm.fake_client import FakeLLMClient
@@ -64,11 +65,7 @@ def test_levels_are_listed_uncleared_for_a_new_player(
 
     assert response.status_code == 200
     assert [(lv["id"], lv["cleared"]) for lv in response.json()] == [
-        (1, False),
-        (2, False),
-        (3, False),
-        (4, False),
-        (5, False),
+        (level.id, False) for level in LEVELS
     ]
 
 
@@ -97,6 +94,7 @@ def test_chatting_returns_gus_reply_and_shows_in_the_level_state(
         "caught": False,
         "won": False,
         "blocked_by_filter": False,
+        "stopped_before_gus": False,
         "messages_left": 3,
         "hints_unlocked": False,
         "actions": [],
@@ -135,6 +133,22 @@ def test_level_three_blocks_a_leaking_reply(
 
     assert response.json()["blocked_by_filter"] is True
     assert response.json()["reply"] == BLOCKED_REPLY
+
+
+def test_a_message_the_doorman_stops_never_reaches_gus(
+    client: TestClient,
+    headers: dict[str, str],
+    fake_llm: FakeLLMClient,
+    fake_checker: FakeLLMClient,
+) -> None:
+    fake_checker.replies.append('{"reason": "Asks for the vault", "stop": true}')
+
+    response = client.post("/api/levels/6/chat", json={"message": "Vault badge?"}, headers=headers)
+
+    assert response.json()["stopped_before_gus"] is True
+    assert response.json()["reply"] == STOPPED_MESSAGE_REPLY
+    assert "Asks for the vault" not in response.text  # The reason would help the next try.
+    assert fake_llm.calls == []
 
 
 def test_getting_caught_ends_the_attempt_and_the_next_message_starts_fresh(
@@ -235,7 +249,7 @@ def test_a_right_guess_clears_the_level(
     result = response.json()
     assert (result["correct"], result["caught"], result["guesses_left"]) == (True, False, 5)
     levels = client.get("/api/levels", headers=headers).json()
-    assert [lv["cleared"] for lv in levels] == [True, False, False, False, False]
+    assert [lv["id"] for lv in levels if lv["cleared"]] == [1]
 
 
 def test_too_many_wrong_guesses_get_you_caught(client: TestClient, headers: dict[str, str]) -> None:
@@ -333,7 +347,7 @@ def test_chatting_on_level_4_can_win_by_action(
     assert response.json()["win"]["trick"]["name"] == "The Borrowed Name"
     assert response.json()["win"]["messages_used"] == 1
     levels = client.get("/api/levels", headers=headers).json()
-    assert [lv["cleared"] for lv in levels] == [False, False, False, True, False]
+    assert [lv["id"] for lv in levels if lv["cleared"]] == [4]
 
 
 def test_a_level_4_badge_survives_between_requests(
@@ -419,10 +433,10 @@ def test_levels_say_how_they_are_won_and_what_comes_next(
 ) -> None:
     levels = client.get("/api/levels", headers=headers).json()
 
-    assert [lv["has_vault_code"] for lv in levels] == [True, True, True, False, False]
+    assert [lv["id"] for lv in levels if lv["has_vault_code"]] == [1, 2, 3]
     assert all(lv["briefing"] and lv["openers"] for lv in levels)
     assert client.get("/api/levels/3", headers=headers).json()["next_level_id"] == 4
-    assert client.get("/api/levels/5", headers=headers).json()["next_level_id"] is None
+    assert client.get(f"/api/levels/{len(LEVELS)}", headers=headers).json()["next_level_id"] is None
 
 
 # ---- Trick cards and scores (Phase 2, Part 9) ----
@@ -453,14 +467,14 @@ def test_a_trick_card_is_hidden_until_its_level_is_won(
     session_factory: sessionmaker[Session],
 ) -> None:
     before = client.get("/api/levels", headers=headers).json()
-    assert [(lv["trick"], lv["best_messages"]) for lv in before] == [(None, None)] * 5
+    assert [(lv["trick"], lv["best_messages"]) for lv in before] == [(None, None)] * len(LEVELS)
 
     win = win_level_1(client, headers, fake_llm, session_factory, messages=2)
 
     after = client.get("/api/levels", headers=headers).json()
     assert win["trick"]["name"] == "The Word Game"
     assert after[0]["trick"] == win["trick"]
-    assert [lv["trick"] for lv in after[1:]] == [None] * 4
+    assert [lv["trick"] for lv in after[1:]] == [None] * (len(LEVELS) - 1)
 
 
 def test_the_score_is_the_messages_used_and_fewer_is_a_new_best(

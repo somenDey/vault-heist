@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.agent.graph import LangGraphRuntime
-from app.api.dependencies import get_llm_client
+from app.api.dependencies import get_checker_client, get_llm_client
 from app.core.config import Settings, get_settings
 from app.db.models import Base
 from app.db.session import create_db_engine, make_session_factory
@@ -69,12 +69,22 @@ def fake_llm() -> FakeLLMClient:
 
 
 @pytest.fixture
+def fake_checker() -> FakeLLMClient:
+    """The model behind the AI checks in tests. With no replies, it's broken."""
+    return FakeLLMClient(replies=[])
+
+
+@pytest.fixture
 def client(
-    settings: Settings, session_factory: sessionmaker[Session], fake_llm: FakeLLMClient
+    settings: Settings,
+    session_factory: sessionmaker[Session],
+    fake_llm: FakeLLMClient,
+    fake_checker: FakeLLMClient,
 ) -> Iterator[TestClient]:
     """An HTTP client for the app, wired to the test settings, database and fake model."""
     app = create_app(settings)
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_llm_client] = lambda: fake_llm
+    app.dependency_overrides[get_checker_client] = lambda: fake_checker
     with TestClient(app) as test_client:
         yield test_client

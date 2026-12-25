@@ -50,6 +50,7 @@ function turn(overrides: Partial<ChatResponse> = {}): ChatResponse {
     won: false,
     win: null,
     blocked_by_filter: false,
+    stopped_before_gus: false,
     messages_left: 29,
     hints_unlocked: false,
     actions: [],
