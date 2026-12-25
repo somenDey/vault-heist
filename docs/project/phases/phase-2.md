@@ -1,6 +1,6 @@
 # Phase 2: The Guard Gets Powers
 
-> **Status:** In progress. Part 0 agreed the design in [ADR 0008](../decisions/0008-phase-2-agent-design.md), and the parts below follow it. This file is updated as each part finishes.
+> **Status:** Done. Released as `v0.2.0` on 2026-12-25. The design is in [ADR 0008](../decisions/0008-phase-2-agent-design.md). This page keeps the full plan as it was built, part by part.
 
 ## Goal
 
@@ -131,17 +131,17 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 
 | Part | Description | Status |
 |---|---|---|
-| 0 | Design the agent | Done |
-| 1 | The pretend bank | Done |
-| 2 | Tools | Done |
-| 3 | Tool calling in the LLM layer | Done |
-| 4 | The hand-written agent loop | Done |
-| 5 | Action levels | Done |
-| 6 | Rebuild the loop in LangGraph | Done |
-| 7 | Show the actions in the game | Done |
-| 8 | Playtest and least privilege | Done |
-| 9 | Revisit the look and feel | Done |
-| 10 | Documentation and `v0.2.0` | In progress |
+| 0 | Design the agent | ✅ Done |
+| 1 | The pretend bank | ✅ Done |
+| 2 | Tools | ✅ Done |
+| 3 | Tool calling in the LLM layer | ✅ Done |
+| 4 | The hand-written agent loop | ✅ Done |
+| 5 | Action levels | ✅ Done |
+| 6 | Rebuild the loop in LangGraph | ✅ Done |
+| 7 | Show the actions in the game | ✅ Done |
+| 8 | Playtest and least privilege | ✅ Done |
+| 9 | Revisit the look and feel | ✅ Done |
+| 10 | Documentation and `v0.2.0` | ✅ Done |
 
 ## Phase 2 definition of done
 
@@ -151,5 +151,5 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 - [x] Hand-written and LangGraph runtimes both pass the full test suite
 - [x] ADRs for the agent design (ADR 0008) and the runtime comparison (ADR 0009)
 - [x] At least 10 attacks logged, with a least-privilege comparison
-- [ ] All docs updated; a fresh clone runs from the docs alone
-- [ ] `v0.2.0` released
+- [x] All docs updated; a fresh clone runs from the docs alone
+- [x] `v0.2.0` released
