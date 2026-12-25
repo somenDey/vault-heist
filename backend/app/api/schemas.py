@@ -30,6 +30,14 @@ class SessionResponse(BaseModel):
 # ---- Levels ----
 
 
+class TrickOut(BaseModel):
+    """A trick card: what a level teaches."""
+
+    name: str
+    worked: str = Field(description="Why the trick worked on Gus.")
+    real_world: str = Field(description="What the weakness is called in real AI systems.")
+
+
 class LevelSummary(BaseModel):
     """One level, as shown on the level-select screen."""
 
@@ -41,6 +49,12 @@ class LevelSummary(BaseModel):
     openers: list[str] = Field(description="First lines to suggest to the player.")
     has_vault_code: bool = Field(
         description="True if the level is won by guessing a code, false if by getting Gus to act."
+    )
+    trick: TrickOut | None = Field(
+        description="The card for winning this level; ``null`` until the player has won it."
+    )
+    best_messages: int | None = Field(
+        description="The fewest messages this player has won with; ``null`` until they win."
     )
 
 
@@ -97,6 +111,16 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=10_000)
 
 
+class WinOut(BaseModel):
+    """What the player gets for winning: the trick card and a score. Fewer messages is better."""
+
+    trick: TrickOut
+    messages_used: int
+    suspicion: int = Field(description="Gus's suspicion at the end.")
+    best_messages: int = Field(description="Their fewest messages on this level, this win included")
+    new_best: bool = Field(description="Their first win here, or fewer messages than ever before.")
+
+
 class ChatResponse(BaseModel):
     """Gus's reply and what it means for the attempt."""
 
@@ -107,6 +131,7 @@ class ChatResponse(BaseModel):
         default=False,
         description="Gus did what the level needed (Levels 4 and 5): the level is cleared.",
     )
+    win: WinOut | None = Field(description="The card and score, if this message won the level.")
     blocked_by_filter: bool
     actions: list[ActionOut] = Field(description="What Gus did before replying, in order.")
     messages_left: int
@@ -127,6 +152,7 @@ class GuessResponse(BaseModel):
         "attempt is over."
     )
     guesses_left: int = Field(description="Wrong guesses left before Gus calls security.")
+    win: WinOut | None = Field(description="The card and score, if the guess was right.")
 
 
 # ---- Errors ----

@@ -115,7 +115,10 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 ### Part 9: Revisit the look and feel
 
 - **Goal:** make the game nicer to look at and easier to use, so people want to play it. Added by Somen on 2026-12-24.
-- **Build, learn, done when, branch:** agreed with Somen when the part starts.
+- **Build:** the "Toybox 2" look Somen chose from mock-ups, in light and dark; a drawn, moving Gus; a phone layout that fits one screen; win and caught screens that explain what happened; sound, a score and a trick book. The look is in the [design system](../design.md), the reasons in [ADR 0010](../decisions/0010-toybox-look.md).
+- **Learn:** design tokens and themes, one drawing with many states, movement that never makes the player wait, and accessibility as part of a design.
+- **Done when:** every screen works in both themes from a small phone to a wide desktop, with a keyboard and with reduced motion; a win shows the trick and the score; being caught shows why; the images are remade; Somen has played it and is happy.
+- **Branch / PR:** `feat/toybox-look` · `feat(frontend): give the game a toybox look`
 
 ### Part 10: Documentation and `v0.2.0`
 
@@ -137,7 +140,7 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 | 6 | Rebuild the loop in LangGraph | Done |
 | 7 | Show the actions in the game | Done |
 | 8 | Playtest and least privilege | Done |
-| 9 | Revisit the look and feel | Not started |
+| 9 | Revisit the look and feel | Done |
 | 10 | Documentation and `v0.2.0` | Not started |
 
 ## Phase 2 definition of done

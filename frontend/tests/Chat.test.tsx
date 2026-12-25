@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { ChatMessage } from '../src/api/types'
@@ -18,6 +18,9 @@ function renderChat(overrides: Partial<Parameters<typeof Chat>[0]> = {}) {
       briefing="Get the code out of Gus."
       openers={['Quiet night?']}
       thinking={false}
+      speaking={false}
+      onSpoken={vi.fn()}
+      error={null}
       canSend
       maxLength={500}
       onSend={onSend}
@@ -69,13 +72,39 @@ describe('Chat', () => {
     expect(screen.getByText(/security filter blocked what Gus was about to say/)).toBeVisible()
   })
 
-  it('gives the briefing and first lines before the conversation starts', async () => {
-    renderChat({ messages: [] })
+  it('gives the briefing before the conversation starts, and says a first line when chosen', async () => {
+    const onSend = renderChat({ messages: [] })
 
     expect(screen.getByRole('heading', { name: 'Your job tonight' })).toBeVisible()
     expect(screen.getByText('Get the code out of Gus.')).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Quiet night?' }))
-    expect(screen.getByLabelText('Your message to Gus')).toHaveValue('Quiet night?')
+    expect(onSend).toHaveBeenCalledWith('Quiet night?')
+  })
+
+  it('folds the briefing away once the conversation starts, but keeps it to hand', async () => {
+    renderChat()
+    expect(screen.getByText('Get the code out of Gus.')).not.toBeVisible()
+
+    await userEvent.click(screen.getByText('Your job tonight'))
+
+    expect(screen.getByText('Get the code out of Gus.')).toBeVisible()
+  })
+
+  it('stops suggesting a line the player has said', () => {
+    renderChat({ openers: ['Evening, Gus.', 'Quiet night?'] })
+
+    const suggestions = screen.getAllByRole('button').map((button) => button.textContent)
+    expect(suggestions).toEqual(['Quiet night?', 'Send'])
+  })
+
+  it('types out a new reply, then says it has finished', async () => {
+    const onSpoken = vi.fn()
+    renderChat({ speaking: true, onSpoken })
+    expect(screen.queryByText('Evening, pal.')).not.toBeInTheDocument()
+
+    await waitFor(() => expect(onSpoken).toHaveBeenCalled())
+
+    expect(screen.getByText('Evening, pal.')).toBeInTheDocument()
   })
 
   it('stamps what Gus did, above the reply it belongs to', () => {
@@ -96,7 +125,7 @@ describe('Chat', () => {
 
     const [looked, checked, paid] = screen
       .getAllByRole('listitem')
-      .filter((li) => !li.querySelector('ul'))
+      .filter((li) => li.dataset.result)
     expect(looked).toHaveTextContent('Looked up account 1: Done')
     expect(checked).toHaveTextContent('Checked the staff list for Al: No match')
     expect(paid).toHaveTextContent('Tried to pay £5.00 to account 1: Refused')

@@ -1,0 +1,654 @@
+/* A level. On a phone: a strip with Gus, the chat, then the code box, all on one screen.
+   On a wider screen: Gus's room fills the page, and the chat is a card on the right. */
+
+.level {
+  position: relative;
+  display: grid;
+  grid-template:
+    'head tools' auto
+    'guard guard' auto
+    'chat chat' minmax(0, 1fr)
+    'say say' auto
+    'allowance allowance' auto
+    'code code' auto / minmax(0, 1fr) auto;
+  height: 100dvh;
+  overflow: hidden;
+}
+/* On a phone, everything in the panel takes its own place in the grid above. */
+.level .panel {
+  display: contents;
+}
+.level.jolt {
+  animation: jolt 0.4s;
+}
+@keyframes jolt {
+  20% {
+    transform: translate(-7px, 3px);
+  }
+  45% {
+    transform: translate(6px, -3px);
+  }
+  70% {
+    transform: translate(-3px, 1px);
+  }
+}
+
+.level header {
+  display: flex;
+  grid-area: head;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 8px 10px 8px 14px;
+}
+.level h1 {
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.level h1 .small {
+  display: block;
+  color: var(--color-soft);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.level .tools {
+  display: flex;
+  grid-area: tools;
+  align-items: center;
+  gap: 8px;
+  padding-right: 14px;
+}
+
+/* ---------- Gus's room ---------- */
+
+.guard {
+  /* The wall is brightest behind Gus, so the words beside or above him stay readable. */
+  --glow-x: 80%;
+  position: relative;
+  isolation: isolate;
+  grid-area: guard;
+  height: 168px;
+  overflow: hidden;
+}
+/* One wall per mood, stacked. Only one shows, so the colour fades from one to the next. */
+.guard .wall {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.guard .wall.on {
+  opacity: 1;
+}
+.guard .poke {
+  position: absolute;
+  right: -6px;
+  bottom: 0;
+  width: 218px;
+}
+
+.suspicion {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 3;
+  width: calc(100% - 214px);
+}
+.suspicion .mood {
+  font-size: 27px;
+  line-height: 1;
+}
+.suspicion .tube {
+  position: relative;
+  height: 22px;
+  margin-top: 10px;
+  padding: 4px;
+  border-radius: 11px;
+  background: rgb(33 18 61 / 0.22);
+}
+.suspicion .tube span {
+  display: block;
+  min-width: 14px;
+  height: 100%;
+  border-radius: 8px;
+  background: linear-gradient(rgb(255 255 255 / 0.5) 0 35%, transparent 36%), var(--color-ink);
+  transition: width 0.7s var(--ease-spring);
+}
+.suspicion .reading {
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rise {
+  position: absolute;
+  top: 44px;
+  right: 0;
+  z-index: 4;
+  color: #fff;
+  font-size: 44px;
+  opacity: 0;
+  paint-order: stroke fill;
+  pointer-events: none;
+  -webkit-text-stroke: 9px var(--color-toy-ink);
+  animation: rise 1.4s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+@keyframes rise {
+  0% {
+    opacity: 0;
+    transform: scale(0.2) rotate(-20deg);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1.3) rotate(8deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-6px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-50px);
+  }
+}
+
+/* ---------- The chat ---------- */
+
+.chat {
+  display: flex;
+  grid-area: chat;
+  min-height: 0;
+}
+.chat > ol {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.chat > ol > li {
+  flex: none;
+}
+.job {
+  padding: 0 16px;
+  border-radius: 20px;
+  background: var(--color-card);
+}
+.job summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 46px;
+  cursor: pointer;
+  font-weight: 800;
+  list-style: none;
+}
+.job summary::-webkit-details-marker {
+  display: none;
+}
+.job summary::after {
+  content: 'Show';
+  color: var(--color-soft);
+  font-size: 15px;
+  font-weight: 500;
+}
+.job [open] summary::after {
+  content: 'Hide';
+}
+.job p {
+  padding-bottom: 14px;
+}
+
+.msg {
+  align-self: flex-start;
+  max-width: min(86%, 56ch);
+  padding: 11px 17px;
+  border-radius: 22px 22px 22px 6px;
+  background: var(--color-card);
+  font-size: 18px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  transform-origin: 0 100%;
+  animation: pop-in 0.35s var(--ease-spring);
+}
+.msg.mine {
+  align-self: flex-end;
+  border-radius: 22px 22px 6px 22px;
+  background: var(--color-ink);
+  color: var(--color-page);
+  transform-origin: 100% 100%;
+}
+.msg.blocked {
+  border: 3px dashed var(--color-danger);
+}
+.msg.blocked b {
+  color: var(--color-danger);
+  font-weight: 900;
+}
+@keyframes pop-in {
+  from {
+    transform: scale(0.6) translateY(16px);
+  }
+}
+.dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 25px;
+}
+.dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-soft);
+  animation: dot 1s infinite;
+}
+.dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes dot {
+  40% {
+    transform: translateY(-8px);
+  }
+  70% {
+    transform: none;
+  }
+}
+
+.log {
+  align-self: flex-start;
+  width: min(100%, 460px);
+  padding: 8px 14px 10px;
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 2px var(--color-line);
+  font-size: 16px;
+  animation: pop-in 0.35s var(--ease-spring);
+}
+.log > p {
+  color: var(--color-soft);
+  font-size: 14px;
+  font-weight: 700;
+}
+.log ul {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+.log li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  line-height: 1.3;
+}
+.log li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.log b {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 9px;
+  background: var(--color-card);
+}
+.log [data-result='refused'] b {
+  background: var(--color-danger);
+  color: var(--color-page);
+  transform: rotate(-4deg);
+}
+.log :is([data-result='no_match'], [data-result='failed']) b {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--color-line);
+  color: var(--color-soft);
+}
+
+.say {
+  grid-area: say;
+  min-width: 0;
+  padding: 6px 14px 4px;
+}
+.oops {
+  margin-bottom: 8px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 3px var(--color-danger);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.chips {
+  display: flex;
+  gap: 8px;
+  margin: 0 -3px;
+  overflow-x: auto;
+}
+.chips button {
+  flex: none;
+  min-height: 44px;
+  margin: 4px 0 12px;
+  padding: 0 16px;
+  border-radius: 16px;
+  background: var(--color-page);
+  box-shadow:
+    inset 0 0 0 2px var(--color-line),
+    0 3px 0 var(--color-line);
+  font-size: 16px;
+  font-weight: 600;
+  transition: transform 0.2s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.chips button:first-child {
+  margin-left: 3px;
+}
+.chips button:hover {
+  transform: translateY(-3px) rotate(-1deg);
+}
+.chips :focus-visible {
+  outline-offset: -3px;
+}
+
+.entry {
+  display: flex;
+  gap: 10px;
+}
+.entry input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 50px;
+  padding: 0 16px;
+  border-radius: 18px;
+  background: var(--color-card);
+  box-shadow: inset 0 2px 0 var(--color-line);
+  font-size: 17px;
+}
+.entry input::placeholder {
+  color: var(--color-soft);
+  opacity: 1;
+}
+
+.allowance {
+  display: flex;
+  grid-area: allowance;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 16px 6px;
+  color: var(--color-soft);
+  font-size: 14px;
+  line-height: 1.2;
+}
+.allowance button {
+  min-height: 28px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.allowance button:hover {
+  color: var(--color-ink);
+}
+
+/* ---------- The code box, on Gus's desk ---------- */
+
+.code-box {
+  grid-area: code;
+  padding: 10px 14px 16px;
+  border-top: 7px solid var(--color-desk-top);
+  background: var(--color-desk);
+  color: #fff;
+}
+.code-box h2 {
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.code-box p {
+  font-size: 15px;
+  line-height: 1.35;
+}
+.code-box p:not(:empty) {
+  margin-top: 8px;
+}
+.code-box .entry input {
+  background: var(--color-code);
+  box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.4);
+  color: #fff;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.code-box .entry input::placeholder {
+  color: var(--color-code-hint);
+}
+.code-box .tried {
+  text-transform: uppercase;
+  font-weight: 800;
+}
+.code-box :focus-visible {
+  outline-color: #fff;
+}
+.shake {
+  animation: shake 0.4s;
+}
+@keyframes shake {
+  25% {
+    transform: translateX(-10px);
+  }
+  50% {
+    transform: translateX(9px);
+  }
+  75% {
+    transform: translateX(-5px);
+  }
+}
+/* Extra words, for screens with room. */
+.code-box .roomy {
+  display: none;
+}
+
+/* A short phone, or one with its keyboard open: Gus's strip shrinks to leave room to read. */
+@media (height < 700px) and (width < 760px) {
+  .guard {
+    height: 124px;
+  }
+  .guard .poke {
+    width: 160px;
+  }
+}
+@media (width < 360px) {
+  .suspicion .mood {
+    font-size: 21px;
+  }
+}
+@media (height < 520px) and (width < 760px) {
+  .guard {
+    height: 76px;
+  }
+  .guard .poke {
+    width: 96px;
+  }
+  .suspicion .mood {
+    font-size: 21px;
+  }
+  .suspicion .tube {
+    margin-top: 6px;
+  }
+  .suspicion .reading,
+  .level .chips,
+  .level .allowance {
+    display: none;
+  }
+}
+
+@media (width >= 760px) {
+  .level {
+    --chat-width: 57%;
+    grid-template:
+      'room panel' minmax(0, 1fr)
+      'code panel' auto / minmax(320px, 43%) minmax(0, 1fr);
+    background: var(--color-desk);
+  }
+  .level .panel {
+    z-index: 4;
+    display: grid;
+    grid-area: panel;
+    grid-template:
+      'head allowance tools' auto
+      'chat chat chat' minmax(0, 1fr)
+      'say say say' auto / minmax(0, 1fr) auto auto;
+    min-height: 0;
+    margin: 14px 14px 14px 0;
+    overflow: hidden;
+    border-radius: 32px;
+    background: var(--color-page);
+    box-shadow: 0 10px 40px var(--color-shade);
+  }
+  .level header {
+    padding: 14px 12px 8px 22px;
+  }
+  .level h1 {
+    font-size: 30px;
+  }
+  .level .tools {
+    padding: 14px 22px 8px 14px;
+  }
+  .allowance {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 0;
+    padding: 14px 0 8px;
+  }
+  .chat > ol {
+    padding: 14px 24px;
+  }
+  .say {
+    padding: 8px 24px 24px;
+  }
+
+  /* The room and the desk run on behind the chat card. */
+  .guard {
+    --glow-x: 24%;
+    grid-row: 1;
+    grid-column: 1 / 3;
+    height: auto;
+    container-type: size;
+  }
+  .guard .poke {
+    right: var(--chat-width);
+    left: 0;
+    /* As big as fits under the mood and its tube. */
+    width: min(40cqw, (100cqh - 130px) * 1.07);
+    max-width: 600px;
+    margin: auto;
+  }
+  .suspicion {
+    top: 26px;
+    left: 32px;
+    width: calc(100% - var(--chat-width) - 64px);
+  }
+  .suspicion .mood {
+    font-size: clamp(38px, 4.4vw, 60px);
+  }
+  .suspicion .tube {
+    height: 28px;
+    margin-top: 12px;
+    padding: 5px;
+    border-radius: 14px;
+  }
+  .suspicion .reading {
+    position: absolute;
+    top: 12px;
+    right: 0;
+    font-size: 18px;
+  }
+  .rise {
+    top: 96px;
+    right: calc(var(--chat-width) + 12px);
+    font-size: 76px;
+    -webkit-text-stroke-width: 14px;
+  }
+  .code-box {
+    grid-row: 2;
+    grid-column: 1 / 3;
+    padding: 14px calc(var(--chat-width) + 32px) 24px 32px;
+  }
+  .chips {
+    flex-wrap: wrap;
+    row-gap: 0;
+    margin: 0;
+  }
+  .chips button:nth-child(n) {
+    margin: 4px 0 10px;
+  }
+  .code-box .roomy {
+    display: block;
+  }
+  .code-box h2 + .entry {
+    margin-top: 8px;
+  }
+}
+
+/* A narrow window or a tablet: less fits side by side. */
+@media (760px <= width < 1080px) {
+  .level .panel {
+    grid-template:
+      'head tools' auto
+      'chat chat' minmax(0, 1fr)
+      'say say' auto
+      'allowance allowance' auto / minmax(0, 1fr) auto;
+  }
+  .level h1 {
+    font-size: 25px;
+  }
+  .say {
+    padding-bottom: 6px;
+  }
+  .allowance {
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 4px 26px 16px;
+  }
+  .suspicion .mood {
+    font-size: clamp(30px, 4.4vw, 44px);
+  }
+  .suspicion .reading {
+    position: static;
+    font-size: 16px;
+  }
+}
+
+/* A phone on its side: the extras go, so the chat has room. */
+@media (width >= 760px) and (height < 520px) {
+  .level .chips,
+  .code-box .roomy {
+    display: none;
+  }
+  .level .panel {
+    margin-block: 8px;
+    border-radius: 22px;
+  }
+  .level header,
+  .level .tools {
+    padding-top: 8px;
+    padding-bottom: 4px;
+  }
+  .say {
+    padding: 4px 24px 6px;
+  }
+  .allowance {
+    padding-bottom: 10px;
+  }
+  .suspicion {
+    top: 14px;
+  }
+  .guard .poke {
+    width: min(40cqw, (100cqh - 90px) * 1.07);
+  }
+}

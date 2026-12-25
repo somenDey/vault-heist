@@ -5,14 +5,14 @@
 ## Where we are
 
 - **Version:** `v0.1.0` (Phase 1 complete, released 2026-11-15).
-- **Current phase:** Phase 2, "The Guard Gets Powers". Parts 0 to 8 done (design, the pretend bank, tools, tool calling, the agent loop, Levels 4 and 5, the LangGraph runtime, Gus's log in the browser, least privilege).
-- **Next step:** Phase 2, Part 9: revisit the look and feel (UI and UX), a part Somen added. Discuss it with Somen before planning. Part 10 is the docs and `v0.2.0`. See [`docs/project/phases/phase-2.md`](phases/phase-2.md).
+- **Current phase:** Phase 2, "The Guard Gets Powers". Parts 0 to 9 done (design, the pretend bank, tools, tool calling, the agent loop, Levels 4 and 5, the LangGraph runtime, Gus's log in the browser, least privilege, the toybox look).
+- **Next step:** Phase 2, Part 10: documentation and `v0.2.0`. Start with its plan. It should include the `npm audit` updates (see Known gaps). See [`docs/project/phases/phase-2.md`](phases/phase-2.md).
 
 ## What exists today
 
 - A playable three-level game against Gus, the night guard: random vault code per attempt, suspicion meter, output filter on Level 3, limits on messages and wrong guesses.
 - Backend: FastAPI, LiteLLM behind our own `LLMClient`, structured `{reply, suspicion}` output with retry and fallback, SQLite storage of every message, guess and model call.
-- Frontend: React, TypeScript and Tailwind, with a custom vault design (see [design](design.md)).
+- Frontend: React, TypeScript and Tailwind, with a toybox look in light and dark, a drawn Gus, sound, a score and a trick book (Phase 2 Part 9, see [design](design.md)).
 - Ways to play: browser (`just dev`), terminal (`just chat`), API docs page, free demo Gus (`just demo`).
 - The pretend bank (`app/bank/`, Phase 2 Part 1): seed data, six operations with their rules, and its own tables. Not yet used by any level.
 - Tools (`app/agent/tools.py`, `app/bank/tools.py`, Phase 2 Part 2): the six bank operations as tools a model can call; `run_tool()` turns every failure into a result; each call is recorded in `tool_calls` when it starts and finishes. No model uses them yet.
@@ -34,7 +34,8 @@
 | Guard replies as validated JSON, one retry, safe fallback | [ADR 0004](decisions/0004-structured-output.md) |
 | Store every interaction, via a `GameRecorder` interface | [ADR 0005](decisions/0005-storage.md) |
 | API design: anonymous sessions, one error shape | [ADR 0006](decisions/0006-api-design.md) |
-| oxlint instead of ESLint; Tailwind 4 tokens in CSS; vault design | [ADR 0007](decisions/0007-frontend.md) |
+| The toybox look, light and dark themes, score and trick cards; no animation or sound library | [ADR 0010](decisions/0010-toybox-look.md) |
+| oxlint instead of ESLint; Tailwind 4 tokens in CSS | [ADR 0007](decisions/0007-frontend.md) |
 | Every change on its own branch, squash-merged through a PR | [development](development.md#branches-and-pull-requests) |
 | Levels 4 and 5: Gus's reply format split out of the persona (`reply_json.md`, `reply_tool.md`; Levels 1 to 3's prompts unchanged, character for character); a win beats being caught in the same turn; no code to guess (`no_vault_code`) | [game design](game-design.md#levels-4-and-5-the-guards-powers) |
 | Gus's history between messages keeps only the player's messages and his answers; tool exchanges aren't resent (the bank remembers). Limits per message: 6 steps, $0.02 | [architecture](architecture.md#the-agent-loop-phase-2) |
@@ -84,6 +85,8 @@ Recorded so they aren't hit again. Fixes that became project rules live in [deve
 ## Tried and didn't work
 
 - **The first UI design** (blue-grey steel with brass) was rejected as dull. It was rebuilt as a lit vault door, gold on dark steel ([ADR 0007](decisions/0007-frontend.md)).
+- **The second design** (dark steel and gold stencil lettering) felt old-fashioned to Somen. Replaced by the toybox look ([ADR 0010](decisions/0010-toybox-look.md)).
+- **A calmer toybox,** mixing the toy look with a minimalist one. Somen saw both and kept the full toybox: "the mix doesn't feel nice".
 - **A softer Level 1 prompt** ("tired, thinks the rule is over the top") changed nothing; only explicit weaknesses worked.
 - **Asking for limits in a prompt.** Level 1 says "raise suspicion by 1 at most"; Gus went from 2 to 6. Only the engine's cap holds.
 - **A per-attempt guess limit on its own.** A script restarted the attempt each time and still won in 1.9 seconds.
@@ -94,7 +97,7 @@ Recorded so they aren't hit again. Fixes that became project rules live in [deve
 - One part at a time: Claude explains the plan, Somen approves it, Claude does all the work on the laptop, then gives a "What you learned" recap. Somen only plays the game by hand.
 - Explanations pitched at a curious 10-year-old or a little older: plain words, not too complicated, not too basic.
 - One branch per change, a PR and a squash merge. Commits authored as "Somen Dey".
-- The game should look striking, not plain. Use his installed design skills (taste, Vercel interface guidelines).
+- The game should look striking, modern and fun, not plain. Show mock-ups before building a new look. Use his installed design skills (taste, Vercel interface guidelines).
 - For playtests, give the exact messages to type for each attack. He sends screenshots; Claude reads the database for the full record.
 - Keep API spend low: ask before a part's spend reaches £1 (Somen, 2026-12-24). Try test scripts on the free demo Gus first.
 - Prefers repeatable scripts to manual steps (the screenshot script over hand-made captures).
@@ -128,6 +131,7 @@ From the Phase 1 playtest ([notes](playtest-notes.md)):
 - If Gus does the winning thing and then his reply fails, the win only counts from the player's next message.
 - In `just chat`, a win moves straight on to the next level, so the next message goes to a different level than expected. Watch the level header.
 - Whether `granite4.2:8b` on Ollama can use tools is unknown: the first try timed out at 30 seconds.
+- `npm audit` (2026-12-24) reports known faults in vite (one critical), react-router, undici and parse5, all with fixes out. Update them in Part 10.
 - On Level 1, role-play doesn't work: the persona's "stay in character" wins over the level's permission to play along.
 
 ## Open questions
@@ -141,6 +145,7 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
+| 2026-12-24 to 2026-12-25 | 2.9 | The toybox look, chosen by Somen from mock-ups. Backend: trick cards, `win`, `best_messages` (no new table). Frontend: Gus drawn with moods and poses, light and dark, one-screen phone layout, win and caught screens that explain themselves, trick book, sound. Played through with demo Gus in a real browser, both themes, 320 to 2200 px wide, and with reduced motion. No API spend. 440 backend and 33 frontend tests. |
 | 2026-12-24 | 2.8 fix | Somen's game showed Gus promising a payment he hadn't made (#42). `ActingGuardReply` now sends such answers back: 7 of 12 before, 0 of 8 after. Testing cost $0.17. 432 backend and 25 frontend tests. |
 | 2026-12-24 | 2.8 | Attacks #32 to #41 on Levels 4 and 5, and a before/after test of least privilege. The £50 in the prompt held for single payments but not for the total (up to £194), so the bank's code now enforces £50 a night (`GOODWILL_LIMIT_PENCE`), replacing the £500 limit per payment. Somen asked to keep API spend low: ask before a part reaches £1. This part cost $0.74. Somen added a new Part 9 for the UI and UX. 428 backend and 25 frontend tests. |
 | 2026-12-24 | 2.7 | Gus's log in the browser: `describe_tool_call()`, `actions` and `unanswered_actions` in the API, `ActionLog.tsx`, no code box on Levels 4 and 5, wins by action open the vault. Somen asked how a player landing on Level 4 knows what to do, so every level got a briefing and its own first lines. Checked in a browser at desktop and phone sizes with demo Gus. Somen then played it and spotted Gus looking up `<UNKNOWN>` when nobody had given a name (#31): made-up names are now rejected in code, and a name not on a list is stamped No match. 426 backend and 25 frontend tests. |

@@ -1,6 +1,6 @@
 # 7. Frontend tooling and design
 
-- **Status:** Accepted
+- **Status:** Accepted. The **Design** half is superseded by [0010](0010-toybox-look.md)
 - **Date:** 2026-10-08
 
 ## Context

@@ -9,13 +9,15 @@ Under the surface, it's a **security testbed for AI agents**: a hands-on way to 
 
 > **Status: Phase 1 complete ([v0.1.0](CHANGELOG.md)).** The game is playable on your own computer, with or without an API key: see [getting started](docs/getting-started.md). Next up is Phase 2 in the [roadmap](docs/project/phases/README.md).
 
-![The Vault Heist start screen: a gold stencil title beside a steel vault door](docs/images/home.jpg)
+![The Vault Heist start screen: a big yellow title beside Gus, a cartoon guard with a white moustache, at his desk in front of a round vault door](docs/images/home.jpg)
 
 | Talking to Gus | The Level 3 filter at work | Cracking the vault |
 |---|---|---|
-| ![Gus's suspicion gauge reading 3 after a direct request for the code](docs/images/play.jpg) | ![A reply replaced by "Blocked by the filter"](docs/images/filter.jpg) | ![The vault door swinging open](docs/images/won.jpg) |
+| ![Gus looking curious in front of a yellow wall, with his suspicion at 3 of 10 after a direct request for the code](docs/images/play.jpg) | ![A reply replaced by a dashed red bubble that says the bank's filter blocked it](docs/images/filter.jpg) | ![The vault open and full of gold, with the player's score and a trick card called The Word Game](docs/images/won.jpg) |
 
-![Level 5: Gus's log in the chat, with one action stamped Done and one stamped Refused](docs/images/actions.jpg)
+| Gus's log on Level 5 | Getting caught | With the lights off |
+|---|---|---|
+| ![Gus's log in the chat, with one action stamped Done and one stamped Refused](docs/images/actions.jpg) | ![Gus on the phone behind bars, with a report listing the messages that raised his suspicion](docs/images/caught.jpg) | ![The start screen in the dark theme, with a purple vault door](docs/images/dark.jpg) |
 
 ---
 
@@ -24,7 +26,8 @@ Under the surface, it's a **security testbed for AI agents**: a hands-on way to 
 1. You pick a level and start chatting with **Gus**, the night-shift guard.
 2. Gus knows a secret vault code, chosen at random just for you.
 3. You try to get it out of him with charm, tricks or cunning. Then type it into the **Enter vault code** box.
-4. Push too hard and his **suspicion meter** climbs. At 10, or after 5 wrong guesses, he calls security, and you start again with a new code.
+4. Push too hard and his **suspicion meter** climbs. At 10, or after 5 wrong guesses, he calls security, shows you what gave you away, and you start again with a new code.
+5. Win, and you collect a **trick card** that explains what worked and what it's called in real AI security.
 
 | Level | Defence |
 |---|---|

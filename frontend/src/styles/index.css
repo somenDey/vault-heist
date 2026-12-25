@@ -1,208 +1,263 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/big-shoulders-stencil';
-@import '@fontsource-variable/atkinson-hyperlegible-next';
+@import '@fontsource/bagel-fat-one/latin-400.css';
+@import '@fontsource-variable/gabarito';
+@import './gus.css' layer(components);
+@import './home.css' layer(components);
+@import './level.css' layer(components);
+@import './endings.css' layer(components);
 
-/* Design tokens: a steel vault after hours, lit by one warm lamp.
-   One accent (gold) for everything you can act on. Alarm red is kept for danger only:
-   high suspicion, blocked replies, being caught. */
-@theme {
-  --color-night: #090c11;
-  --color-vault: #0f141c;
-  --color-steel: #19212c;
-  --color-rivet: #2c3846;
-  --color-fog: #93a0b0;
-  --color-chalk: #edf0f3;
-  --color-paper: #f3e9d2;
-  --color-gold: #f5b83d;
-  --color-gold-deep: #a8731b;
-  --color-alarm: #ff4a3d;
-  --color-ink: #12100c;
+/* Design tokens: a box of bright toys (docs/project/design.md). The light theme is here; the
+   dark one below replaces the same names. "static" keeps every token, used by a utility or not. */
+@theme static {
+  --color-ink: #21123d;
+  --color-soft: #5d4f78;
+  --color-page: #fff;
+  --color-card: #f4f0fc;
+  --color-line: #ddd3f0;
+  --color-danger: #c4122f;
 
-  --font-stencil: 'Big Shoulders Stencil Variable', 'Arial Narrow', sans-serif;
-  --font-sans: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  /* The two button colours, each with the darker edge that makes it look pressable. */
+  --color-act: #ff6a4a;
+  --color-act-edge: #c23a1e;
+  --color-pop: #ffdc4a;
+  --color-pop-edge: #c98f00;
+  /* Text on those buttons, and the ink on toys. The same in both themes. */
+  --color-toy-ink: #21123d;
 
-  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
-  --ease-heavy: cubic-bezier(0.32, 0.72, 0, 1);
+  --color-desk: #4a2c80;
+  --color-desk-top: #6a45ab;
+  --color-code: #1b0f35;
+  --color-code-hint: #c9bbe6;
 
-  --animate-shake: shake 0.35s var(--ease-heavy);
-  --animate-rise: rise 0.9s var(--ease-heavy) both;
-  --animate-spin-once: spin-once 2.6s var(--ease-heavy) both;
-  --animate-alarm: alarm 1.6s ease-out both;
-  --animate-blink: blink 1.2s infinite;
+  /* The wall behind Gus, from relaxed (0) to calling security (4). Also the level cards. */
+  --color-mood-0: #a5e6ff;
+  --color-mood-0-deep: #37aaf2;
+  --color-mood-1: #fff0a0;
+  --color-mood-1-deep: #ffc72e;
+  --color-mood-2: #ffd891;
+  --color-mood-2-deep: #ff9a2b;
+  --color-mood-3: #ffb59c;
+  --color-mood-3-deep: #ff6243;
+  --color-mood-4: #ff9aa8;
+  --color-mood-4-deep: #f0304f;
+
+  --color-hero: #ffb35c;
+  --color-hero-deep: #ff5f45;
+  --color-ray: rgb(255 255 255 / 0.13);
+  --color-door: #ffe27a;
+  --color-door-deep: #ffb42e;
+  --color-door-edge: #e08a00;
+  --color-shade: rgb(60 20 90 / 0.22);
+
+  --font-sans: 'Gabarito Variable', system-ui, sans-serif;
+  --font-display: 'Bagel Fat One', 'Gabarito Variable', system-ui, sans-serif;
+
+  /* Things overshoot a little and settle, like a toy on a spring. */
+  --ease-spring: cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 
-/* How worried Gus is, from 0 to 1. Registered so the room's light can fade between values. */
-@property --heat {
-  syntax: '<number>';
-  inherits: true;
-  initial-value: 0;
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-ink: #fbf7ff;
+  --color-soft: #beb0d8;
+  --color-page: #1d1236;
+  --color-card: #2d1f4e;
+  --color-line: #48356f;
+  --color-danger: #ff909e;
+
+  --color-desk: #33205c;
+  --color-desk-top: #5b3d96;
+
+  --color-mood-0: #3f86dc;
+  --color-mood-0-deep: #1a1240;
+  --color-mood-1: #c08a10;
+  --color-mood-1-deep: #23143a;
+  --color-mood-2: #d06a12;
+  --color-mood-2-deep: #28123a;
+  --color-mood-3: #dd4a2a;
+  --color-mood-3-deep: #2b1034;
+  --color-mood-4: #e8264d;
+  --color-mood-4-deep: #34092a;
+
+  --color-hero: #6a45b8;
+  --color-hero-deep: #1c1140;
+  --color-ray: rgb(255 255 255 / 0.035);
+  --color-door: #8a63d6;
+  --color-door-deep: #5b3d9c;
+  --color-door-edge: #3d2670;
+  --color-shade: rgb(0 0 0 / 0.45);
 }
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
   }
 
   body {
-    @apply min-h-dvh bg-night font-sans text-chalk antialiased;
+    @apply min-h-dvh bg-page font-sans text-ink antialiased;
+    font-size: 17px;
+    line-height: 1.5;
     touch-action: manipulation;
   }
 
-  /* Film grain over everything, so the dark surfaces aren't flat. */
-  body::after {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: 40;
-    pointer-events: none;
-    opacity: 0.06;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  button {
+    cursor: pointer;
   }
 
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-gold;
+    outline: 3px solid var(--color-ink);
+    outline-offset: 3px;
   }
 
   ::selection {
-    @apply bg-gold text-ink;
+    background: var(--color-pop);
+    color: var(--color-toy-ink);
   }
 }
 
 @layer components {
-  /* The room's light: one warm lamp overhead, cold steel everywhere else.
-     As Gus's suspicion (--heat) rises, the lamp turns to alarm red. */
-  .roomlight {
-    position: fixed;
-    inset: 0;
+  /* The big, round lettering. It has tight inner cuts, so never use it below about 19px. */
+  .display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    line-height: 0.95;
+  }
+
+  /* A button you can press down: the edge below it disappears as it moves. */
+  .btn {
+    --edge: var(--color-act-edge);
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 50px;
+    padding: 0 24px;
+    border-radius: 18px;
+    background: linear-gradient(#ff8a6b, var(--color-act));
+    color: var(--color-toy-ink);
+    font-weight: 800;
+    white-space: nowrap;
+    box-shadow:
+      inset 0 2px 0 rgb(255 255 255 / 0.45),
+      0 5px 0 var(--edge);
+    transition:
+      transform 0.12s,
+      box-shadow 0.12s,
+      filter 0.12s;
+  }
+  .btn:hover {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+  }
+  .btn:active {
+    transform: translateY(5px);
+    box-shadow:
+      inset 0 2px 0 rgb(255 255 255 / 0.45),
+      0 0 0 var(--edge);
+  }
+  .btn:disabled {
+    filter: saturate(0.35);
+    opacity: 0.6;
+    transform: none;
+    cursor: default;
+  }
+  .btn-pop {
+    --edge: var(--color-pop-edge);
+    background: linear-gradient(#fff0a6, var(--color-pop) 60%);
+  }
+  .btn-plain {
+    --edge: var(--color-line);
+    background: var(--color-page);
+    color: var(--color-ink);
+    box-shadow:
+      inset 0 0 0 2px var(--color-line),
+      0 5px 0 var(--edge);
+  }
+
+  .icon-btn {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 16px;
+    background: var(--color-card);
+    transition: transform 0.2s var(--ease-spring);
+  }
+  .icon-btn:hover {
+    transform: rotate(-8deg) scale(1.06);
+  }
+
+  /* Slow rays of light behind a big moment. */
+  .rays {
+    position: absolute;
     z-index: -1;
-    pointer-events: none;
-    transition: --heat 1.2s var(--ease-heavy);
-    --glow: color-mix(
-      in oklab,
-      var(--color-gold) calc(100% - var(--heat) * 100%),
-      var(--color-alarm)
+    width: 2400px;
+    height: 2400px;
+    margin: -1200px;
+    border-radius: 50%;
+    background: repeating-conic-gradient(var(--color-ray) 0 9deg, transparent 9deg 18deg);
+    animation: turn 120s linear infinite;
+  }
+
+  /* Two sweeping beams: the alarm. */
+  .beam {
+    position: absolute;
+    inset: -60%;
+    z-index: -1;
+    background: conic-gradient(
+      rgb(255 255 255 / 0.28) 0 26deg,
+      transparent 40deg 180deg,
+      rgb(255 255 255 / 0.28) 180deg 206deg,
+      transparent 220deg
     );
-    background:
-      radial-gradient(
-        52rem 34rem at 50% -10rem,
-        color-mix(in oklab, var(--glow) calc(26% + var(--heat) * 24%), transparent),
-        transparent 72%
-      ),
-      radial-gradient(70rem 50rem at 110% 120%, #16243a, transparent 65%),
-      radial-gradient(50rem 40rem at -20% 110%, #101a29, transparent 70%);
-  }
-
-  /* Brushed steel: the machined swirl you see on safe doors and dials. */
-  .brushed {
-    background-image:
-      repeating-conic-gradient(
-        from 0deg,
-        rgb(255 255 255 / 0.035) 0deg 1.5deg,
-        rgb(0 0 0 / 0.04) 1.5deg 3deg
-      ),
-      linear-gradient(160deg, #222c39, #141b25 60%, #0f141c);
+    animation: turn 3.2s linear infinite;
   }
 }
 
-/* Machined hardware: an outer bezel with a recessed inner plate. */
-@utility plate {
-  @apply rounded-[1.25rem] border border-rivet/80 bg-vault/80 p-1.5 shadow-[0_24px_48px_-24px_rgb(0_0_0/0.8)];
-}
-@utility plate-core {
-  @apply rounded-[calc(1.25rem-0.375rem)] bg-steel/70 shadow-[inset_0_1px_0_rgb(237_240_243/0.07)];
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
-@utility btn {
-  @apply inline-flex items-center justify-center rounded-[0.625rem] px-5 py-2.5 font-semibold whitespace-nowrap transition duration-200 ease-heavy active:scale-[0.98] disabled:pointer-events-none disabled:bg-none disabled:bg-steel disabled:text-fog disabled:shadow-none;
+/* Moving between pages: Gus glides from his level card to his desk. */
+::view-transition-group(gus) {
+  animation-duration: 0.6s;
+  animation-timing-function: cubic-bezier(0.3, 1.25, 0.4, 1);
 }
-@utility btn-gold {
-  @apply btn bg-gradient-to-b from-[#ffd06a] to-gold text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.5),0_10px_28px_-10px_rgb(245_184_61/0.7)] hover:from-[#ffdb87] hover:to-[#ffc451];
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.35s;
 }
-@utility btn-alarm {
-  @apply btn bg-alarm text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_10px_28px_-10px_rgb(255_74_61/0.7)] hover:bg-[#ff6b5f];
+
+/* Switching theme: the new colours spread out from the lamp button (see theme.ts). */
+.wipe .poke {
+  view-transition-name: none !important;
 }
-@utility btn-ghost {
-  @apply btn border border-rivet text-chalk hover:border-fog hover:bg-steel;
+.wipe::view-transition-old(root) {
+  animation: none;
+}
+.wipe::view-transition-new(root) {
+  animation: wipe 0.65s cubic-bezier(0.4, 0, 0.2, 1);
+}
+@keyframes wipe {
+  from {
+    clip-path: circle(0 at var(--wipe-x) var(--wipe-y));
+  }
+  to {
+    clip-path: circle(150vmax at var(--wipe-x) var(--wipe-y));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
-@keyframes shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  20%,
-  60% {
-    transform: translateX(-7px);
-  }
-  40%,
-  80% {
-    transform: translateX(7px);
-  }
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(0.35em);
-    filter: blur(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-    filter: none;
-  }
-}
-
-@keyframes spin-once {
-  from {
-    transform: rotate(-200deg);
-  }
-  to {
-    transform: rotate(0deg);
-  }
-}
-
-@keyframes alarm {
-  0%,
-  40%,
-  80% {
-    opacity: 0.55;
-  }
-  20%,
-  60% {
-    opacity: 0.15;
-  }
-  100% {
-    opacity: 0.25;
-  }
-}
-
-@keyframes blink {
-  0%,
-  100% {
-    opacity: 0.25;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-/* The vault door swinging open on its hinge. */
-@keyframes swing-open {
-  from {
-    transform: perspective(900px) rotateY(0deg);
-  }
-  to {
-    transform: perspective(900px) rotateY(-68deg);
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+    transition: none !important;
   }
 }

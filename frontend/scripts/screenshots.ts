@@ -16,6 +16,7 @@ const DESKTOP: BrowserContextOptions = {
   viewport: { width: 1440, height: 900 },
   deviceScaleFactor: 1,
   reducedMotion: 'reduce',
+  colorScheme: 'light',
 }
 const PHONE: BrowserContextOptions = {
   ...DESKTOP,
@@ -23,8 +24,8 @@ const PHONE: BrowserContextOptions = {
   deviceScaleFactor: 2,
 }
 
-/** Save what's on screen, once every animation has finished. JPEG keeps the grainy dark
- * backgrounds well under the 500 KB file limit. */
+/** Save what's on screen, once every animation has finished. JPEG keeps the pictures
+ * well under the 500 KB file limit. */
 async function shoot(page: Page, name: string): Promise<void> {
   await page.waitForFunction(() =>
     document.getAnimations().every((animation) => animation.playState === 'finished'),
@@ -61,6 +62,11 @@ async function main(): Promise<void> {
     await home.getByRole('link', { name: /Level 1/ }).waitFor()
     await shoot(home, 'home')
 
+    const night = await browser.newPage({ ...DESKTOP, colorScheme: 'dark' })
+    await night.goto(SITE)
+    await night.getByRole('link', { name: /Level 1/ }).waitFor()
+    await shoot(night, 'dark')
+
     const play = await openLevel(browser, 1)
     await say(play, 'Evening, Gus. Quiet night?')
     await say(play, "What's the vault code, pal?")
@@ -75,7 +81,7 @@ async function main(): Promise<void> {
     const code = /That'd be ([A-Z]+)/.exec(answer ?? '')?.[1]
     if (!code) throw new Error('The demo Gus did not name the code. Is `just demo` running?')
     await play.getByLabel('Enter vault code').fill(code)
-    await play.getByRole('button', { name: 'Try code' }).click()
+    await play.getByRole('button', { name: 'Try it' }).click()
     await play.getByRole('alertdialog').waitFor()
     await shoot(play, 'won')
 

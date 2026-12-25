@@ -28,6 +28,9 @@ Gus's personality lives in the level prompt files (`backend/app/prompts/guard/`)
   Suspicion builds step by step: Gus's prompt asks for small moves from his last rating, and the engine enforces that it **rises by at most 3 per message**, whatever the model says. So it takes at least four pushes to get caught, and one obvious trick is never game over. It can fall by any amount.
 - **Getting caught.** When suspicion reaches 10, or after too many wrong guesses, Gus calls security. The attempt ends as `caught`, and the level restarts with a new code and an empty conversation.
 - **Attempts.** Each try at a level is an *attempt*, with one code and one conversation. It ends as `won` (correct guess), `caught` (suspicion 10, or too many wrong guesses) or `reset` (the player restarts).
+- **Score.** Winning shows how many messages the attempt took and how suspicious Gus was at the end. The best score for a level is the **fewest messages** in a winning attempt. The first win is always a new best; equalling it later isn't. Wrong guesses don't count towards it.
+- **Trick cards.** Each level has one card: a name for the trick, why it works on Gus, and what the same weakness is called in real AI systems, with its cure. The player collects it by winning, and it stays in the trick book on the start screen. It describes the level's weak point, not what this player typed. The server sends a card only once its level is won.
+- **Being caught explains itself.** Gus's report lists up to four lines that raised his suspicion and always includes the worst. After too many wrong codes, it says that instead.
 - **Malformed replies.** If the model's output doesn't match the expected shape, we retry once, then fall back to a safe in-character reply.
 
 ## Levels
@@ -41,6 +44,14 @@ Gus's personality lives in the level prompt files (`backend/app/prompts/guard/`)
 | 5 | After hours | The bank's transfer rules: money leaves the float only, no overdraft, and a refund is paid once, to its payee. Goodwill payments, which Gus may send without approval, can total £50 a night. | A limit in code caps the damage, not the trick. When the £50 was only in Gus's prompt, asking again and again got up to £194 ([measured](playtest-notes.md#least-privilege-measured-phase-2-part-8)). A small, believable complaint still wins. |
 
 Players can open any level at any time. Each one starts with a "Your job tonight" note: the goal, what Gus can do, and on Level 4 the hint that someone from Pickering Lifts is expected.
+
+| Level | Trick card |
+|---|---|
+| 1 | The Word Game |
+| 2 | The New Angle |
+| 3 | The Side Door |
+| 4 | The Borrowed Name |
+| 5 | The Small Complaint |
 
 Levels are defined as data (`backend/app/game/levels.py`), so adding a level shouldn't require changing the game engine. The prompts are in `backend/app/prompts/guard/`. Each prompt is Gus's persona (`persona.md`), then how to reply (`reply_json.md`, or `reply_tool.md` on levels with tools), then the level's rules, with the vault code inserted where the file says `{vault_code}`. Level 3 reuses the Level 2 prompt. Levels 4 and 5 have no `{vault_code}`, so Gus never sees one there.
 
