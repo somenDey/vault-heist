@@ -26,7 +26,7 @@ Facts checked on 2026-12-24:
 
 ## The comparison
 
-Measured on Somen's laptop on 2026-12-24.
+Measured on my laptop on 2026-12-24.
 
 | | Hand-written loop | LangGraph |
 |---|---|---|

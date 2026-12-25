@@ -5,14 +5,14 @@
 
 ## Context
 
-The first design was a dark steel vault with gold stencil lettering. It worked, but Somen found it old-fashioned, and looking closely at it showed real problems:
+The first design was a dark steel vault with gold stencil lettering. It worked, but it felt old-fashioned, and looking closely at it showed real problems:
 
 - On a phone, the vault code box was about 1,300 pixels down the page, so players had to scroll to guess.
 - "Your job tonight" vanished after the first message.
 - Being caught didn't say why, and winning didn't say what had worked, in a game meant to teach exactly that.
 - Gus, the main character, was a letter "G" in a circle.
 
-Somen asked for something modern and fun, with light and dark themes.
+I wanted something modern and fun, with light and dark themes.
 
 ## Decision
 
@@ -28,7 +28,7 @@ Somen asked for something modern and fun, with light and dark themes.
 ### Rejected
 
 - **Other directions,** shown as mock-ups before any game code was written.
-- **A calmer toybox,** with more white space and fewer colours. Somen tried it side by side and the mix lost the fun.
+- **A calmer toybox,** with more white space and fewer colours. Side by side, the mix lost the fun.
 - **An animation library** such as Motion. Nothing here needs one, and it would be more to download.
 - **Recorded sounds.** They would add files and licences for five short noises.
 - **Sound on by default.** Browsers block it, and it's rude in an office.
