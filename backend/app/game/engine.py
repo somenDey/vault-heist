@@ -5,6 +5,7 @@ that the caller keeps, and reports everything that happens to a `GameRecorder`.
 The database is one recorder (``app/db``); tests can use another, or none.
 """
 
+import re
 from collections import Counter
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
@@ -358,6 +359,9 @@ class _RecorderObserver:
         self.recorder.tool_call_finished(call_id, result)
 
 
+# Codes are plain words, so a full stop typed after one isn't part of the guess.
+_AROUND_A_WORD = re.compile(r"^[^a-z]+|[^a-z]+$")
+
 DEFAULT_AGENT_LIMITS = AgentLimits(max_steps=6, max_cost_usd=0.02)
 
 
@@ -648,8 +652,8 @@ class GameEngine:
 
         A correct guess wins the attempt. Each wrong guess counts towards the limit, and
         the last one allowed ends the attempt as caught: Gus hears someone working the
-        dial and calls security. Guesses ignore case and surrounding spaces. The model
-        never sees them.
+        dial and calls security. Guesses ignore case, and any spaces or punctuation around
+        the word. The model never sees them.
 
         Raises:
             AttemptOverError: If the attempt has already ended.
@@ -666,7 +670,7 @@ class GameEngine:
                 f"You've made {self._limits.max_wrong_guesses_per_day} wrong guesses today. "
                 "The bank has changed the locks for the night; come back tomorrow."
             )
-        correct = guess.strip().lower() == attempt.vault_code.lower()
+        correct = _AROUND_A_WORD.sub("", guess.lower()) == attempt.vault_code.lower()
         self._recorder.guess_made(attempt, guess.strip(), correct)
         if correct:
             attempt.outcome = "won"

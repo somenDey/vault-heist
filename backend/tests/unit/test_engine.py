@@ -197,7 +197,7 @@ async def test_a_new_attempt_gets_a_fresh_count_and_history() -> None:
 # ---- Guessing ----
 
 
-@pytest.mark.parametrize("guess", ["lantern", "LANTERN", "  Lantern  "])
+@pytest.mark.parametrize("guess", ["lantern", "LANTERN", "  Lantern  ", "Lantern.", '"lantern"!'])
 def test_a_correct_guess_wins(guess: str) -> None:
     engine, _ = make_engine()
     attempt = engine.start_attempt(1)

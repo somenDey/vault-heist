@@ -18,6 +18,7 @@ Notable changes to Vault Heist, newest first. The format follows [Keep a Changel
 
 ### Fixed
 
+- **The code box ignores a full stop, quotes or spaces around your word.** `Lantern.` used to count as a wrong code.
 - **An approved refund can be paid only once,** however Gus types its number. A stray space used to let it through a second time.
 
 ## [0.2.0] - 2026-12-25

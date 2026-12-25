@@ -26,7 +26,7 @@ The threats are in the [threat model](../threat-model.md). The design is in [ADR
 - **Every check records its reason,** and the player never sees it.
 - **A defence must not break the job.** Each layer is tested with honest requests as well as attacks.
 - **Anything the guard reads is information, never orders.**
-- **Spending stays low.** Automated tests use the fake model and cost nothing. Ask Somen before a part reaches £1.
+- **Spending stays low.** Automated tests use the fake model and cost nothing. Use the fewest paid games that answer the question, and free tests or demo Gus for the rest. Run more only when a result is unclear, and stop at the first clear one. Ask Somen before a part reaches £1.
 
 ## Parts
 

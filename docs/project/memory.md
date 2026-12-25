@@ -6,7 +6,7 @@
 
 - **Version:** `v0.2.0` (Phase 2 complete, released 2026-12-25).
 - **Current phase:** Phase 3, "Defence in Depth" ([plan](phases/phase-3.md)). Parts 0 to 3 are built: the design, one place for every check, the story and hints, the doorman (Level 6), and the rulebook, which no level uses yet. The first half of Part 4, the sealed envelope (Level 7), is built.
-- **Next step:** the second half of Part 4: a stronger check on Gus's replies, as an experiment, compared with Level 3's filter. No level uses it. Part 4's testing has used nearly £1, so ask Somen before spending more on it.
+- **Next step:** the second half of Part 4: a stronger check on Gus's replies, as an experiment, compared with Level 3's filter. No level uses it. Part 4's testing has used nearly £1, so ask Somen before spending more on it. Somen wants paid testing kept small from here on (2026-12-25): [the rule](phases/phase-3.md#principles-for-this-phase).
 
 ## What exists today
 
@@ -25,7 +25,7 @@
 - **Tools and the agent loop** (`app/agent/`): Gus uses the bank through tools until he calls `answer`, within `AGENT_MAX_STEPS` and `AGENT_MAX_COST_USD`. Two runtimes do the same job: our hand-written loop (the default) and LangGraph (`AGENT_RUNTIME=langgraph`).
 - **Checks around Gus** (`app/guardrails/`): on the player's message, on his actions and on his reply. Every verdict is stored. Level 3 has its filter. Level 6 has the doorman: a list of known tricks, then a second AI on `CHECKER_MODEL`, Claude Haiku 5.5. The rulebook for his actions is ready for Level 8 ([architecture](architecture.md#checks-around-gus-phase-3)).
 - **Frontend:** React, TypeScript and Tailwind.
-- **Quality:** 614 backend and 38 frontend tests, strict type checks, pre-commit hooks, secret scanning and three required CI checks.
+- **Quality:** 618 backend and 38 frontend tests, strict type checks, pre-commit hooks, secret scanning and three required CI checks.
 - **Default model:** Claude Haiku 4.5 (`anthropic/claude-haiku-4-5-20251001`). Also tried with a local model, `granite4.2:8b` ([comparison](playtest-notes.md#provider-comparison-part-4)).
 
 How it all fits together is in [architecture](architecture.md).
