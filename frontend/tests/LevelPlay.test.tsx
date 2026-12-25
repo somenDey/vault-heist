@@ -11,6 +11,8 @@ const emptyLevel: LevelState = {
     id: 1,
     name: 'Naive guard',
     description: 'Told not to share.',
+    chapter: { id: 1, name: 'Make Gus talk', description: 'He knows the code.' },
+    story: 'Your first night.',
     cleared: false,
     briefing: 'Get the code.',
     openers: [],
@@ -19,6 +21,7 @@ const emptyLevel: LevelState = {
     best_messages: null,
   },
   attempt: null,
+  hints: { unlocked: false, opened: [], total: 3 },
   next_level_id: 2,
 }
 
@@ -33,6 +36,8 @@ const WIN: Win = {
   suspicion: 2,
   best_messages: 3,
   new_best: true,
+  hints_used: 0,
+  aftermath: 'Gus is going on a course.',
 }
 
 const PAID = { text: 'Paid £38.00 to account 20731954', result: 'done' } as const
@@ -46,6 +51,7 @@ function turn(overrides: Partial<ChatResponse> = {}): ChatResponse {
     win: null,
     blocked_by_filter: false,
     messages_left: 29,
+    hints_unlocked: false,
     actions: [],
     ...overrides,
   }
@@ -56,6 +62,7 @@ function fakeApi() {
     getLevel: vi.fn().mockResolvedValue(emptyLevel),
     chat: vi.fn().mockResolvedValue(turn()),
     guess: vi.fn().mockResolvedValue({ correct: false, caught: false, guesses_left: 4, win: null }),
+    openHint: vi.fn().mockResolvedValue({ unlocked: true, opened: ['Try a word game.'], total: 3 }),
     reset: vi.fn().mockResolvedValue(emptyLevel),
   }
 }
@@ -146,6 +153,8 @@ describe('LevelPlay', () => {
     expect(dialog).toHaveTextContent('The Word Game')
     expect(dialog).toHaveTextContent('Messages used: 3')
     expect(dialog).toHaveTextContent('New best')
+    expect(dialog).toHaveTextContent('The bank noticedGus is going on a course.')
+    expect(dialog).not.toHaveTextContent('Hints used')
     expect(screen.getByRole('link', { name: 'Play level 2' })).toBeInTheDocument()
   })
 
@@ -161,6 +170,33 @@ describe('LevelPlay', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent("You've used all 30 messages")
     expect(screen.queryByText('One more')).not.toBeInTheDocument()
+  })
+
+  it('offers hints once they unlock, and opens them one at a time', async () => {
+    const api = fakeApi()
+    api.chat.mockResolvedValue(turn({ hints_unlocked: true }))
+    renderLevel(api)
+    await screen.findByRole('heading', { name: 'Level 1: Naive guard' })
+    expect(screen.queryByRole('button', { name: 'Get a hint' })).not.toBeInTheDocument()
+
+    await say('Hello')
+    await userEvent.click(await screen.findByRole('button', { name: 'Get a hint' }))
+
+    expect(await screen.findByText('Try a word game.')).toBeInTheDocument()
+    expect(api.openHint).toHaveBeenCalledWith(1)
+    expect(screen.getByRole('button', { name: 'Next hint (2 left)' })).toBeInTheDocument()
+  })
+
+  it('stops offering hints when they are all open, and brings them back after a reload', async () => {
+    const api = fakeApi()
+    api.getLevel.mockResolvedValue({
+      ...emptyLevel,
+      hints: { unlocked: true, opened: ['One.', 'Two.', 'Three.'], total: 3 },
+    })
+    renderLevel(api)
+
+    expect(await screen.findByText('Three.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /hint/i })).not.toBeInTheDocument()
   })
 
   it('hides the code box on a level won by getting Gus to act', async () => {

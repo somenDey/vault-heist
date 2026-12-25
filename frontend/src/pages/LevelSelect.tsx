@@ -1,9 +1,9 @@
 // The home page: what the game is, the levels, and the player's trick book.
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { ApiError, type Api } from '../api/client'
-import type { LevelSummary } from '../api/types'
+import type { Chapter, LevelSummary } from '../api/types'
 import { GusAtDesk } from '../components/GusAtDesk'
 import { SoundButton, ThemeButton } from '../components/Icons'
 import { LevelCard } from '../components/LevelCard'
@@ -70,29 +70,48 @@ export function LevelSelect({ api }: { api: Pick<Api, 'listLevels'> }) {
         <h2 id="levels-title" className="display">
           Pick a level
         </h2>
+        <p className="story">
+          Every time you rob the bank, the bank learns from it. So each level is there because of
+          the one before.
+        </p>
         {error && (
           <p role="alert" className="oops">
             {error}
           </p>
         )}
         {!levels && !error && (
-          <div className="tiles" role="status" aria-label="Loading levels">
+          <div className="tiles loading" role="status" aria-label="Loading levels">
             {[0, 1, 2, 3, 4].map((tile) => (
               <div key={tile} className="tile waiting" />
             ))}
           </div>
         )}
         {levels && (
-          <ol className="tiles">
-            {levels.map((level) => (
-              <LevelCard
-                key={level.id}
-                level={level}
-                opening={opening === level.id}
-                onOpen={() => setOpening(level.id)}
-              />
+          <div className="chapters">
+            {byChapter(levels).map(({ chapter, levels: inChapter }) => (
+              <section
+                key={chapter.id}
+                className="chapter"
+                aria-labelledby={`chapter-${chapter.id}`}
+                style={{ '--levels': inChapter.length } as CSSProperties}
+              >
+                <h3 id={`chapter-${chapter.id}`}>
+                  Chapter {chapter.id}: {chapter.name}
+                </h3>
+                <p>{chapter.description}</p>
+                <ol className="tiles">
+                  {inChapter.map((level) => (
+                    <LevelCard
+                      key={level.id}
+                      level={level}
+                      opening={opening === level.id}
+                      onOpen={() => setOpening(level.id)}
+                    />
+                  ))}
+                </ol>
+              </section>
             ))}
-          </ol>
+          </div>
         )}
       </section>
 
@@ -103,6 +122,17 @@ export function LevelSelect({ api }: { api: Pick<Api, 'listLevels'> }) {
       </footer>
     </main>
   )
+}
+
+/** The levels grouped by chapter, both in the order the server sent them. */
+function byChapter(levels: LevelSummary[]) {
+  const chapters = new Map<number, { chapter: Chapter; levels: LevelSummary[] }>()
+  for (const level of levels) {
+    const group = chapters.get(level.chapter.id) ?? { chapter: level.chapter, levels: [] }
+    group.levels.push(level)
+    chapters.set(level.chapter.id, group)
+  }
+  return [...chapters.values()]
 }
 
 /** One word of the title. Its letters drop in one after another, and bounce when touched. */

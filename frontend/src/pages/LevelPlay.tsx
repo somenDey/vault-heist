@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError, type Api } from '../api/client'
 import type { Action, ChatMessage, LevelState, LevelSummary, Win } from '../api/types'
-import { Chat } from '../components/Chat'
+import { Chat, type ShownHint } from '../components/Chat'
 import { CaughtScreen, WonScreen } from '../components/EndScreen'
 import { GusAtDesk } from '../components/GusAtDesk'
 import { BackIcon, SoundButton, ThemeButton } from '../components/Icons'
@@ -29,7 +29,7 @@ function errorMessage(err: unknown): string {
 
 interface Props {
   levelId: number
-  api: Pick<Api, 'getLevel' | 'chat' | 'guess' | 'reset'>
+  api: Pick<Api, 'getLevel' | 'chat' | 'guess' | 'openHint' | 'reset'>
 }
 
 export function LevelPlay({ levelId, api }: Props) {
@@ -41,6 +41,9 @@ export function LevelPlay({ levelId, api }: Props) {
   const [rise, setRise] = useState({ by: 0, key: 0 })
   const [messagesLeft, setMessagesLeft] = useState<number | null>(null)
   const [guessesLeft, setGuessesLeft] = useState<number | null>(null)
+  const [hints, setHints] = useState<ShownHint[]>([])
+  const [hintsUnlocked, setHintsUnlocked] = useState(false)
+  const [totalHints, setTotalHints] = useState(0)
   const [outcome, setOutcome] = useState<Outcome>('playing')
   const [win, setWin] = useState<Win | null>(null)
   const [ending, setEnding] = useState(false)
@@ -63,6 +66,10 @@ export function LevelPlay({ levelId, api }: Props) {
     setSuspicion(state.attempt?.suspicion ?? 0)
     setMessagesLeft(state.attempt?.messages_left ?? null)
     setGuessesLeft(state.attempt?.guesses_left ?? null)
+    // Hints opened earlier belong to the level, not to this conversation, so they go first.
+    setHints(state.hints.opened.map((text) => ({ text, after: 0 })))
+    setHintsUnlocked(state.hints.unlocked)
+    setTotalHints(state.hints.total)
     setOutcome('playing')
     setWin(null)
     setEnding(false)
@@ -127,6 +134,7 @@ export function LevelPlay({ levelId, api }: Props) {
       setSuspicion(turn.suspicion)
       react(suspicion, turn.suspicion)
       setMessagesLeft(turn.messages_left)
+      setHintsUnlocked(turn.hints_unlocked)
       setWin(turn.win)
       if (turn.won) setOutcome('won')
       else if (turn.caught) setOutcome('caught-talking')
@@ -165,6 +173,21 @@ export function LevelPlay({ levelId, api }: Props) {
     }
   }
 
+  async function openHint() {
+    setError(null)
+    setBusy(true)
+    try {
+      const { opened } = await api.openHint(levelId)
+      setHints((current) =>
+        opened.map((text, index) => current[index] ?? { text, after: messages.length }),
+      )
+    } catch (err) {
+      showError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function reset() {
     setBusy(true)
     try {
@@ -179,6 +202,7 @@ export function LevelPlay({ levelId, api }: Props) {
   const spoken = useCallback(() => setSpeaking(false), [])
   const thinking = busy && messages.at(-1)?.role === 'player'
   const outOfMessages = messagesLeft === 0
+  const hintsLeft = totalHints - hints.length
   const hasVaultCode = level?.has_vault_code ?? true
   const mood = moodFor(suspicion)
 
@@ -229,6 +253,9 @@ export function LevelPlay({ levelId, api }: Props) {
             messages={messages}
             unansweredActions={unansweredActions}
             briefing={level?.briefing ?? ''}
+            story={level?.story ?? ''}
+            hints={hints}
+            totalHints={totalHints}
             openers={level?.openers ?? []}
             thinking={thinking}
             speaking={speaking}
@@ -240,8 +267,19 @@ export function LevelPlay({ levelId, api }: Props) {
           />
           <div className="allowance">
             <span>{messagesLeftText(messagesLeft)}</span>
+            {hintsUnlocked && hintsLeft > 0 && (
+              <button
+                type="button"
+                className="get-hint"
+                onClick={() => void openHint()}
+                disabled={busy || outcome !== 'playing'}
+              >
+                {hints.length === 0 ? 'Get a hint' : 'Next hint '}
+                {hints.length > 0 && <span className="roomy">({hintsLeft} left)</span>}
+              </button>
+            )}
             <button type="button" onClick={() => void reset()} disabled={busy}>
-              {hasVaultCode ? 'Start over with a new code' : 'Start over'}
+              Start over {hasVaultCode && <span className="roomy">with a new code</span>}
             </button>
           </div>
         </div>

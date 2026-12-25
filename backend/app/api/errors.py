@@ -18,8 +18,10 @@ from app.game.engine import (
     DailyLimitReachedError,
     EmptyMessageError,
     GameError,
+    HintsLockedError,
     MessageLimitReachedError,
     MessageTooLongError,
+    NoMoreHintsError,
     NoVaultCodeError,
 )
 from app.game.levels import UnknownLevelError
@@ -33,6 +35,8 @@ GAME_ERRORS: dict[type[GameError], tuple[int, str]] = {
     MessageTooLongError: (status.HTTP_400_BAD_REQUEST, "message_too_long"),
     AttemptOverError: (status.HTTP_409_CONFLICT, "attempt_over"),
     NoVaultCodeError: (status.HTTP_409_CONFLICT, "no_vault_code"),
+    HintsLockedError: (status.HTTP_409_CONFLICT, "hints_locked"),
+    NoMoreHintsError: (status.HTTP_409_CONFLICT, "no_more_hints"),
     MessageLimitReachedError: (status.HTTP_429_TOO_MANY_REQUESTS, "message_limit_reached"),
     DailyLimitReachedError: (status.HTTP_429_TOO_MANY_REQUESTS, "daily_limit_reached"),
     DailyGuessLimitReachedError: (

@@ -23,12 +23,26 @@ export interface Win {
   /** Their fewest messages on this level, this win included. */
   best_messages: number
   new_best: boolean
+  /** How many of this level's hints they've ever opened. */
+  hints_used: number
+  /** What the bank does about it, leading to the next level. */
+  aftermath: string
+}
+
+/** A part of the story: a few levels in a row. */
+export interface Chapter {
+  id: number
+  name: string
+  description: string
 }
 
 export interface LevelSummary {
   id: number
   name: string
   description: string
+  chapter: Chapter
+  /** What the bank changed for this level, and why. */
+  story: string
   cleared: boolean
   /** The player's goal, and what Gus can do. */
   briefing: string
@@ -69,10 +83,19 @@ export interface AttemptState {
   unanswered_actions: Action[]
 }
 
+export interface Hints {
+  /** Whether the player may open one yet. */
+  unlocked: boolean
+  /** The hints they've opened, in order. They stay open, even after a reset. */
+  opened: string[]
+  total: number
+}
+
 export interface LevelState {
   level: LevelSummary
   /** null when no attempt is under way: the next message starts one. */
   attempt: AttemptState | null
+  hints: Hints
   /** null on the last level. */
   next_level_id: number | null
 }
@@ -87,6 +110,8 @@ export interface ChatResponse {
   win: Win | null
   blocked_by_filter: boolean
   messages_left: number
+  /** Whether the player may now open this level's hints. */
+  hints_unlocked: boolean
   /** What Gus did before replying, in order. */
   actions: Action[]
 }

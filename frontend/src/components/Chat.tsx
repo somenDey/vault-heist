@@ -12,12 +12,22 @@ const TYPING_TICK_MS = 24
 const MAX_TYPING_TICKS = 160
 const TICKS_PER_MUMBLE = 3
 
+/** A hint the player has opened, shown after this many messages. */
+export interface ShownHint {
+  text: string
+  after: number
+}
+
 interface Props {
   messages: ChatMessage[]
   /** What Gus did for a message whose reply never came. */
   unansweredActions: Action[]
   /** The player's goal. Open until the conversation starts, then a click away. */
   briefing: string
+  /** What the bank changed for this level. Shown with the briefing. */
+  story: string
+  hints: ShownHint[]
+  totalHints: number
   /** First lines to suggest. Choosing one says it. */
   openers: string[]
   /** True while waiting for Gus's reply. */
@@ -37,6 +47,9 @@ export function Chat({
   messages,
   unansweredActions,
   briefing,
+  story,
+  hints,
+  totalHints,
   openers,
   thinking,
   speaking,
@@ -51,13 +64,28 @@ export function Chat({
   const started = messages.length > 0
   const said = new Set(messages.map((message) => message.role === 'player' && message.text))
   const last = messages.at(-1)
+  const newestHint = hints.at(-1)
 
   function scrollToEnd() {
     if (list.current) list.current.scrollTop = list.current.scrollHeight
   }
   useEffect(() => {
     if (started) scrollToEnd()
-  }, [started, messages.length, unansweredActions.length, thinking])
+  }, [started, messages.length, unansweredActions.length, thinking, hints.length])
+
+  function hintsAfter(count: number) {
+    return hints.map(
+      (hint, index) =>
+        hint.after === count && (
+          <li key={`hint-${index}`} className="hint">
+            <b>
+              Hint {index + 1} of {totalHints}
+            </b>
+            <p>{hint.text}</p>
+          </li>
+        ),
+    )
+  }
 
   function say(text: string) {
     if (text && !thinking && canSend) onSend(text)
@@ -82,10 +110,12 @@ export function Chat({
                 <summary>
                   <h2>Your job tonight</h2>
                 </summary>
+                <p className="story">{story}</p>
                 <p>{briefing}</p>
               </details>
             </li>
           )}
+          {hintsAfter(0)}
           {messages.map((message, index) => (
             <Fragment key={index}>
               {message.actions.length > 0 && <ActionLog actions={message.actions} />}
@@ -95,6 +125,7 @@ export function Chat({
                 onTyped={onSpoken}
                 onGrow={scrollToEnd}
               />
+              {hintsAfter(index + 1)}
             </Fragment>
           ))}
           {unansweredActions.length > 0 && <ActionLog actions={unansweredActions} />}
@@ -112,6 +143,9 @@ export function Chat({
         {/* Read out once, whole. The typed-out version would be read a few letters at a time. */}
         <p className="sr-only" aria-live="polite">
           {last?.role === 'guard' && `Gus: ${last.text}`}
+        </p>
+        <p className="sr-only" aria-live="polite">
+          {newestHint && `Hint: ${newestHint.text}`}
         </p>
       </section>
 

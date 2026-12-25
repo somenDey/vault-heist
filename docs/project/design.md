@@ -81,10 +81,12 @@ Two typefaces, both self-hosted through Fontsource, so the game asks no other we
 | Level card | A little room with Gus in it. "Cracked!" is stamped on it once won | `LevelCard.tsx` |
 | Trick book | One slot per level. Winning fills it with a shiny card | `TrickBook.tsx` |
 | Chat | Player: dark, on the right. Gus: pale, on the left. A blocked reply has a dashed danger border and starts with "Bleep!" | `Chat.tsx` |
-| "Your job tonight" | A note at the top of the chat. It folds up after the first message and can be opened again | `Chat.tsx` |
+| Chapter | A heading and one line above its level cards. On a wide screen, chapters sit side by side, five cards to a row | `LevelSelect.tsx` |
+| Hint | A note in the chat with a dashed gold border, where it was opened. Its button sits by the message count | `Chat.tsx`, `LevelPlay.tsx` |
+| "Your job tonight" | What the bank changed, in bold, then the goal. A note at the top of the chat. It folds up after the first message and can be opened again | `Chat.tsx` |
 | Gus's log | What Gus did, above the reply it belongs to, with a stamp per line. Refused is red and tilted | `ActionLog.tsx` |
 | Vault code box | Sits on Gus's desk. On Levels 4 and 5 it says "No code tonight" | `VaultCodeInput.tsx` |
-| Win screen | The vault swings open, coins fly out, then the score and the trick card | `EndScreen.tsx` |
+| Win screen | The vault swings open, coins fly out, then the score, the trick card and "The bank noticed" | `EndScreen.tsx` |
 | Caught screen | Bars drop in front of Gus, with his report of which lines gave the player away | `EndScreen.tsx` |
 
 Build new screens from these pieces before inventing new ones.
@@ -137,7 +139,7 @@ Nothing is said by sound alone.
 - Every control can be reached with the keyboard and shows a 3 px outline.
 - Suspicion is a real `meter` with its value in words. Gus's replies are announced whole, not letter by letter.
 - An end screen takes the keyboard focus, and the level behind it can't be reached until it closes.
-- Every input has a label and every button has a name. Touch targets are at least 44 px high, except the "Start over" text link.
+- Every input has a label and every button has a name. Touch targets are at least 44 px high, except the "Start over" text link and, on a wide screen, the hint link above it.
 - Text contrast, measured with the WCAG formula, where 4.5 is the pass mark for normal text and 3 for large text:
 
 | Text | Light | Dark |

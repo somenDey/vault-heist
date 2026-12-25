@@ -71,6 +71,20 @@ class AttemptRecord(Base):
     guesses: Mapped[list["GuessRecord"]] = relationship(back_populates="attempt")
 
 
+class HintRecord(Base):
+    """A hint a player session has opened. It belongs to the level, so a reset keeps it."""
+
+    __tablename__ = "hints_opened"
+    __table_args__ = (UniqueConstraint("session_id", "level_id", "number"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id"))
+    level_id: Mapped[int] = mapped_column(Integer)
+    # Which of the level's hints, counting from 1.
+    number: Mapped[int] = mapped_column(Integer)
+    opened_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class MessageRecord(Base):
     """One message in an attempt: the player's (``user``) or Gus's (``assistant``).
 

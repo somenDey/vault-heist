@@ -4,6 +4,11 @@ Notable changes to Vault Heist, newest first. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+
+- **A story that joins the levels.** The bank learns from every robbery. The start screen groups the levels into chapters, each level opens by saying what the bank changed and why, and winning shows what the bank does next.
+- **Hints.** Every level has three, from a nudge to nearly the answer. They unlock once you've been caught on a level or sent 8 messages there. They're free, and the win screen says how many you used. In the terminal, type `/hint`.
+
 ## [0.2.0] - 2026-12-25
 
 Phase 2, "The Guard Gets Powers": Gus can now act inside a pretend bank, the whole game has a new look, and the ways he was fooled are measured and written down.

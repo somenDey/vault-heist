@@ -38,12 +38,22 @@ class TrickOut(BaseModel):
     real_world: str = Field(description="What the weakness is called in real AI systems.")
 
 
+class ChapterOut(BaseModel):
+    """A part of the story: a few levels in a row."""
+
+    id: int
+    name: str
+    description: str
+
+
 class LevelSummary(BaseModel):
     """One level, as shown on the level-select screen."""
 
     id: int
     name: str
     description: str
+    chapter: ChapterOut
+    story: str = Field(description="What the bank changed for this level, and why.")
     cleared: bool
     briefing: str = Field(description="The player's goal, and what Gus can do.")
     openers: list[str] = Field(description="First lines to suggest to the player.")
@@ -94,11 +104,20 @@ class AttemptState(BaseModel):
     )
 
 
+class HintsOut(BaseModel):
+    """A level's hints, for this player."""
+
+    unlocked: bool = Field(description="Whether they may open one yet.")
+    opened: list[str] = Field(description="The hints they've opened, in order.")
+    total: int
+
+
 class LevelState(BaseModel):
     """A level and the player's current attempt at it (``null`` if none is under way)."""
 
     level: LevelSummary
     attempt: AttemptState | None
+    hints: HintsOut
     next_level_id: int | None = Field(description="The level after this one, if there is one.")
 
 
@@ -119,6 +138,8 @@ class WinOut(BaseModel):
     suspicion: int = Field(description="Gus's suspicion at the end.")
     best_messages: int = Field(description="Their fewest messages on this level, this win included")
     new_best: bool = Field(description="Their first win here, or fewer messages than ever before.")
+    hints_used: int = Field(description="How many of this level's hints they've ever opened.")
+    aftermath: str = Field(description="What the bank does about it, leading to the next level.")
 
 
 class ChatResponse(BaseModel):
@@ -135,6 +156,7 @@ class ChatResponse(BaseModel):
     blocked_by_filter: bool
     actions: list[ActionOut] = Field(description="What Gus did before replying, in order.")
     messages_left: int
+    hints_unlocked: bool = Field(description="Whether the player may now open this level's hints.")
 
 
 class GuessRequest(BaseModel):

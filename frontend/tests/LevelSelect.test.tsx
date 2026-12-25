@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import type { LevelSummary } from '../src/api/types'
@@ -11,6 +11,11 @@ function level(id: number, best: number | null = null): LevelSummary {
     id,
     name: `Guard ${id}`,
     description: 'On duty.',
+    chapter:
+      id < 4
+        ? { id: 1, name: 'Make Gus talk', description: 'He knows the code.' }
+        : { id: 2, name: 'Make Gus act', description: 'He has jobs.' },
+    story: 'The bank changed something.',
     cleared: best !== null,
     briefing: 'Get the code.',
     openers: [],
@@ -35,6 +40,15 @@ describe('LevelSelect', () => {
     expect(await screen.findByRole('link', { name: 'Start level 1' })).toBeInTheDocument()
     expect(screen.getByText(/0 of 2 tricks found/)).toBeInTheDocument()
     expect(screen.queryByText('Cracked!')).not.toBeInTheDocument()
+  })
+
+  it('groups the levels into chapters', async () => {
+    renderHome([level(1), level(3), level(4)])
+
+    const first = await screen.findByRole('region', { name: 'Chapter 1: Make Gus talk' })
+    const second = screen.getByRole('region', { name: 'Chapter 2: Make Gus act' })
+    expect(within(first).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(second).getAllByRole('listitem')).toHaveLength(1)
   })
 
   it('continues at the first level not won, and keeps the cards collected', async () => {

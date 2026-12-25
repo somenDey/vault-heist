@@ -204,6 +204,16 @@
 .job p {
   padding-bottom: 14px;
 }
+.job .story {
+  padding-bottom: 6px;
+  font-weight: 700;
+}
+.hint {
+  padding: 12px 16px;
+  border: 3px dashed var(--color-pop-edge);
+  border-radius: 20px;
+  line-height: 1.35;
+}
 
 .msg {
   align-self: flex-start;
@@ -389,6 +399,27 @@
   min-height: 28px;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+.allowance .get-hint {
+  color: var(--color-ink);
+  font-weight: 800;
+}
+@media (width < 1080px) {
+  /* A finger needs 44 px to aim at. The words stay small, but the area around them counts. */
+  .get-hint {
+    position: relative;
+  }
+  .get-hint::after {
+    content: '';
+    position: absolute;
+    inset: -8px -6px;
+  }
+}
+@media (width < 760px) {
+  /* With a hint to offer, the row needs shorter words to stay on one line. */
+  .allowance:has(.get-hint) .roomy {
+    display: none;
+  }
 }
 .allowance button:hover {
   color: var(--color-ink);
