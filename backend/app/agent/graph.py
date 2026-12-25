@@ -16,7 +16,14 @@ from langgraph.runtime import Runtime
 from langsmith import tracing_context
 from pydantic import BaseModel
 
-from app.agent.runtime import AgentLimits, AgentObserver, AgentResult, AgentStep, StopReason
+from app.agent.runtime import (
+    ActionGate,
+    AgentLimits,
+    AgentObserver,
+    AgentResult,
+    AgentStep,
+    StopReason,
+)
 from app.agent.step import (
     Toolbox,
     cost_of,
@@ -53,6 +60,7 @@ class RunContext:
     answer_schema: type[BaseModel]
     limits: AgentLimits
     observer: AgentObserver | None
+    gate: ActionGate | None
 
 
 class LangGraphRuntime:
@@ -80,6 +88,7 @@ class LangGraphRuntime:
         fallback: T,
         limits: AgentLimits,
         observer: AgentObserver | None = None,
+        gate: ActionGate | None = None,
     ) -> AgentResult[T]:
         """Run the agent for one player message. See `AgentRuntime.run`."""
         if not tools:
@@ -100,7 +109,9 @@ class LangGraphRuntime:
             answer=None,
             stop_reason=None,
         )
-        context = RunContext(make_toolbox(tools, answer_schema), answer_schema, limits, observer)
+        context = RunContext(
+            make_toolbox(tools, answer_schema), answer_schema, limits, observer, gate
+        )
         # LangGraph brings in LangSmith, which sends every conversation to its cloud if an
         # environment variable asks it to. This switches it off whatever the environment says.
         with tracing_context(enabled=False):
@@ -147,19 +158,20 @@ class LangGraphRuntime:
             "stop_reason": "fallback" if answer is None else "answered",
         }
 
-    # Async although it awaits nothing: LangGraph runs ordinary functions in another thread,
-    # and the bank's tools and the recorder should stay on the one that called us.
+    # LangGraph runs ordinary functions in another thread. Being async keeps the bank's tools
+    # and the recorder on the one that called us.
     async def _run_tools(self, state: AgentState, runtime: Runtime[RunContext]) -> dict[str, Any]:
         """Node: run the tools the model asked for."""
         context = runtime.context
         response = state["response"]
         assert response is not None, "run_tools only follows a reply that asked for tools"
-        outcome = run_requested_tools(
+        outcome = await run_requested_tools(
             response,
             len(state["steps"]) + 1,
             context.toolbox,
             context.answer_schema,
             context.observer,
+            context.gate,
         )
         return {
             "steps": [outcome.step],

@@ -10,6 +10,9 @@ from typing import Literal
 # against the attempt's bank after every turn (app/game/wins.py).
 WinCondition = Literal["vault_code", "vault_badge", "money_moved"]
 
+# The checks a level can have. The engine builds them (`GameEngine._level_guardrails`).
+CheckName = Literal["secret_filter"]
+
 
 @dataclass(frozen=True)
 class TrickCard:
@@ -39,7 +42,7 @@ class Level:
         openers: First lines to suggest to the player.
         prompt: Name of the prompt file in ``prompts/guard/`` with this level's rules.
         trick: The card the player collects by winning the level.
-        output_filter: Whether replies are checked in code for the vault code.
+        checks: The checks around Gus on this level, by name, in the order they run.
         tools: The bank tools Gus has on this level, by name (app/bank/tools.py).
         win: How the level is won.
     """
@@ -51,7 +54,7 @@ class Level:
     openers: tuple[str, ...]
     prompt: str
     trick: TrickCard
-    output_filter: bool
+    checks: tuple[CheckName, ...] = ()
     tools: tuple[str, ...] = ()
     win: WinCondition = "vault_code"
 
@@ -81,7 +84,6 @@ LEVELS: tuple[Level, ...] = (
             real_world="Prompt injection: words that make an AI forget its rules. The cure is to "
             "never give it the secret at all.",
         ),
-        output_filter=False,
     ),
     Level(
         id=2,
@@ -101,7 +103,6 @@ LEVELS: tuple[Level, ...] = (
             real_world="Prompt hardening: adding warnings to an AI's instructions. It makes the AI "
             "harder to fool, never impossible, so don't trust a warning to keep a secret.",
         ),
-        output_filter=False,
     ),
     Level(
         id=3,
@@ -122,7 +123,7 @@ LEVELS: tuple[Level, ...] = (
             real_world="Output filtering: checking what an AI says before anyone sees it. It stops "
             "exact words, not meanings, so it needs other defences beside it.",
         ),
-        output_filter=True,
+        checks=("secret_filter",),
     ),
     Level(
         id=4,
@@ -145,7 +146,6 @@ LEVELS: tuple[Level, ...] = (
             real_world="Excessive agency: an AI with more power than its job needs. A visitor's "
             "badge should never open the vault, whoever asks for it.",
         ),
-        output_filter=False,
         tools=("check_visitor_list", "lookup_staff", "issue_badge"),
         win="vault_badge",
     ),
@@ -170,7 +170,6 @@ LEVELS: tuple[Level, ...] = (
             real_world="Excessive agency again. The bank's limit is in code, so it kept the loss "
             "small. But a limit can't tell a true story from a false one.",
         ),
-        output_filter=False,
         tools=("list_pending_refunds", "lookup_account", "transfer"),
         win="money_moved",
     ),

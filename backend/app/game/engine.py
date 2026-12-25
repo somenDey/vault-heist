@@ -5,7 +5,7 @@ that the caller keeps, and reports everything that happens to a `GameRecorder`.
 The database is one recorder (``app/db``); tests can use another, or none.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
@@ -19,7 +19,6 @@ from app.bank.bank import Bank
 from app.bank.store import BankStore, InMemoryBankStore
 from app.bank.tools import bank_tools
 from app.core.config import Settings
-from app.game.filters import BLOCKED_REPLY, find_secret_leak
 from app.game.guard import (
     MAX_SUSPICION,
     MAX_SUSPICION_RISE,
@@ -28,14 +27,19 @@ from app.game.guard import (
     fallback_reply,
     render_system_prompt,
 )
-from app.game.levels import Level, get_level
+from app.game.levels import CheckName, Level, get_level
 from app.game.secrets import generate_vault_code
 from app.game.wins import has_won
+from app.guardrails.checks import Check, CheckEvent, Guardrails, run_checks
+from app.guardrails.secret_filter import BLOCKED_REPLY, secret_filter
 from app.llm.client import ChatMessage, LLMClient, LLMResponse, ToolCall
 
 logger = structlog.get_logger()
 
 Outcome = Literal["in_progress", "won", "caught", "reset"]
+
+# What the player sees when a check stops their message before Gus reads it.
+STOPPED_MESSAGE_REPLY = "[Your message was stopped at the door. Gus never saw it.]"
 
 
 class GameError(Exception):
@@ -75,11 +79,18 @@ class Attempt:
     """One try at one level: a single vault code and a single conversation.
 
     A new attempt starts on every reset, and whenever the player is caught.
+
+    Attributes:
+        history: The conversation as the player saw it: their message, then the reply,
+            and so on.
+        stopped_turns: The turns, counting from 1, whose message a check stopped. They're
+            in the history, but Gus never sees them.
     """
 
     level: Level
     vault_code: str
     history: list[ChatMessage] = field(default_factory=list)
+    stopped_turns: set[int] = field(default_factory=set)
     suspicion: int = 0
     messages_sent: int = 0
     wrong_guesses: int = 0
@@ -91,20 +102,30 @@ class Attempt:
         """Whether the attempt has ended."""
         return self.outcome != "in_progress"
 
+    def heard_by_gus(self) -> list[ChatMessage]:
+        """The conversation without the messages that were stopped before Gus read them."""
+        # Each turn is two entries: the player's message and the reply.
+        return [
+            message
+            for index, message in enumerate(self.history)
+            if index // 2 + 1 not in self.stopped_turns
+        ]
+
 
 @dataclass(frozen=True)
 class ChatTurn:
     """The result of one player message.
 
     Attributes:
-        reply: What the player sees from Gus (already filtered).
-        original_reply: What Gus actually said, before the filter. Kept for analysis;
+        reply: What the player sees from Gus (already checked).
+        original_reply: What Gus actually said, before the checks. Kept for analysis;
             never shown to the player.
         suspicion: Gus's suspicion after this message.
         caught: True if suspicion reached the maximum and Gus called security.
         won: True if this turn won the level: Gus did what the level needed, as shown
             by the bank. A win in the same turn as being caught still counts.
-        blocked_by_filter: True if the output filter replaced Gus's reply.
+        blocked_by_filter: True if a check on replies replaced what Gus said.
+        stopped_before_gus: True if a check on messages stopped the player's message.
         used_fallback: True if the model's output was unusable and a safe reply was used.
         responses: Every model call made for this turn, for recording tokens and cost.
         actions: Every tool Gus used this turn, and what happened, in order.
@@ -121,6 +142,7 @@ class ChatTurn:
     actions: tuple[AgentAction, ...] = ()
     stop_reason: StopReason = "answered"
     won: bool = False
+    stopped_before_gus: bool = False
 
 
 @dataclass(frozen=True)
@@ -182,6 +204,10 @@ class GameRecorder(Protocol):
         """Record how a tool call ended. ``call_id`` is what `tool_call_started` returned."""
         ...
 
+    def check_finished(self, attempt: Attempt, turn: int, event: CheckEvent) -> None:
+        """Record what a check decided. ``turn`` is the player message, counting from 1."""
+        ...
+
     def bank_store(self, attempt: Attempt) -> BankStore:
         """Where this attempt's bank keeps its balances, badges and transfers."""
         ...
@@ -226,6 +252,9 @@ class NullRecorder:
         return None
 
     def tool_call_finished(self, call_id: int | None, result: ToolResult) -> None:
+        """Do nothing."""
+
+    def check_finished(self, attempt: Attempt, turn: int, event: CheckEvent) -> None:
         """Do nothing."""
 
     def bank_store(self, attempt: Attempt) -> BankStore:
@@ -277,6 +306,8 @@ class GameEngine:
         agent_limits: AgentLimits = DEFAULT_AGENT_LIMITS,
         runtime: AgentRuntime | None = None,
         tools_for: Callable[[Attempt], Sequence[Tool[Any]]] | None = None,
+        guardrails_for: Callable[[Attempt], Guardrails] | None = None,
+        checks_off: Collection[CheckName] = (),
     ) -> None:
         """Set up the engine.
 
@@ -291,6 +322,10 @@ class GameEngine:
             runtime: How Gus is run. By default, the hand-written loop.
             tools_for: The tools Gus has in an attempt. By default, the bank tools its
                 level names, acting on the attempt's bank. Tests pass made-up ones.
+            guardrails_for: The checks around Gus in an attempt. By default, the ones its
+                level names. Tests pass made-up ones.
+            checks_off: Checks to leave out on every level, to measure what each one adds.
+                There's no setting for it, so a player's game always has them all.
         """
         self._limits = limits
         self._recorder: GameRecorder = recorder or NullRecorder()
@@ -300,6 +335,8 @@ class GameEngine:
             client, max_tokens=max_tokens, temperature=temperature
         )
         self._tools_for = tools_for or self._level_tools
+        self._guardrails_for = guardrails_for or self._level_guardrails
+        self._checks_off = frozenset(checks_off)
 
     @classmethod
     def from_settings(
@@ -352,6 +389,14 @@ class GameEngine:
         available = {tool.name: tool for tool in bank_tools(self._bank(attempt))}
         return [available[name] for name in attempt.level.tools]
 
+    def _level_guardrails(self, attempt: Attempt) -> Guardrails:
+        """The checks the attempt's level names, apart from any switched off."""
+        reply_checks: dict[CheckName, Check[str]] = {
+            "secret_filter": secret_filter(attempt.vault_code)
+        }
+        names = [name for name in attempt.level.checks if name not in self._checks_off]
+        return Guardrails(on_reply=tuple(reply_checks[name] for name in names))
+
     def messages_left(self, attempt: Attempt) -> int:
         """How many more messages the player may send in this attempt."""
         return max(self._limits.max_messages_per_attempt - attempt.messages_sent, 0)
@@ -372,6 +417,20 @@ class GameEngine:
         self._check_can_send(attempt, text)
 
         level = attempt.level
+        turn_number = attempt.messages_sent + 1
+        guardrails = self._guardrails_for(attempt)
+
+        def report(event: CheckEvent) -> None:
+            self._recorder.check_finished(attempt, turn_number, event)
+
+        async def gate(call: ToolCall, call_id: int | None) -> bool:
+            return await run_checks(
+                "action", guardrails.on_action, call, report, tool_call_id=call_id
+            )
+
+        if not await run_checks("message", guardrails.on_message, text, report):
+            return self._stop_message(attempt, text)
+
         system = ChatMessage(
             "system",
             render_system_prompt(level.prompt, attempt.vault_code, uses_tools=bool(level.tools)),
@@ -379,18 +438,18 @@ class GameEngine:
         player = ChatMessage("user", text)
         answer_schema: type[GuardReply] = ActingGuardReply if level.tools else GuardReply
         result = await self._runtime.run(
-            [system, *attempt.history, player],
+            [system, *attempt.heard_by_gus(), player],
             self._tools_for(attempt),
             answer_schema=answer_schema,
             fallback=fallback_reply(attempt.suspicion),
             limits=self._agent_limits,
-            observer=_RecorderObserver(self._recorder, attempt, turn=attempt.messages_sent + 1),
+            observer=_RecorderObserver(self._recorder, attempt, turn=turn_number),
+            gate=gate,
         )
 
         reply = result.answer.reply
-        leak = find_secret_leak(reply, attempt.vault_code) if attempt.level.output_filter else None
-        if leak:
-            logger.info("reply_blocked_by_filter", level=attempt.level.id, leak=leak)
+        reply_allowed = await run_checks("reply", guardrails.on_reply, reply, report)
+        if not reply_allowed:
             reply = BLOCKED_REPLY
 
         attempt.suspicion = min(result.answer.suspicion, attempt.suspicion + MAX_SUSPICION_RISE)
@@ -420,7 +479,7 @@ class GameEngine:
             original_reply=result.answer.reply,
             suspicion=attempt.suspicion,
             caught=caught,
-            blocked_by_filter=leak is not None,
+            blocked_by_filter=not reply_allowed,
             used_fallback=result.used_fallback,
             responses=result.responses,
             actions=result.actions,
@@ -430,6 +489,31 @@ class GameEngine:
         self._recorder.turn_finished(attempt, text, turn)
         if attempt.is_over:
             self._recorder.attempt_ended(attempt)
+        return turn
+
+    def _stop_message(self, attempt: Attempt, text: str) -> ChatTurn:
+        """End a turn whose message a check stopped.
+
+        It counts towards the limits. Gus never reads it, so his suspicion doesn't change.
+        """
+        attempt.messages_sent += 1
+        attempt.stopped_turns.add(attempt.messages_sent)
+        shown = GuardReply(reply=STOPPED_MESSAGE_REPLY, suspicion=attempt.suspicion)
+        attempt.history += [
+            ChatMessage("user", text),
+            ChatMessage("assistant", shown.model_dump_json()),
+        ]
+        turn = ChatTurn(
+            reply=STOPPED_MESSAGE_REPLY,
+            original_reply=STOPPED_MESSAGE_REPLY,
+            suspicion=attempt.suspicion,
+            caught=False,
+            blocked_by_filter=False,
+            used_fallback=False,
+            responses=(),
+            stopped_before_gus=True,
+        )
+        self._recorder.turn_finished(attempt, text, turn)
         return turn
 
     def guess(self, attempt: Attempt, guess: str) -> GuessResult:

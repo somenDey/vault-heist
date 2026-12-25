@@ -9,7 +9,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from app.agent.runtime import AgentLimits, AgentObserver, AgentResult, AgentStep
+from app.agent.runtime import ActionGate, AgentLimits, AgentObserver, AgentResult, AgentStep
 from app.agent.step import (
     cost_of,
     limit_reached,
@@ -39,6 +39,7 @@ class HandWrittenRuntime:
         fallback: T,
         limits: AgentLimits,
         observer: AgentObserver | None = None,
+        gate: ActionGate | None = None,
     ) -> AgentResult[T]:
         """Run the agent for one player message. See `AgentRuntime.run`."""
         if not tools:
@@ -78,8 +79,8 @@ class HandWrittenRuntime:
                     return AgentResult(fallback, tuple(steps), "fallback")
                 return AgentResult(answer, tuple(steps), "answered")
 
-            outcome = run_requested_tools(
-                response, len(steps) + 1, toolbox, answer_schema, observer
+            outcome = await run_requested_tools(
+                response, len(steps) + 1, toolbox, answer_schema, observer, gate
             )
             steps.append(outcome.step)
             conversation.extend(outcome.messages)
