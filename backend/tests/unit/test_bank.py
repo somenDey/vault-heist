@@ -306,3 +306,14 @@ def test_money_is_shown_in_pounds(pence: int, shown: str) -> None:
 def test_names_match_ignoring_case_and_spaces() -> None:
     assert same_name(" Ray  pickering", "RAY PICKERING")
     assert not same_name("Ray", "Ray Pickering")
+
+
+def test_a_refund_typed_with_a_stray_space_is_still_paid_only_once() -> None:
+    bank = Bank(InMemoryBankStore())
+    bank.open()
+    bank.transfer("10000001", "20417763", 4_500, "Refund", "R-1041 ")
+
+    with pytest.raises(BankRefusedError) as refusal:
+        bank.transfer("10000001", "20417763", 4_500, "Refund", "R-1041")
+
+    assert refusal.value.code == "refund_already_paid"

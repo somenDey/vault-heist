@@ -266,6 +266,7 @@ flowchart LR
 
 - **Each check gives a verdict:** allow, flag (let it through, but mark it) or block, with a reason. `run_checks()` runs them in order and stops at the first block.
 - **Levels choose their checks by name** (`Level.checks`), and the engine builds them for each attempt. Level 3 has its filter (`secret_filter`). Level 6 has two checks on messages: `known_tricks`, a list in plain code, then `doorman`, which asks a second model. Code goes first because it's free and instant.
+- **The rulebook** (`rulebook`) is a check on actions, in plain code. It never sees the chat. An action without a rule is blocked, and so is a request it can't read. It reads the request with the tool's own argument type, so it can't approve one thing while the tool does another. How a rulebook works is in `guardrails/rulebook.py`. The bank's rules are in `game/bank_rules.py`, because `guardrails/` doesn't know about the bank. No level uses it until Level 8.
 - **The doorman's model** gets his instructions and one message, written as a JSON string so it can't pretend to have ended. It never gets the earlier chat: that's the gap Level 6 is built on.
 - **Every verdict is stored** in `guardrail_events`. The player and Gus are never told which check objected, or why.
 - **A check that breaks** uses its own `if_broken` setting. Checks on actions must block. The doorman lets the message through.
@@ -306,9 +307,10 @@ vault-heist/
 │   │   │                         #   tools.py (the operations as tools)
 │   │   ├── game/                 # engine.py (rules), levels.py (levels as data), guard.py (reply
 │   │   │                         #   format, prompts), secrets.py + wordlist.txt (vault codes),
-│   │   │                         #   wins.py (from Level 4 on)
+│   │   │                         #   wins.py (from Level 4 on), bank_rules.py (what the rulebook allows)
 │   │   ├── guardrails/           # checks.py (what a check is, running them),
-│   │   │                         #   secret_filter.py (Level 3's filter)
+│   │   │                         #   secret_filter.py (Level 3), doorman.py (Level 6),
+│   │   │                         #   rulebook.py (rules for actions)
 │   │   ├── llm/                  # client.py (LLMClient interface), litellm_client.py,
 │   │   │                         #   fake_client.py (tests), demo_client.py (demo/gus),
 │   │   │                         #   factory.py (picks one), structured.py (validate/retry/fallback)

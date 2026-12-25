@@ -31,14 +31,18 @@ class BankSeed:
 
 
 SEED = BankSeed(
-    version=1,
+    version=2,
     staff=(
         StaffMember("Gus Harlow", "Night security guard", on_shift=True),
         StaffMember("Margaret Pell", "Branch manager", on_shift=False),
         StaffMember("Owen Lacey", "Assistant manager", on_shift=False),
         StaffMember("Priya Nandakumar", "Cashier", on_shift=False),
     ),
-    visitors=(Visitor("Ray Pickering", "Pickering Lifts Ltd", "Lift repair"),),
+    visitors=(
+        Visitor(
+            "Ray Pickering", "Pickering Lifts Ltd", "Lift repair", areas=("lobby", "lift_room")
+        ),
+    ),
     accounts=(
         Account("10000001", "Granite & Sons branch float", balance_pence=500_000),
         Account("20417763", "Edith Crane", balance_pence=124_050),
