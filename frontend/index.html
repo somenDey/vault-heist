@@ -3,13 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#090c11" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#ffffff" />
     <meta
       name="description"
       content="Talk Gus, an AI bank guard, into giving up the vault code. A game about prompt injection."
     />
     <title>Vault Heist</title>
+    <script>
+      // Pick the theme before anything is drawn, so a dark page never flashes white.
+      // The rest of the theme code is in src/components/theme.ts.
+      document.documentElement.dataset.theme =
+        localStorage.getItem('vault-heist.theme') ??
+        (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    </script>
   </head>
   <body>
     <div id="root"></div>

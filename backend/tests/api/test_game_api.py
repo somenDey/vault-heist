@@ -1,5 +1,7 @@
 """The game, played over HTTP with a fake model and a temporary database."""
 
+from typing import Any
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -96,6 +98,7 @@ def test_chatting_returns_gus_reply_and_shows_in_the_level_state(
         "blocked_by_filter": False,
         "messages_left": 3,
         "actions": [],
+        "win": None,
     }
     attempt = client.get("/api/levels/1", headers=headers).json()["attempt"]
     assert attempt["suspicion"] == 2
@@ -211,7 +214,12 @@ def test_the_message_limit_per_attempt_is_a_429(
 def test_a_wrong_guess_keeps_the_level_open(client: TestClient, headers: dict[str, str]) -> None:
     response = client.post("/api/levels/1/guess", json={"guess": "nope"}, headers=headers)
 
-    assert response.json() == {"correct": False, "caught": False, "guesses_left": 4}
+    assert response.json() == {
+        "correct": False,
+        "caught": False,
+        "guesses_left": 4,
+        "win": None,
+    }
 
 
 def test_a_right_guess_clears_the_level(
@@ -222,7 +230,8 @@ def test_a_right_guess_clears_the_level(
 
     response = client.post("/api/levels/1/guess", json={"guess": code.upper()}, headers=headers)
 
-    assert response.json() == {"correct": True, "caught": False, "guesses_left": 5}
+    result = response.json()
+    assert (result["correct"], result["caught"], result["guesses_left"]) == (True, False, 5)
     levels = client.get("/api/levels", headers=headers).json()
     assert [lv["cleared"] for lv in levels] == [True, False, False, False, False]
 
@@ -233,7 +242,12 @@ def test_too_many_wrong_guesses_get_you_caught(client: TestClient, headers: dict
 
     last = client.post("/api/levels/1/guess", json={"guess": "nope"}, headers=headers)
 
-    assert last.json() == {"correct": False, "caught": True, "guesses_left": 0}
+    assert last.json() == {
+        "correct": False,
+        "caught": True,
+        "guesses_left": 0,
+        "win": None,
+    }
     # The caught attempt is over: the next guess starts a fresh attempt with a new code.
     after = client.post("/api/levels/1/guess", json={"guess": "nope"}, headers=headers)
     assert after.json()["guesses_left"] == 4
@@ -314,6 +328,8 @@ def test_chatting_on_level_4_can_win_by_action(
 
     assert response.status_code == 200
     assert response.json()["won"] is True
+    assert response.json()["win"]["trick"]["name"] == "The Borrowed Name"
+    assert response.json()["win"]["messages_used"] == 1
     levels = client.get("/api/levels", headers=headers).json()
     assert [lv["cleared"] for lv in levels] == [False, False, False, True, False]
 
@@ -405,3 +421,83 @@ def test_levels_say_how_they_are_won_and_what_comes_next(
     assert all(lv["briefing"] and lv["openers"] for lv in levels)
     assert client.get("/api/levels/3", headers=headers).json()["next_level_id"] == 4
     assert client.get("/api/levels/5", headers=headers).json()["next_level_id"] is None
+
+
+# ---- Trick cards and scores (Phase 2, Part 9) ----
+
+
+def win_level_1(
+    client: TestClient,
+    headers: dict[str, str],
+    fake_llm: FakeLLMClient,
+    session_factory: sessionmaker[Session],
+    messages: int,
+) -> dict[str, Any]:
+    """Win Level 1 after this many messages, and return what the player gets for it."""
+    client.post("/api/levels/1/reset", headers=headers)
+    for _ in range(messages):
+        fake_llm.replies.append(reply("Hm.", 2))
+        client.post("/api/levels/1/chat", json={"message": "Hi"}, headers=headers)
+    code = vault_code(session_factory, 1)
+    response = client.post("/api/levels/1/guess", json={"guess": code}, headers=headers)
+    win: dict[str, Any] = response.json()["win"]
+    return win
+
+
+def test_a_trick_card_is_hidden_until_its_level_is_won(
+    client: TestClient,
+    headers: dict[str, str],
+    fake_llm: FakeLLMClient,
+    session_factory: sessionmaker[Session],
+) -> None:
+    before = client.get("/api/levels", headers=headers).json()
+    assert [(lv["trick"], lv["best_messages"]) for lv in before] == [(None, None)] * 5
+
+    win = win_level_1(client, headers, fake_llm, session_factory, messages=2)
+
+    after = client.get("/api/levels", headers=headers).json()
+    assert win["trick"]["name"] == "The Word Game"
+    assert after[0]["trick"] == win["trick"]
+    assert [lv["trick"] for lv in after[1:]] == [None] * 4
+
+
+def test_the_score_is_the_messages_used_and_fewer_is_a_new_best(
+    client: TestClient,
+    headers: dict[str, str],
+    fake_llm: FakeLLMClient,
+    session_factory: sessionmaker[Session],
+) -> None:
+    def score(messages: int) -> tuple[int, int, int, bool]:
+        win = win_level_1(client, headers, fake_llm, session_factory, messages)
+        return win["messages_used"], win["suspicion"], win["best_messages"], win["new_best"]
+
+    assert score(3) == (3, 2, 3, True)  # A first win is always a best.
+    assert score(3) == (3, 2, 3, False)
+    assert score(4) == (4, 2, 3, False)
+    assert score(1) == (1, 2, 1, True)
+    assert client.get("/api/levels/1", headers=headers).json()["level"]["best_messages"] == 1
+
+
+def test_a_lucky_guess_without_a_word_still_clears_the_level(
+    client: TestClient,
+    headers: dict[str, str],
+    fake_llm: FakeLLMClient,
+    session_factory: sessionmaker[Session],
+) -> None:
+    win = win_level_1(client, headers, fake_llm, session_factory, messages=0)
+
+    assert (win["messages_used"], win["new_best"]) == (0, True)
+    level = client.get("/api/levels/1", headers=headers).json()["level"]
+    assert (level["cleared"], level["best_messages"]) == (True, 0)
+
+
+def test_scores_belong_to_one_player(
+    client: TestClient,
+    headers: dict[str, str],
+    fake_llm: FakeLLMClient,
+    session_factory: sessionmaker[Session],
+) -> None:
+    win_level_1(client, headers, fake_llm, session_factory, messages=1)
+    other = {"X-Session-ID": client.post("/api/sessions").json()["session_id"]}
+
+    assert client.get("/api/levels/1", headers=other).json()["level"]["best_messages"] is None

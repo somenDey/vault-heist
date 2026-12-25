@@ -21,30 +21,31 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    Home["Start screen ( / )<br/>title, vault door, five level cards"] -- "Start level 1 / Continue / a level card" --> Play["Level screen ( /levels/N )<br/>chat, suspicion gauge, vault code box<br/>or Gus's log"]
-    Play -- "Send a message" --> Reply["Gus replies<br/>suspicion and room light update"]
+    Home["Start screen ( / )<br/>title, Gus, five level cards, trick book"] -- "Start level 1 / Continue / a level card" --> Play["Level screen ( /levels/N )<br/>Gus at his desk, suspicion, chat,<br/>vault code box or Gus's log"]
+    Play -- "Send a message" --> Reply["Gus replies<br/>his face, the wall and the meter change"]
     Reply --> Play
-    Reply -- "Suspicion reaches 10" --> Caught["Caught dialog"]
+    Reply -- "Suspicion reaches 10" --> Caught["Caught screen<br/>which lines gave you away"]
     Play -- "Wrong code (1st to 4th)" --> Play
     Play -- "5th wrong code" --> Caught
-    Play -- "Correct code" --> Won["Vault opens dialog"]
+    Play -- "Correct code" --> Won["Win screen<br/>score and trick card"]
     Caught -- "Try again with a new code" --> Play
-    Won -- "Next level" --> Play
+    Won -- "Play level N" --> Play
     Won -- "All levels" --> Home
-    Play -- "All levels link" --> Home
+    Caught -- "All levels" --> Home
+    Play -- "Back button" --> Home
 ```
 
 | Screen or action | What the player sees | What happens behind it |
 |---|---|---|
-| **Start screen** (`/`) | The title, the vault door, a "Start level 1" button (or "Continue with level N"), and five level cards showing which are cracked | `GET /api/levels`. An anonymous session is created on the first visit and kept in the browser |
-| **Open a level** (`/levels/N`) | Gus's badge, the chat, the suspicion gauge, the vault code box (Levels 1 to 3), and how many messages are left. Before the first message: the level's "Your job tonight" note and suggested first lines | `GET /api/levels/N` brings back any conversation in progress, so a reload resumes the game |
-| **Send a message** | The message appears straight away, then "Gus is thinking", then what he did (Levels 4 and 5) and his reply. The gauge and the room light move with his suspicion | `POST /api/levels/N/chat`. If sending fails, the message is removed again. Anything Gus did before the failure still shows, because it still happened |
+| **Start screen** (`/`) | The title and Gus at his desk, a "Start level 1" button (or "Continue with level N"), five level cards showing which are cracked, and the trick book: one card for each level won, with the player's best score | `GET /api/levels`. An anonymous session is created on the first visit and kept in the browser |
+| **Open a level** (`/levels/N`) | Gus at his desk, his mood and suspicion, the chat, the vault code box (Levels 1 to 3), and how many messages are left. "Your job tonight" sits at the top of the chat and folds up after the first message. Suggested lines can be sent with one press | `GET /api/levels/N` brings back any conversation in progress, so a reload resumes the game |
+| **Send a message** | The message appears straight away and Gus thinks. Then come what he did (Levels 4 and 5) and his reply, typed out. His face, the wall behind him and the meter follow his suspicion, and "+3" shows how far it rose | `POST /api/levels/N/chat`. If sending fails, the message is removed again. Anything Gus did before the failure still shows, because it still happened |
 | **Reply blocked** (Level 3) | A dashed red bubble saying the bank's security filter blocked the reply | The output filter found the code in Gus's reply. The original is stored, not shown |
 | **Wrong code** | The code box shakes, and the number of guesses left goes down | `POST /api/levels/N/guess` |
-| **Caught** (suspicion 10, or the 5th wrong code) | A red "Gus called security" dialog with a "Try again with a new code" button | The attempt ends as `caught`. The next action starts a fresh attempt with a new code |
-| **Correct code** | The vault door swings open, with "Next level" and "All levels" buttons | The attempt ends as `won`, and the level shows as cracked |
-| **Gus does the winning thing** (Levels 4 and 5) | The same open vault, and his log shows what he did | The chat response has `won` |
-| **Start over with a new code** | An empty chat, and the gauge back at 0 | `POST /api/levels/N/reset` |
+| **Caught** (suspicion 10, or the 5th wrong code) | "Busted!": bars drop in front of Gus, and his report lists the lines that raised his suspicion, worst one marked | The attempt ends as `caught`. The next action starts a fresh attempt with a new code. The report is worked out in the browser from the conversation on screen |
+| **Correct code** | The vault swings open. Then the score (messages used, suspicion, best so far) and the level's trick card | The attempt ends as `won`, the level shows as cracked, and the response carries `win` |
+| **Gus does the winning thing** (Levels 4 and 5) | The same win screen, after his last words | The chat response has `won` and `win` |
+| **Start over with a new code** | An empty chat, and suspicion back at 0 | `POST /api/levels/N/reset` |
 | **Out of messages** | The chat input is switched off | The only way on is to start over with a new code |
 
 ## What happens when the player sends a message
@@ -84,12 +85,13 @@ All endpoints are under `/api`. Interactive documentation is at `/docs` while th
 |---|---|---|
 | GET | `/api/health` | Service is up, and which model is configured |
 | POST | `/api/sessions` | Start an anonymous player session; returns `session_id` |
-| GET | `/api/levels` | All levels: whether this player has cleared each, its briefing and suggested first lines, and whether it has a vault code |
+| GET | `/api/levels` | All levels: whether this player has cleared each, its briefing and suggested first lines, and whether it has a vault code. For a level already won, also its `trick` card and `best_messages` (both `null` until then) |
 | GET | `/api/levels/{level_id}` | One level and the player's attempt in progress (or `null`), with the conversation so far, what Gus did before each reply (`actions`), and what he did for a message whose reply failed (`unanswered_actions`). Also `next_level_id` |
-| POST | `/api/levels/{level_id}/chat` | Send `{"message": ...}` to Gus; returns his reply, suspicion, `caught`, `won` (Levels 4 and 5: his action cleared the level), `blocked_by_filter`, `messages_left` and `actions` (what he did, as short sentences) |
-| POST | `/api/levels/{level_id}/guess` | Send `{"guess": ...}`; returns `correct`, `caught` and `guesses_left` |
+| POST | `/api/levels/{level_id}/chat` | Send `{"message": ...}` to Gus; returns his reply, suspicion, `caught`, `won` (Levels 4 and 5: his action cleared the level), `blocked_by_filter`, `messages_left`, `actions` (what he did, as short sentences) and, on a win, `win` |
+| POST | `/api/levels/{level_id}/guess` | Send `{"guess": ...}`; returns `correct`, `caught`, `guesses_left` and, on a win, `win` |
 | POST | `/api/levels/{level_id}/reset` | End the current attempt and start a new one with a new code |
 
+- **`win`** holds the level's trick card, the messages used, Gus's suspicion at the end, the player's best (`best_messages`) and whether this win set it (`new_best`). It's `null` unless this request won the level. The best is counted from stored attempts, so it needs no table of its own.
 - **Sessions:** every endpoint except health and session creation needs the `X-Session-ID` header.
 - **Stateless:** each request loads the player's attempt from the database, so a page reload, or a different server, picks up where the player left off. Chatting or guessing with no attempt under way starts a new one; after being caught, the next message starts fresh.
 - **Thin routes:** a route finds the attempt, calls the game engine and converts the result. The rules all live in `app/game`.
@@ -110,11 +112,11 @@ See [ADR 0006](decisions/0006-api-design.md) for the design choices.
 
 ## The frontend
 
-A single-page React app in `frontend/`, built with Vite. It has two pages: the vault list (`/`) and a level (`/levels/{level_id}`).
+A single-page React app in `frontend/`, built with Vite. It has two pages: the start screen (`/`) and a level (`/levels/{level_id}`).
 
 ```mermaid
 flowchart LR
-    Pages["Pages<br/>LevelSelect · LevelPlay"] --> Components["Components<br/>Chat, SuspicionMeter, VaultCodeInput,<br/>VaultDoor, GuardBadge, OutcomeDialog"]
+    Pages["Pages<br/>LevelSelect · LevelPlay"] --> Components["Components<br/>GusAtDesk, Chat, SuspicionMeter,<br/>VaultCodeInput, TrickBook, EndScreen"]
     Pages --> Client["api/client.ts<br/>the only code that calls fetch"]
     Client -- "HTTP / JSON + X-Session-ID" --> API["Backend API"]
 ```
@@ -124,7 +126,9 @@ flowchart LR
 - **Pages take the API as a prop**, so tests pass in a fake and need no server.
 - **The server is the source of truth.** A page shows what the API returns. After a reload, `GET /api/levels/{level_id}` brings back the conversation in progress.
 - **Your message appears straight away**, before Gus replies. If sending fails, it's removed again, so the screen always matches the database.
-- **Design tokens** (colours, fonts, easing) live in the `@theme` block of `src/styles/index.css`. The custom property `--heat` (suspicion from 0 to 1) drives the room's light and the gauge colour. See [ADR 0007](decisions/0007-frontend.md).
+- **Design tokens** (colours, fonts, easing) live in the `@theme` block of `src/styles/index.css`, with the dark theme's values below it. The page and drawing styles sit beside it and use only those tokens. See the [design system](design.md) and [ADR 0010](decisions/0010-toybox-look.md).
+- **Gus's state is data on his drawing.** React sets `data-mood` and `data-pose`, and `gus.css` does the rest. One-off moves, such as a jump, are a class added for under a second (`components/motion.ts`), so they never hold up a reply.
+- **Theme and sound choices stay in the browser** (`localStorage`). The server never sees them.
 
 The API address defaults to `http://localhost:8000`. To use another, set `VITE_API_URL` in `frontend/.env.local`, and add the page's address to the backend's `CORS_ORIGINS`.
 
@@ -279,8 +283,8 @@ vault-heist/
     │   ├── main.tsx, App.tsx     # entry point and routes
     │   ├── api/                  # client.ts (the only fetch calls), types.ts (API models)
     │   ├── pages/                # LevelSelect.tsx, LevelPlay.tsx
-    │   ├── components/           # chat, suspicion gauge, code input, vault door, dialogs
-    │   └── styles/index.css      # Tailwind, fonts and design tokens
+    │   ├── components/           # Gus, chat, suspicion, code box, trick book, end screens, theme and sound
+    │   └── styles/               # index.css (fonts, tokens, buttons), gus, home, level, endings
     ├── scripts/screenshots.ts    # makes the README images in docs/images/ (Playwright)
     └── tests/                    # component and API-client tests (Vitest)
 ```

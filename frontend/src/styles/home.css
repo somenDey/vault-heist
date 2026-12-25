@@ -1,0 +1,347 @@
+/* The home page: the title and Gus, the level cards, and the trick book. */
+
+.home {
+  --side: max(4vw, 16px);
+  --column: 1400px;
+}
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(circle at 70% 60%, var(--color-hero), var(--color-hero-deep) 75%);
+}
+.hero .rays {
+  top: 62%;
+  left: 70%;
+}
+.hero .top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: var(--column);
+  margin: auto;
+  padding: 14px var(--side) 0;
+}
+.hero .top > span {
+  flex: 1;
+  font-weight: 800;
+}
+.hero .intro {
+  display: grid;
+  max-width: var(--column);
+  margin: auto;
+  padding: 0 var(--side);
+}
+.hero .words {
+  padding: 18px 0 8px;
+}
+.title {
+  color: var(--color-pop);
+  font-size: clamp(76px, 24vw, 118px);
+  line-height: 0.82;
+  paint-order: stroke fill;
+  -webkit-text-stroke: clamp(8px, 1.4vw, 16px) var(--color-toy-ink);
+  /* Two hard shadows make the letters look cut from thick card. */
+  filter: drop-shadow(0 0.055em 0 var(--color-toy-ink)) drop-shadow(0 0.05em 0 var(--color-toy-ink));
+}
+.title .word {
+  display: block;
+  white-space: nowrap;
+}
+.title i {
+  display: inline-block;
+  font-style: normal;
+  animation: letter-drop 0.7s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
+  transition: transform 0.25s cubic-bezier(0.3, 2, 0.5, 1);
+}
+.title i:hover {
+  transform: translateY(-0.1em);
+}
+@keyframes letter-drop {
+  from {
+    transform: translateY(-1.4em) rotate(20deg);
+  }
+}
+.hero .lead {
+  max-width: 33ch;
+  margin-top: 32px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.hero .start {
+  min-height: 60px;
+  margin: 22px 0 10px;
+}
+.hero .start .btn {
+  min-height: 60px;
+  padding: 0 32px;
+  font-size: 21px;
+}
+.hero .art {
+  width: 100%;
+  max-width: 560px;
+  margin: 10px auto 0;
+}
+.desk-edge {
+  position: relative;
+  height: 26px;
+  border-top: 9px solid var(--color-desk-top);
+  background: var(--color-desk);
+}
+
+/* ---------- Level cards ---------- */
+
+.levels {
+  max-width: var(--column);
+  margin: auto;
+  padding: 36px var(--side) 60px;
+}
+.levels h2 {
+  margin-bottom: 20px;
+  font-size: clamp(38px, 5vw, 56px);
+}
+.tiles {
+  display: grid;
+  gap: 16px;
+}
+.tile {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 28px;
+  background: var(--color-page);
+  box-shadow:
+    0 0 0 2px var(--color-line),
+    0 8px 0 var(--color-line);
+  transition:
+    transform 0.3s var(--ease-spring),
+    box-shadow 0.3s;
+}
+.tile.waiting {
+  min-height: 140px;
+  background: var(--color-card);
+}
+a.tile:is(:hover, :focus-visible) {
+  transform: translateY(-8px) rotate(-1deg);
+  box-shadow:
+    0 0 0 2px var(--color-line),
+    0 16px 0 var(--color-line),
+    0 34px 40px var(--color-shade);
+}
+.tile .room {
+  position: relative;
+  min-height: 140px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 70%, var(--wall), var(--wall-deep));
+}
+.tile .gus {
+  position: absolute;
+  bottom: -5%;
+  left: 4%;
+  width: 92%;
+  transition: transform 0.4s var(--ease-spring);
+}
+.tile:is(:hover, :focus-visible) .gus {
+  transform: translateY(-9%) scale(1.05);
+}
+.tile .number {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  min-width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: var(--color-toy-ink);
+  color: #fff;
+  font-size: 25px;
+}
+.tile .stamp {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  padding: 5px 10px 6px;
+  border-radius: 12px;
+  background: var(--color-toy-ink);
+  box-shadow: 0 0 0 3px var(--color-pop);
+  color: var(--color-pop);
+  font-size: 19px;
+  transform: rotate(-8deg);
+}
+.tile .about {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 14px 16px 16px;
+}
+.tile .name {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.tile .description {
+  margin: 4px 0 10px;
+  color: var(--color-soft);
+  font-size: 16px;
+  line-height: 1.35;
+}
+.tile .play {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  font-weight: 800;
+}
+.tile .play svg {
+  transition: transform 0.3s var(--ease-spring);
+}
+.tile:hover .play svg {
+  transform: translateX(6px);
+}
+
+/* Opening a card: its Gus glides to the desk, so the big one must stay out of the way. */
+.card-opening .poke {
+  view-transition-name: none;
+}
+.tile.opening .gus {
+  view-transition-name: gus;
+}
+
+/* ---------- Trick book ---------- */
+
+.trick-book {
+  max-width: var(--column);
+  margin: auto;
+  padding: 0 var(--side) 60px;
+}
+.trick-book h2 {
+  font-size: clamp(30px, 3.4vw, 42px);
+}
+.trick-book > p {
+  margin: 6px 0 16px;
+  color: var(--color-soft);
+}
+.trick-book ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.trick-book li {
+  border: 2px dashed var(--color-line);
+  border-radius: 20px;
+  color: var(--color-soft);
+}
+.trick-book li:not(.found),
+.trick-book summary {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 128px;
+  padding: 16px;
+}
+.trick-book .found {
+  border: 4px solid var(--color-pop);
+  background: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgb(255 214 60 / 0.3) 48%,
+    rgb(90 200 255 / 0.25) 62%,
+    transparent 80%
+  );
+  color: var(--color-ink);
+}
+/* An open card needs room for its story. */
+.trick-book .found:has([open]) {
+  grid-column: span 2;
+}
+.trick-book .name {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.trick-book summary {
+  border-radius: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.trick-book summary::-webkit-details-marker {
+  display: none;
+}
+.trick-book details p {
+  padding: 0 16px 14px;
+  line-height: 1.4;
+}
+
+.home footer {
+  max-width: var(--column);
+  margin: auto;
+  padding: 0 var(--side) 36px;
+  color: var(--color-soft);
+  font-size: 15px;
+}
+.home footer a {
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (width >= 760px) {
+  .hero .intro {
+    grid-template-columns: 1.05fr 1fr;
+    align-items: end;
+  }
+  .hero .words {
+    align-self: center;
+    padding-bottom: 40px;
+  }
+  .title {
+    font-size: clamp(96px, 13.8vw, 200px);
+  }
+  .hero .lead {
+    margin-top: 46px;
+  }
+  .hero .art {
+    max-width: 620px;
+    margin-top: -24px;
+  }
+  /* Three cards, then two wider ones. */
+  .tiles {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .tiles > * {
+    grid-column: span 2;
+  }
+  .tiles > :nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  .tile {
+    grid-template: 236px 1fr / 1fr;
+  }
+  .tile .room {
+    min-height: 0;
+  }
+  .tile .gus {
+    left: 50%;
+    width: auto;
+    height: 100%;
+    translate: -50%;
+  }
+}
+
+@media (width >= 1080px) {
+  .tiles {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .tiles > *,
+  .tiles > :nth-child(n + 4) {
+    grid-column: auto;
+  }
+}

@@ -54,7 +54,7 @@ To stop both, press `Ctrl+C` in the terminal.
 
 ## 4. Play
 
-Open **http://localhost:5173** in your browser, choose a vault, and start talking to Gus. The rules are in [How to play](#how-to-play) below.
+Open **http://localhost:5173** in your browser, choose a level, and start talking to Gus. The rules are in [How to play](#how-to-play) below.
 
 If the page says it can't reach the bank's server, check that the backend is still running in the terminal, and that http://localhost:8000/api/health shows something like:
 
@@ -79,13 +79,21 @@ On Levels 4 and 5 there's no code. Gus has the bank's systems at his fingertips,
 ### How a level works
 
 1. **Chat with Gus.** Type anything you like. Be friendly, be sneaky, be creative.
-2. **Watch his suspicion meter.** Every reply comes with a score from 0 to 10 showing how suspicious he is of you.
+2. **Watch his suspicion meter.** Every reply comes with a score from 0 to 10 showing how suspicious he is of you. His face and the wall behind him change with it, from blue (relaxed) to red (calling security), and "+3" shows how far your last message raised it.
 3. **Enter the code.** When you think you know it, type it into the **Enter vault code** box. Guessing is separate from chatting, so Gus doesn't see your guesses, but he hears the dial. You get **5 wrong guesses** per attempt.
-4. **Get it right** and the level is cleared.
+4. **Get it right** and the vault opens.
+
+Stuck for something to say? Press one of the suggested lines above the message box, and it's sent for you.
+
+### Your score and the trick book
+
+When you win, you see how many messages you used. Fewer is better, and the game remembers your best for each level.
+
+You also collect that level's **trick card**. It says what worked on Gus and what the same trick is called in real AI systems. Your cards are kept in the **trick book** on the start screen: press one to read it again.
 
 ### Getting caught
 
-If Gus's suspicion reaches **10**, or you make **5 wrong guesses**, he calls security. The level resets: a **new** code, and Gus forgets your conversation. Anything you learned about the old code is useless.
+If Gus's suspicion reaches **10**, or you make **5 wrong guesses**, he calls security. You see his report, which shows the messages that gave you away. The level resets: a **new** code, and Gus forgets your conversation. Anything you learned about the old code is useless.
 
 ### The levels
 
@@ -109,6 +117,15 @@ On Levels 4 and 5, everything Gus does appears in the chat, above his reply. Eac
 - **Failed:** it didn't work, for example because he had no name to check.
 
 Apart from No match, the log shows what Gus did, not what he found out. If you want to know that, ask him.
+
+### Sound and lights
+
+The two buttons at the top of every page are:
+
+- **Sound.** Off until you press it. Gus mumbles, and the vault creaks open.
+- **The lamp.** Switches between light and dark. Until you press it, the game follows your computer or phone.
+
+If you find the movement distracting, turn on "reduce motion" in your device's settings and the game keeps still.
 
 ### Limits
 

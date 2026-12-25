@@ -1,17 +1,22 @@
-// The start screen: what the game is, and the levels.
+// The home page: what the game is, the levels, and the player's trick book.
 
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError, type Api } from '../api/client'
 import type { LevelSummary } from '../api/types'
+import { GusAtDesk } from '../components/GusAtDesk'
+import { SoundButton, ThemeButton } from '../components/Icons'
 import { LevelCard } from '../components/LevelCard'
-import { VaultDoor } from '../components/VaultDoor'
+import { TrickBook } from '../components/TrickBook'
 
 const REPO_URL = 'https://github.com/somenDey/vault-heist'
+/** How far each letter of the title leans, in degrees. */
+const LETTER_LEAN = [-4, 3, -2, 4, -3]
 
 export function LevelSelect({ api }: { api: Pick<Api, 'listLevels'> }) {
   const [levels, setLevels] = useState<LevelSummary[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [opening, setOpening] = useState<number | null>(null)
 
   useEffect(() => {
     api
@@ -27,84 +32,91 @@ export function LevelSelect({ api }: { api: Pick<Api, 'listLevels'> }) {
   const started = levels?.some((level) => level.cleared) ?? false
 
   return (
-    <div className="overflow-x-clip">
-      <div className="roomlight" />
-      <main className="mx-auto max-w-6xl px-5 sm:px-8">
-        <section className="relative grid items-center gap-8 pt-10 pb-16 sm:pt-16 lg:min-h-[88dvh] lg:grid-cols-[1fr_1.1fr] lg:gap-4 lg:pb-20">
-          <div className="relative z-10">
-            <h1
-              translate="no"
-              className="animate-rise font-stencil text-[clamp(5.5rem,16vw,11.5rem)] leading-[0.78] font-black tracking-tight text-gold [text-shadow:0_2px_0_var(--color-gold-deep),0_18px_60px_rgb(245_184_61/0.25)]"
-            >
-              Vault
-              <br />
-              Heist
+    <main className={`home ${opening === null ? '' : 'card-opening'}`}>
+      <div className="hero">
+        <div className="rays" />
+        <div className="top">
+          <span>Granite &amp; Sons Savings</span>
+          <SoundButton />
+          <ThemeButton />
+        </div>
+        <div className="intro">
+          <div className="words">
+            <h1 className="title display" translate="no">
+              <span className="sr-only">Vault Heist</span>
+              <TitleWord letters="Vault" delay={0} />
+              <TitleWord letters="Heist" delay={5} />
             </h1>
-            <p className="mt-8 max-w-[30ch] animate-rise text-xl text-pretty text-chalk/90 [animation-delay:150ms] sm:text-2xl">
-              Gus guards the vault at Granite &amp; Sons Savings. Talk him out of the code, or into
-              breaking the rules for you, before he calls security.
+            <p className="lead">
+              Gus guards the vault. Talk him out of the code before he calls security.
             </p>
-            {next && (
-              <div className="mt-10 flex animate-rise flex-wrap items-center gap-x-6 gap-y-3 [animation-delay:300ms]">
-                <Link to={`/levels/${next.id}`} className="btn-gold px-8 py-4 text-lg">
+            {/* Always takes up its space, so the page doesn't jump when the levels arrive. */}
+            <div className="start">
+              {next && (
+                <Link to={`/levels/${next.id}`} viewTransition className="btn btn-pop">
                   {started ? `Continue with level ${next.id}` : 'Start level 1'}
                 </Link>
-                <a
-                  href="#vaults"
-                  className="text-fog underline decoration-rivet underline-offset-[6px] transition hover:text-chalk hover:decoration-fog"
-                >
-                  See all the levels
-                </a>
-              </div>
-            )}
-          </div>
-
-          {/* The door, under a lamp. The pool of light is drawn behind it. */}
-          <div className="relative mx-auto w-full max-w-[19rem] sm:max-w-md lg:max-w-none lg:translate-x-10">
-            <div className="absolute -inset-[18%] -z-10 rounded-full bg-[radial-gradient(closest-side,rgb(245_184_61/0.22),transparent)]" />
-            <VaultDoor />
-          </div>
-        </section>
-
-        <section id="vaults" aria-labelledby="vaults-title" className="scroll-mt-8 pb-24">
-          <h2 id="vaults-title" className="font-stencil text-5xl font-black text-chalk sm:text-6xl">
-            Pick a level
-          </h2>
-          <p className="mt-3 max-w-[56ch] text-lg text-fog">
-            On Levels 1 to 3, get Gus to tell you the code. On Levels 4 and 5, get him to do
-            something he shouldn’t. Play them in any order.
-          </p>
-          {error && (
-            <p role="alert" className="mt-6 text-alarm">
-              {error}
-            </p>
-          )}
-          {!levels && !error && (
-            <div className="mt-10 grid gap-5 md:grid-cols-6" aria-label="Loading levels">
-              {[0, 1, 2].map((box) => (
-                <div
-                  key={box}
-                  className="h-80 animate-pulse md:col-span-2 rounded-[1.25rem] bg-vault"
-                />
-              ))}
+              )}
             </div>
-          )}
-          {levels && (
-            <ol className="mt-10 grid gap-5 md:grid-cols-6">
-              {levels.map((level) => (
-                <LevelCard key={level.id} level={level} />
-              ))}
-            </ol>
-          )}
-        </section>
+          </div>
+          <div className="art">
+            <GusAtDesk mood={1} />
+          </div>
+        </div>
+        <div className="desk-edge" />
+      </div>
 
-        <footer className="border-t border-rivet/60 py-8 text-sm text-fog">
-          A portfolio project about prompt injection.{' '}
-          <a href={REPO_URL} className="text-chalk underline underline-offset-4 hover:text-gold">
-            Source on GitHub
-          </a>
-        </footer>
-      </main>
-    </div>
+      <section className="levels" aria-labelledby="levels-title">
+        <h2 id="levels-title" className="display">
+          Pick a level
+        </h2>
+        {error && (
+          <p role="alert" className="oops">
+            {error}
+          </p>
+        )}
+        {!levels && !error && (
+          <div className="tiles" role="status" aria-label="Loading levels">
+            {[0, 1, 2, 3, 4].map((tile) => (
+              <div key={tile} className="tile waiting" />
+            ))}
+          </div>
+        )}
+        {levels && (
+          <ol className="tiles">
+            {levels.map((level) => (
+              <LevelCard
+                key={level.id}
+                level={level}
+                opening={opening === level.id}
+                onOpen={() => setOpening(level.id)}
+              />
+            ))}
+          </ol>
+        )}
+      </section>
+
+      {levels && <TrickBook levels={levels} />}
+
+      <footer>
+        A portfolio project about prompt injection. <a href={REPO_URL}>Source on GitHub</a>
+      </footer>
+    </main>
+  )
+}
+
+/** One word of the title. Its letters drop in one after another, and bounce when touched. */
+function TitleWord({ letters, delay }: { letters: string; delay: number }) {
+  return (
+    <span className="word" aria-hidden="true">
+      {[...letters].map((letter, i) => (
+        <i
+          key={i}
+          style={{ rotate: `${LETTER_LEAN[i]}deg`, animationDelay: `${(i + delay) * 60}ms` }}
+        >
+          {letter}
+        </i>
+      ))}
+    </span>
   )
 }

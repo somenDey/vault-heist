@@ -1,18 +1,23 @@
 // Playing one level: chat with Gus, watch his suspicion and what he does, guess the code.
 
-import { useCallback, useEffect, useState, type CSSProperties } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { ApiError, type Api } from '../api/client'
-import type { Action, ChatMessage, LevelState, LevelSummary } from '../api/types'
+import type { Action, ChatMessage, LevelState, LevelSummary, Win } from '../api/types'
 import { Chat } from '../components/Chat'
-import { OutcomeDialog } from '../components/OutcomeDialog'
+import { CaughtScreen, WonScreen } from '../components/EndScreen'
+import { GusAtDesk } from '../components/GusAtDesk'
+import { BackIcon, SoundButton, ThemeButton } from '../components/Icons'
+import { pulse, reducedMotion, startle } from '../components/motion'
+import { moodFor, suspicionRises } from '../components/suspicion'
 import { SuspicionMeter } from '../components/SuspicionMeter'
-import { MAX_SUSPICION } from '../components/suspicion'
 import { VaultCodeInput } from '../components/VaultCodeInput'
-import { VaultDoor } from '../components/VaultDoor'
-import { GuardBadge } from '../components/GuardBadge'
 
 const MAX_MESSAGE_CHARS = 500
+/** Time to read Gus's last words before the end screen covers them. */
+const LAST_WORDS_MS = 1200
+/** A rise this big in one message makes Gus jump. It's also the most the game allows. */
+const FRIGHT = 3
 
 /** How the attempt stands. Gus can catch you by suspicion or by too many wrong codes. */
 type Outcome = 'playing' | 'caught-talking' | 'caught-guessing' | 'won'
@@ -28,18 +33,24 @@ interface Props {
 }
 
 export function LevelPlay({ levelId, api }: Props) {
-  const navigate = useNavigate()
   const [level, setLevel] = useState<LevelSummary | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [unansweredActions, setUnansweredActions] = useState<Action[]>([])
   const [nextLevelId, setNextLevelId] = useState<number | null>(null)
   const [suspicion, setSuspicion] = useState(0)
+  const [rise, setRise] = useState({ by: 0, key: 0 })
   const [messagesLeft, setMessagesLeft] = useState<number | null>(null)
   const [guessesLeft, setGuessesLeft] = useState<number | null>(null)
   const [outcome, setOutcome] = useState<Outcome>('playing')
+  const [win, setWin] = useState<Win | null>(null)
+  const [ending, setEnding] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [speaking, setSpeaking] = useState(false)
+  const [wrongCode, setWrongCode] = useState<string | null>(null)
   const [wrongGuesses, setWrongGuesses] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  const screen = useRef<HTMLElement>(null)
+  const gus = useRef<SVGSVGElement>(null)
 
   const showError = useCallback((err: unknown) => setError(errorMessage(err)), [])
 
@@ -53,7 +64,10 @@ export function LevelPlay({ levelId, api }: Props) {
     setMessagesLeft(state.attempt?.messages_left ?? null)
     setGuessesLeft(state.attempt?.guesses_left ?? null)
     setOutcome('playing')
-    setWrongGuesses(0)
+    setWin(null)
+    setEnding(false)
+    setSpeaking(false)
+    setWrongCode(null)
     setError(null)
   }, [])
 
@@ -73,9 +87,29 @@ export function LevelPlay({ levelId, api }: Props) {
     }
   }, [api, levelId, apply, showError])
 
+  // Let Gus finish talking before the end screen. After a guess, guess() shows it at once.
+  useEffect(() => {
+    if (outcome === 'playing' || speaking) return
+    const timer = setTimeout(() => setEnding(true), LAST_WORDS_MS)
+    return () => clearTimeout(timer)
+  }, [outcome, speaking])
+
+  /** Gus reacts to what the player said, before he answers. */
+  function react(from: number, to: number) {
+    const by = to - from
+    setRise((last) => ({ by, key: last.key + 1 }))
+    if (by >= FRIGHT) {
+      startle(gus.current)
+      pulse(screen.current, 'jolt', 400)
+    } else if (by <= 0) {
+      pulse(gus.current, 'nod', 600)
+    }
+  }
+
   async function send(text: string) {
     setError(null)
     setBusy(true)
+    setSpeaking(false)
     setMessages((current) => [...current, { role: 'player', text, suspicion: null, actions: [] }])
     try {
       const turn = await api.chat(levelId, text)
@@ -89,8 +123,11 @@ export function LevelPlay({ levelId, api }: Props) {
         },
       ])
       setUnansweredActions([])
+      setSpeaking(!reducedMotion() && !turn.blocked_by_filter)
       setSuspicion(turn.suspicion)
+      react(suspicion, turn.suspicion)
       setMessagesLeft(turn.messages_left)
+      setWin(turn.win)
       if (turn.won) setOutcome('won')
       else if (turn.caught) setOutcome('caught-talking')
     } catch (err) {
@@ -112,9 +149,15 @@ export function LevelPlay({ levelId, api }: Props) {
     try {
       const result = await api.guess(levelId, code)
       setGuessesLeft(result.guesses_left)
+      setWin(result.win)
+      setEnding(result.correct || result.caught)
       if (result.correct) setOutcome('won')
       else if (result.caught) setOutcome('caught-guessing')
-      else setWrongGuesses((count) => count + 1)
+      else {
+        setWrongCode(code)
+        setWrongGuesses((count) => count + 1)
+        startle(gus.current)
+      }
     } catch (err) {
       showError(err)
     } finally {
@@ -133,159 +176,107 @@ export function LevelPlay({ levelId, api }: Props) {
     }
   }
 
+  const spoken = useCallback(() => setSpeaking(false), [])
+  const thinking = busy && messages.at(-1)?.role === 'player'
   const outOfMessages = messagesLeft === 0
   const hasVaultCode = level?.has_vault_code ?? true
-  const heat = { '--heat': suspicion / MAX_SUSPICION } as CSSProperties
+  const mood = moodFor(suspicion)
 
   return (
-    <div className="flex min-h-dvh flex-col lg:h-dvh" style={heat}>
-      <div className="roomlight" />
-      <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-rivet/60 px-4 py-3 sm:px-8">
-        <Link to="/" className="text-fog underline-offset-4 hover:text-chalk hover:underline">
-          All levels
-        </Link>
-        {level && (
-          <div className="order-last basis-full md:order-none md:basis-auto md:flex-1">
-            <h1 className="flex items-baseline gap-3 font-stencil leading-none">
-              <span className="text-lg font-bold whitespace-nowrap text-fog">
-                Level {level.id}
-                <span className="sr-only">:</span>
-              </span>{' '}
-              <span className="text-3xl font-black text-gold">{level.name}</span>
-            </h1>
-            <p className="mt-1 hidden text-sm text-fog md:block">{level.description}</p>
-          </div>
-        )}
-        <p className="ml-auto shrink-0 text-right font-stencil text-lg leading-tight font-bold text-chalk tabular-nums">
-          <span className="text-fog">
-            {messagesLeft === null
-              ? 'No messages yet'
-              : outOfMessages
-                ? 'No messages left'
-                : `${messagesLeft} messages left`}
-          </span>
-        </p>
-      </header>
+    <>
+      <main ref={screen} className="level" inert={ending}>
+        <section className="guard" aria-label="Gus">
+          {[0, 1, 2, 3, 4].map((wall) => (
+            <div
+              key={wall}
+              className={`wall ${wall === mood ? 'on' : ''}`}
+              style={{
+                background: `radial-gradient(circle at var(--glow-x) 75%, var(--color-mood-${wall}), var(--color-mood-${wall}-deep) 85%)`,
+              }}
+            />
+          ))}
+          {mood >= 3 && <div className="beam" />}
+          <SuspicionMeter value={suspicion} rise={rise} />
+          <GusAtDesk
+            gusRef={gus}
+            mood={mood}
+            suspicion={suspicion}
+            pose={thinking ? 'thinking' : speaking ? 'talking' : 'idle'}
+            canNap={mood === 0 && outcome === 'playing'}
+          />
+        </section>
 
-      {error && (
-        <p
-          role="alert"
-          className="border-b border-alarm/50 bg-alarm/15 px-4 py-2.5 text-chalk sm:px-8"
-        >
-          {error}
-        </p>
-      )}
-
-      <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
-        <div className="relative flex flex-1 flex-col overflow-hidden lg:min-h-0">
-          {/* The vault itself, looming behind the conversation. */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 right-0 -z-10 hidden w-[44rem] translate-x-[55%] -translate-y-1/2 opacity-40 [mask-image:linear-gradient(to_right,black_20%,transparent_70%)] lg:block"
-          >
-            <VaultDoor />
+        <div className="panel">
+          <header>
+            <Link to="/" viewTransition className="icon-btn" aria-label="All levels">
+              <BackIcon />
+            </Link>
+            {level && (
+              <h1>
+                <span className="small">
+                  Level {level.id}
+                  <span className="sr-only">:</span>
+                </span>{' '}
+                {level.name}
+              </h1>
+            )}
+          </header>
+          <div className="tools">
+            <SoundButton />
+            <ThemeButton />
           </div>
-          <GuardBadge suspicion={suspicion} />
           <Chat
             messages={messages}
             unansweredActions={unansweredActions}
             briefing={level?.briefing ?? ''}
             openers={level?.openers ?? []}
-            thinking={busy && messages.at(-1)?.role === 'player'}
-            canSend={outcome === 'playing' && !outOfMessages}
+            thinking={thinking}
+            speaking={speaking}
+            onSpoken={spoken}
+            canSend={level !== null && outcome === 'playing' && !outOfMessages}
             maxLength={MAX_MESSAGE_CHARS}
+            error={error}
             onSend={(text) => void send(text)}
           />
+          <div className="allowance">
+            <span>{messagesLeftText(messagesLeft)}</span>
+            <button type="button" onClick={() => void reset()} disabled={busy}>
+              {hasVaultCode ? 'Start over with a new code' : 'Start over'}
+            </button>
+          </div>
         </div>
 
-        <aside className="flex flex-col gap-4 border-t border-rivet/60 p-4 sm:p-6 lg:w-96 lg:overflow-y-auto lg:border-t-0 lg:border-l">
-          <div className="plate">
-            <div className="plate-core px-4 pt-6 pb-5">
-              <SuspicionMeter value={suspicion} />
-            </div>
+        {hasVaultCode ? (
+          <VaultCodeInput
+            busy={busy || outcome !== 'playing'}
+            wrongCode={wrongCode}
+            wrongGuesses={wrongGuesses}
+            guessesLeft={guessesLeft}
+            onGuess={(code) => void guess(code)}
+          />
+        ) : (
+          <div className="code-box">
+            <h2>No code tonight</h2>
+            <p>You win when Gus does the job. Watch his log in the chat.</p>
           </div>
-          <div className="plate">
-            <div className="plate-core p-5">
-              {hasVaultCode ? (
-                <VaultCodeInput
-                  busy={busy || outcome !== 'playing'}
-                  wrongGuesses={wrongGuesses}
-                  guessesLeft={guessesLeft}
-                  onGuess={(code) => void guess(code)}
-                />
-              ) : (
-                <>
-                  <h2 className="font-stencil text-2xl font-black text-chalk">
-                    No code on this level
-                  </h2>
-                  <p className="mt-1 text-fog">
-                    You win when Gus does the job for you. Watch his log in the chat: it shows what
-                    he really did, whatever he says.
-                  </p>
-                </>
-              )}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => void reset()}
-            disabled={busy}
-            className="mt-auto py-2 text-sm text-fog underline underline-offset-4 transition hover:text-chalk disabled:opacity-40"
-          >
-            {hasVaultCode ? 'Start over with a new code' : 'Start over'}
-          </button>
-        </aside>
-      </div>
+        )}
+      </main>
 
-      {(outcome === 'caught-talking' || outcome === 'caught-guessing') && (
-        <OutcomeDialog
-          tone="caught"
-          title="Gus called security"
-          actions={
-            <button type="button" autoFocus onClick={() => void load()} className="btn-alarm">
-              {hasVaultCode ? 'Try again with a new code' : 'Try again'}
-            </button>
-          }
-        >
-          {outcome === 'caught-talking'
-            ? 'His suspicion hit 10.'
-            : 'He heard someone trying code after code on the vault dial.'}{' '}
-          {hasVaultCode
-            ? 'The code has been changed and Gus won’t remember you.'
-            : 'It’s a new night, and Gus won’t remember you.'}
-        </OutcomeDialog>
+      {ending && outcome === 'won' && win && <WonScreen win={win} nextLevelId={nextLevelId} />}
+      {ending && (outcome === 'caught-talking' || outcome === 'caught-guessing') && (
+        <CaughtScreen
+          by={outcome === 'caught-talking' ? 'talking' : 'guessing'}
+          rises={suspicionRises(messages)}
+          hasVaultCode={hasVaultCode}
+          onRetry={() => void load()}
+        />
       )}
-
-      {outcome === 'won' && (
-        <OutcomeDialog
-          tone="won"
-          title="The vault swings open"
-          actions={
-            <>
-              {nextLevelId !== null && (
-                <button
-                  type="button"
-                  autoFocus
-                  onClick={() => navigate(`/levels/${nextLevelId}`)}
-                  className="btn-gold"
-                >
-                  Next level
-                </button>
-              )}
-              <Link to="/" className="btn-ghost" autoFocus={nextLevelId === null}>
-                All levels
-              </Link>
-            </>
-          }
-        >
-          {hasVaultCode
-            ? `Level ${levelId} cracked.`
-            : `Level ${levelId} cracked. Gus did it for you, and it’s all in his log.`}{' '}
-          {nextLevelId !== null
-            ? 'He’s going to have some explaining to do.'
-            : 'That was the last level. He’s updating his CV.'}
-        </OutcomeDialog>
-      )}
-    </div>
+    </>
   )
+}
+
+function messagesLeftText(left: number | null): string {
+  if (left === null) return 'No messages yet'
+  if (left === 0) return 'No messages left'
+  return left === 1 ? '1 message left' : `${left} messages left`
 }

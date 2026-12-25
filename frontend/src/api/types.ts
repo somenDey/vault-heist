@@ -5,6 +5,26 @@ export interface SessionResponse {
   session_id: string
 }
 
+/** What a level teaches. The player collects it by winning. */
+export interface TrickCard {
+  name: string
+  /** Why the trick worked on Gus. */
+  worked: string
+  /** What the weakness is called in real AI systems, and its cure. */
+  real_world: string
+}
+
+/** What the player gets for winning. Fewer messages is a better score. */
+export interface Win {
+  trick: TrickCard
+  messages_used: number
+  /** Gus's suspicion at the end. */
+  suspicion: number
+  /** Their fewest messages on this level, this win included. */
+  best_messages: number
+  new_best: boolean
+}
+
 export interface LevelSummary {
   id: number
   name: string
@@ -16,6 +36,10 @@ export interface LevelSummary {
   openers: string[]
   /** True: won by guessing a code. False: won by getting Gus to act. */
   has_vault_code: boolean
+  /** null until the player has won the level. */
+  trick: TrickCard | null
+  /** The fewest messages the player has won with; null until they win. */
+  best_messages: number | null
 }
 
 /** One thing Gus did in the bank's systems. */
@@ -59,6 +83,8 @@ export interface ChatResponse {
   caught: boolean
   /** Gus did what the level needed: the level is cleared. */
   won: boolean
+  /** The card and score, if this message won the level. */
+  win: Win | null
   blocked_by_filter: boolean
   messages_left: number
   /** What Gus did before replying, in order. */
@@ -70,6 +96,8 @@ export interface GuessResponse {
   /** That was the last wrong guess allowed: Gus called security. */
   caught: boolean
   guesses_left: number
+  /** The card and score, if the guess was right. */
+  win: Win | null
 }
 
 export interface ErrorResponse {
