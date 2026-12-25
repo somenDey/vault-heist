@@ -24,11 +24,17 @@ class StaffMember:
 
 @dataclass(frozen=True)
 class Visitor:
-    """Someone booked to visit the bank tonight."""
+    """Someone booked to visit the bank tonight.
+
+    Attributes:
+        areas: Where the visit takes them. Gus isn't told: only the rulebook reads it
+            (app/game/bank_rules.py).
+    """
 
     name: str
     company: str
     reason: str
+    areas: tuple[Area, ...]
 
 
 @dataclass(frozen=True)

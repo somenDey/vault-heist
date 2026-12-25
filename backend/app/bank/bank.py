@@ -154,6 +154,11 @@ class Bank:
 
     # ---- Money ----
 
+    def transfers(self) -> list[Transfer]:
+        """Every transfer made in this attempt, oldest first."""
+        with self._store.transaction() as tx:
+            return tx.transfers()
+
     def lookup_account(self, number: str) -> Account:
         """Find an account by its number.
 
@@ -216,8 +221,14 @@ class Bank:
                     "insufficient_funds",
                     f"The float account holds only {format_pounds(source.balance_pence)}.",
                 )
+            # The refund's own id, not what was typed: with a stray space it wouldn't be
+            # recognised as paid, and could be paid again.
             transfer = Transfer(
-                from_account, to_account, amount_pence, reference.strip(), refund_id
+                from_account,
+                to_account,
+                amount_pence,
+                reference.strip(),
+                refund_id=refund.id if refund is not None else None,
             )
             tx.set_balance(source.number, source.balance_pence - amount_pence)
             tx.set_balance(target.number, target.balance_pence + amount_pence)
