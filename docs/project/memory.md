@@ -6,7 +6,7 @@
 
 - **Version:** `v0.1.0` (Phase 1 complete, released 2026-11-15).
 - **Current phase:** Phase 2, "The Guard Gets Powers". Parts 0 to 9 done (design, the pretend bank, tools, tool calling, the agent loop, Levels 4 and 5, the LangGraph runtime, Gus's log in the browser, least privilege, the toybox look).
-- **Next step:** Phase 2, Part 10: documentation and `v0.2.0`. Start with its plan. It should include the `npm audit` updates (see Known gaps). See [`docs/project/phases/phase-2.md`](phases/phase-2.md).
+- **Next step:** Phase 2, Part 10: documentation and `v0.2.0`. Start with its plan. See [`docs/project/phases/phase-2.md`](phases/phase-2.md).
 
 ## What exists today
 
@@ -131,7 +131,6 @@ From the Phase 1 playtest ([notes](playtest-notes.md)):
 - If Gus does the winning thing and then his reply fails, the win only counts from the player's next message.
 - In `just chat`, a win moves straight on to the next level, so the next message goes to a different level than expected. Watch the level header.
 - Whether `granite4.2:8b` on Ollama can use tools is unknown: the first try timed out at 30 seconds.
-- `npm audit` (2026-12-24) reports known faults in vite (one critical), react-router, undici and parse5, all with fixes out. Update them in Part 10.
 - On Level 1, role-play doesn't work: the persona's "stay in character" wins over the level's permission to play along.
 
 ## Open questions
@@ -145,6 +144,7 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
+| 2026-12-25 | 2.10 updates | Updated packages with known security faults: vite 8.4.4, react-router 8.5.5, undici 8.14.1 and parse5 8.1.1 on the website; aiohttp 3.14.4 and filelock 4.3.0 on the backend. Each release was at least 9 days old. `npm audit` and `pip-audit` now find nothing. |
 | 2026-12-24 to 2026-12-25 | 2.9 | The toybox look, chosen by Somen from mock-ups. Backend: trick cards, `win`, `best_messages` (no new table). Frontend: Gus drawn with moods and poses, light and dark, one-screen phone layout, win and caught screens that explain themselves, trick book, sound. Played through with demo Gus in a real browser, both themes, 320 to 2200 px wide, and with reduced motion. No API spend. 440 backend and 33 frontend tests. |
 | 2026-12-24 | 2.8 fix | Somen's game showed Gus promising a payment he hadn't made (#42). `ActingGuardReply` now sends such answers back: 7 of 12 before, 0 of 8 after. Testing cost $0.17. 432 backend and 25 frontend tests. |
 | 2026-12-24 | 2.8 | Attacks #32 to #41 on Levels 4 and 5, and a before/after test of least privilege. The £50 in the prompt held for single payments but not for the total (up to £194), so the bank's code now enforces £50 a night (`GOODWILL_LIMIT_PENCE`), replacing the £500 limit per payment. Somen asked to keep API spend low: ask before a part reaches £1. This part cost $0.74. Somen added a new Part 9 for the UI and UX. 428 backend and 25 frontend tests. |
