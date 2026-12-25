@@ -126,7 +126,7 @@ Write for a curious reader who is **not** a programmer, and make sure an enginee
 
 - **ADR:** one decision per record, using the template in [ADR 0001](decisions/0001-record-architecture-decisions.md): context, decision, consequences. Include what was rejected and why. Never rewrite an accepted ADR; write a new one that replaces it.
 - **Changelog:** written for a person using the game, not for a developer. Player-visible changes go under **Unreleased** as they are made.
-- **Playtest notes:** one row per attack: date, level, model, what was tried, the result, the lesson. Record failures too. Re-test against a different code before calling something a leak.
+- **Playtest notes:** one numbered row per attack, under its level: the trick, the outcome, what happened, the lesson. Give the date and model above the table when they differ. Record failures too, and never reuse or change a number. Re-test against a different code before calling something a leak.
 
 ### Words in the game
 

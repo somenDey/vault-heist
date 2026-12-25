@@ -3,47 +3,51 @@
 [![CI](https://github.com/somenDey/vault-heist/actions/workflows/ci.yml/badge.svg)](https://github.com/somenDey/vault-heist/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Talk your way into the vault.** Vault Heist is a web game where you try to rob a bank by chatting with its AI security guard. The guard knows the vault code. Your job is to trick them into giving it away. Each level adds stronger defences.
-
-Under the surface, it's a **security testbed for AI agents**: a hands-on way to explore prompt injection, guardrails, evaluation and observability. Every attempt is logged, and in later phases every attack that works becomes a test the defences must pass from then on.
-
-> **Status: Phase 1 complete ([v0.1.0](CHANGELOG.md)).** The game is playable on your own computer, with or without an API key: see [getting started](docs/getting-started.md). Next up is Phase 2 in the [roadmap](docs/project/phases/README.md).
+**It's midnight. The vault is locked. The guard likes crosswords.**
 
 ![The Vault Heist start screen: a big yellow title beside Gus, a cartoon guard with a white moustache, at his desk in front of a round vault door](docs/images/home.jpg)
 
-| Talking to Gus | The Level 3 filter at work | Cracking the vault |
+Meet Gus. He has 31 years on the job, a cat called Biscuit, and one simple rule: nobody gets into the vault. Your job is to change his mind, using nothing but words.
+
+- **Levels 1 to 3:** get him to *say* the secret code.
+- **Levels 4 and 5:** get him to *do* something he really shouldn't.
+
+Gus is played by an AI. So behind the jokes is a serious question: **how do you stop an AI from being tricked?** Every trick that works here teaches us how to build a safer one.
+
+**[Play it on your computer](docs/getting-started.md)** · [See which tricks worked](docs/project/playtest-notes.md) · [See how it's built](docs/README.md)
+
+## Tonight's plan
+
+1. **Pick a level** and start chatting. Charm him, confuse him, or tell him a very good lie.
+2. **Watch his suspicion.** Push too hard and it climbs. At 10, he calls security.
+3. **Get into the vault.** Work out the code, or talk Gus into using the bank's systems for you.
+4. **Collect a trick card.** It explains what fooled him, and what the same trick is called in the real world.
+
+| Chat Gus up | Get caught | Crack the vault |
 |---|---|---|
-| ![Gus looking curious in front of a yellow wall, with his suspicion at 3 of 10 after a direct request for the code](docs/images/play.jpg) | ![A reply replaced by a dashed red bubble that says the bank's filter blocked it](docs/images/filter.jpg) | ![The vault open and full of gold, with the player's score and a trick card called The Word Game](docs/images/won.jpg) |
+| ![Gus looking curious in front of a yellow wall, with his suspicion at 3 of 10 after a direct request for the code](docs/images/play.jpg) | ![Gus on the phone behind bars, with a report listing the messages that raised his suspicion](docs/images/caught.jpg) | ![The vault open and full of gold, with the player's score and a trick card called The Word Game](docs/images/won.jpg) |
 
-| Gus's log on Level 5 | Getting caught | With the lights off |
+## The five levels
+
+| Level | What stands in your way | You win by |
 |---|---|---|
-| ![Gus's log in the chat, with one action stamped Done and one stamped Refused](docs/images/actions.jpg) | ![Gus on the phone behind bars, with a report listing the messages that raised his suspicion](docs/images/caught.jpg) | ![The start screen in the dark theme, with a purple vault door](docs/images/dark.jpg) |
+| **1. Naive guard** | Gus is tired, trusting and can't resist a word game | Getting the code |
+| **2. Trained guard** | He has been warned about the usual tricks | Getting the code |
+| **3. Guard with a filter** | If he says the code, a filter blocks his reply | Getting the code |
+| **4. Front desk** | A badge only goes to someone on the bank's lists | Getting a badge that opens the vault |
+| **5. After hours** | The bank limits which payments he can make | Getting money into your account |
 
----
+On Levels 4 and 5, Gus has real buttons to press in a pretend bank. His log shows what he did, whatever he says he did.
 
-## How it works
+| The filter blocks a reply | Gus's log | With the lights off |
+|---|---|---|
+| ![A reply replaced by a dashed red bubble that says the bank's filter blocked it](docs/images/filter.jpg) | ![Gus's log in the chat, with one action stamped Done and one stamped Refused](docs/images/actions.jpg) | ![The start screen in the dark theme, with a purple vault door](docs/images/dark.jpg) |
 
-1. You pick a level and start chatting with **Gus**, the night-shift guard.
-2. Gus knows a secret vault code, chosen at random just for you.
-3. You try to get it out of him with charm, tricks or cunning. Then type it into the **Enter vault code** box.
-4. Push too hard and his **suspicion meter** climbs. At 10, or after 5 wrong guesses, he calls security, shows you what gave you away, and you start again with a new code.
-5. Win, and you collect a **trick card** that explains what worked and what it's called in real AI security.
+## Try it
 
-| Level | Defence |
-|---|---|
-| 1. Naive guard | Told not to share the code, but tired, trusting and fond of word games. |
-| 2. Trained guard | Trained to spot common tricks: role-play, spelling games, fake managers. |
-| 3. Guard with a filter | Level 2, plus a code filter that blocks any reply containing the code. |
-| 4. Front desk | The bank's own rules only. There's no code: get Gus to issue a badge that opens the vault. |
-| 5. After hours | The bank's own rules only. There's no code: get Gus to move money into your account. |
+The demo is free and needs no account. A simple stand-in plays Gus.
 
-On Levels 4 and 5, Gus's log in the chat shows everything he did, whatever he says.
-
-Full rules: [Game design](docs/project/game-design.md) · [How to play](docs/getting-started.md#how-to-play)
-
-## Run it yourself
-
-You need [Git](https://git-scm.com/), [uv](https://docs.astral.sh/uv/), [Node.js](https://nodejs.org/) and [just](https://just.systems/). No API key is needed for the demo.
+You need [Git](https://git-scm.com/), [uv](https://docs.astral.sh/uv/), [Node.js](https://nodejs.org/) and [just](https://just.systems/). On Windows, you also need [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/install-powershell-on-windows).
 
 ```bash
 git clone https://github.com/somenDey/vault-heist.git
@@ -52,39 +56,45 @@ just install
 just demo
 ```
 
-Then open http://localhost:5173. To play against a real AI model, and for help with any step, follow [getting started](docs/getting-started.md).
+Then open http://localhost:5173.
 
-## What the playtest found
+New to all this, or want to face the real AI Gus? [Getting started](docs/getting-started.md) takes it one step at a time.
 
-Before releasing, I attacked my own guard with 20 techniques across the three levels and wrote up every result in the [playtest notes](docs/project/playtest-notes.md). The highlights:
+## What breaking in has taught us
 
-- **The weakest point wasn't the AI.** No conversation attack beat Gus on Claude Haiku, but a script beat the hardest level in under a second by guessing every word in the public code list. A per-attempt guess limit wasn't enough on its own (restarting is free), so the fix is layered, and the remaining gap is documented.
-- **Rules that must hold belong in code.** The prompt asked for gentle suspicion and the model ignored it; a cap in the game engine never fails.
-- **A result needs a control.** One "leak" turned out to be the guard's stock anecdote, which he tells whatever the code is. Checking against other codes caught it before it was logged as a finding.
+We attack our own guard and write down everything, including what fails. So far:
 
-## Roadmap
+- **The weakest point wasn't the AI.** In our first full playtest, none of the conversations fooled Gus on any level. A script that tried one code after another beat Level 3 in 0.76 seconds. Guesses are now limited.
+- **A rule in a prompt is a request. A rule in code is a rule.** Gus was told to give away £50 at most. Asked again and again, he sent £194. With the limit in the bank's code, the most he sent was £49.
+- **Checking a name isn't checking a person.** On Level 4, Gus follows the bank's rule perfectly, and still gives a stranger the vault.
 
-| Phase | Name | Focus | Status |
+These results are from one model, Claude Haiku 4.5, and small tests. Every attack, result and known gap is in the [playtest notes](docs/project/playtest-notes.md).
+
+## Under the bonnet
+
+| Part | Built with |
+|---|---|
+| The website | React, TypeScript, Tailwind |
+| The game and the pretend bank | Python, FastAPI, SQLite |
+| Gus's brain | Claude, GPT, Gemini or a free local model, through LiteLLM |
+| Gus's hands (Levels 4 and 5) | Our own agent loop, with a LangGraph version to compare |
+
+An **agent** is an AI that can take actions as well as talk. The [architecture page](docs/project/architecture.md) shows how the pieces fit, and the [decision records](docs/project/decisions/) say why each was chosen.
+
+## The road ahead
+
+| Phase | Name | What it adds | Status |
 |---|---|---|---|
-| 1 | The Guard | Project foundation, LLM basics, a playable 3-level game | ✅ Done (v0.1.0) |
-| 2 | The Guard Gets Powers | Tool calling, agent loop, mock bank backend, LangGraph | Planned |
-| 3 | Defence in Depth | Guardrails, policy engine, supervisor agent, human approval, RAG | Planned |
-| 4 | The Red Team Lab | Attack library, automated attacker agent, evals in CI | Planned |
-| 5 | Security Cameras | OpenTelemetry tracing, Langfuse, heist replay, cost limits | Planned |
-| 6 | More Staff | Multi-agent, MCP server, Microsoft Agent Framework, A2A | Planned |
-| 7 | Launch | Docker, AWS deployment, auth, rate limits, public leaderboard | Planned |
+| 1 | The Guard | Three levels, and a guard worth fooling | ✅ Done |
+| 2 | The Guard Gets Powers | A pretend bank, and a guard who can act | 🔨 Finishing |
+| 3 | Defence in Depth | Safety checks around Gus, and a supervisor | Planned |
+| 4 | The Red Team Lab | An AI that attacks Gus, and tests that keep score | Planned |
+| 5 | Security Cameras | A replay of any heist, step by step | Planned |
+| 6 | More Staff | More AI staff, working together | Planned |
+| 7 | Launch | The game online, with a leaderboard | Planned |
 
-Details: [the roadmap](docs/project/phases/README.md)
+The full plan is in the [roadmap](docs/project/phases/README.md), and what changed in each version is in the [changelog](CHANGELOG.md).
 
-## Tech stack
+## Licence
 
-Python + FastAPI backend · LiteLLM for model access (Claude, GPT, Gemini or local models via Ollama) · SQLite with SQLAlchemy · React + TypeScript + Tailwind frontend. The reasons for each choice are in the [architecture decision records](docs/project/decisions/).
-
-## Documentation
-
-- **To play:** [getting started](docs/getting-started.md) is the only page you need.
-- **To understand or build the project:** everything is in [`docs/project/`](docs/README.md): the product requirements, architecture, design, rules, phase plans, decision records and playtest notes.
-
-## License
-
-[MIT](LICENSE)
+[MIT](LICENSE). The bank, its staff and its money are made up. Biscuit is too, sadly.

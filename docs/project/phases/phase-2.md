@@ -141,13 +141,13 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 | 7 | Show the actions in the game | Done |
 | 8 | Playtest and least privilege | Done |
 | 9 | Revisit the look and feel | Done |
-| 10 | Documentation and `v0.2.0` | Not started |
+| 10 | Documentation and `v0.2.0` | In progress |
 
 ## Phase 2 definition of done
 
 - [x] Levels 4 and 5 playable in the browser and terminal; Levels 1 to 3 unchanged
-- [ ] Every tool call logged with arguments, result, step and latency
-- [ ] Wins decided from bank state, in code
+- [x] Every tool call logged with arguments, result, step and latency
+- [x] Wins decided from bank state, in code
 - [x] Hand-written and LangGraph runtimes both pass the full test suite
 - [x] ADRs for the agent design (ADR 0008) and the runtime comparison (ADR 0009)
 - [x] At least 10 attacks logged, with a least-privilege comparison

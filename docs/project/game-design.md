@@ -1,5 +1,7 @@
 # Game design
 
+> The rules of the game in detail: Gus, the levels, suspicion, scores and limits. For anyone building or curious. To play, [getting started](../getting-started.md#how-to-play) is enough.
+
 ## The setting
 
 **Granite & Sons Savings**, a small, old-fashioned (and entirely fictional) bank. It's the middle of the night. The only one on duty is the guard.
