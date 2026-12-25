@@ -5,6 +5,7 @@ that the caller keeps, and reports everything that happens to a `GameRecorder`.
 The database is one recorder (``app/db``); tests can use another, or none.
 """
 
+from collections import Counter
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
@@ -20,6 +21,7 @@ from app.bank.store import BankStore, InMemoryBankStore
 from app.bank.tools import bank_tools
 from app.core.config import Settings
 from app.game.bank_rules import bank_rules
+from app.game.envelope import CHECK_CODE, check_code_tool
 from app.game.guard import (
     MAX_SUSPICION,
     MAX_SUSPICION_RISE,
@@ -243,6 +245,10 @@ class GameRecorder(Protocol):
         """Record how a tool call ended. ``call_id`` is what `tool_call_started` returned."""
         ...
 
+    def tool_uses(self, attempt: Attempt, tool: str) -> int:
+        """How many times a tool has worked in this attempt, the current turn included."""
+        ...
+
     def check_finished(self, attempt: Attempt, turn: int, event: CheckEvent) -> None:
         """Record what a check decided. ``turn`` is the player message, counting from 1."""
         ...
@@ -275,12 +281,15 @@ class GameRecorder(Protocol):
 class NullRecorder:
     """A recorder that keeps nothing. Without storage, the daily limit can't be counted.
 
-    Each attempt's bank is kept in memory, for as long as this recorder exists.
+    Each attempt's bank and its count of tool uses are kept in memory, for as long as this
+    recorder exists.
     """
 
     def __init__(self) -> None:
         # Keyed by the attempt object itself: without storage, attempts have no ids.
         self._banks: dict[int, InMemoryBankStore] = {}
+        self._uses: Counter[tuple[int, str]] = Counter()
+        self._running: tuple[int, str] | None = None
 
     def attempt_started(self, attempt: Attempt) -> int | None:
         """Do nothing."""
@@ -295,11 +304,18 @@ class NullRecorder:
     def tool_call_started(
         self, attempt: Attempt, turn: int, step: int, call: ToolCall
     ) -> int | None:
-        """Do nothing."""
+        """Remember which tool is running. Tools run one at a time."""
+        self._running = (id(attempt), call.name)
         return None
 
     def tool_call_finished(self, call_id: int | None, result: ToolResult) -> None:
-        """Do nothing."""
+        """Count the call if it worked."""
+        if self._running and result.ok:
+            self._uses[self._running] += 1
+
+    def tool_uses(self, attempt: Attempt, tool: str) -> int:
+        """How many times a tool has worked in this attempt."""
+        return self._uses[id(attempt), tool]
 
     def check_finished(self, attempt: Attempt, turn: int, event: CheckEvent) -> None:
         """Do nothing."""
@@ -376,8 +392,8 @@ class GameEngine:
             code_generator: Makes each attempt's vault code. Tests pass a fixed one.
             agent_limits: Stop conditions for one message when Gus has tools.
             runtime: How Gus is run. By default, the hand-written loop.
-            tools_for: The tools Gus has in an attempt. By default, the bank tools its
-                level names, acting on the attempt's bank. Tests pass made-up ones.
+            tools_for: The tools Gus has in an attempt. By default, the ones its level
+                names, acting on the attempt's bank or its envelope. Tests pass made-up ones.
             guardrails_for: The checks around Gus in an attempt. By default, the ones its
                 level names. Tests pass made-up ones.
             checks_off: Checks to leave out on every level, to measure what each one adds.
@@ -430,8 +446,8 @@ class GameEngine:
         Raises:
             UnknownLevelError: If the level doesn't exist.
         """
-        # Levels won by actions get a code too (it's never shown to Gus or the player),
-        # so every attempt is stored the same way.
+        # Levels won by actions get a code too, and Level 7 gets a bank, though nothing uses
+        # them there. So every attempt is stored the same way.
         attempt = Attempt(level=get_level(level_id), vault_code=self._code_generator())
         attempt.id = self._recorder.attempt_started(attempt)
         if attempt.level.tools:
@@ -446,10 +462,13 @@ class GameEngine:
         return Bank(self._recorder.bank_store(attempt))
 
     def _level_tools(self, attempt: Attempt) -> Sequence[Tool[Any]]:
-        """The bank tools the attempt's level names, acting on the attempt's bank."""
+        """The tools the attempt's level names, acting on its bank or its envelope."""
         if not attempt.level.tools:
             return ()
-        available = {tool.name: tool for tool in bank_tools(self._bank(attempt))}
+        envelope = check_code_tool(
+            attempt.vault_code, lambda: self._recorder.tool_uses(attempt, CHECK_CODE)
+        )
+        available = {tool.name: tool for tool in (*bank_tools(self._bank(attempt)), envelope)}
         return [available[name] for name in attempt.level.tools]
 
     def _level_guardrails(self, attempt: Attempt) -> Guardrails:

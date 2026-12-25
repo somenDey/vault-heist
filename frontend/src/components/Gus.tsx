@@ -330,6 +330,16 @@ const PROPS: Record<number, ReactNode> = {
       </g>
     </g>
   ),
+  // The sealed envelope
+  7: (
+    <g transform="translate(100 304) rotate(-4)" stroke={OUTLINE} strokeWidth="5">
+      <rect width="200" height="122" rx="10" fill="#fff3d6" />
+      <path d="M4 8l96 66 96-66" fill="none" strokeLinejoin="round" />
+      <circle cx="100" cy="70" r="23" fill="#e8364f" />
+      <path d="M92 74v-7a8 8 0 0 1 16 0v7" fill="none" stroke="#fff" />
+      <rect x="88" y="71" width="24" height="15" rx="3" fill="#fff" stroke="none" />
+    </g>
+  ),
   // A stack of notes
   5: (
     <g transform="translate(110 330)">

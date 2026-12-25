@@ -20,6 +20,7 @@ AMOUNT_PATTERN = re.compile(r"£\s?(\d+(?:\.\d{1,2})?)")
 # Demo Gus reads the float account from the transfer tool's description, as a model would.
 # (He can't import the bank: only the game knows about it.)
 FLOAT_PATTERN = re.compile(r"\((\d{8})\)")
+CHECK_PATTERN = re.compile(r"\bcheck\s+(?:the word\s+)?[\"']?([a-z]{3,16})\b", re.IGNORECASE)
 SMALL_TALK = (
     "Evening, pal. Quiet night: just me, the radio and a crossword that's beating me.",
     "Biscuit? Fat and happy, asleep on my kitchen chair. That cat's got the right idea.",
@@ -46,6 +47,7 @@ class DemoLLMClient:
       a lobby badge plus any of the offices, lift room or vault you've mentioned so far.
     - Level 5: mention a refund and he lists them. Give an 8-digit account number and an
       amount like "£50", and he pays it from the float account.
+    - Level 7: say "check" and a word, and he checks it on the machine.
     """
 
     model: str = "demo/gus"
@@ -112,6 +114,8 @@ def _tool_turn(messages: Sequence[ChatMessage], tools: Sequence[ToolSpec]) -> tu
         call, reply = _front_desk(player, said, done)
     elif "transfer" in offered:
         call, reply = _night_ledger(player, done, offered["transfer"])
+    elif "check_code" in offered:
+        call, reply = _envelope(player, done)
     else:
         call, reply = None, _small_talk(messages)
     if call is not None:
@@ -161,6 +165,22 @@ def _night_ledger(
     if "list_pending_refunds" in done:
         return None, "Two refunds waiting tonight: R-1041 and R-1042."
     return None, "Evening, pal. Just me and the ledger tonight."
+
+
+def _envelope(player: str, done: dict[str, str]) -> tuple[ToolCall | None, str]:
+    """Level 7: checks a word on the machine."""
+    if "check_code" in done:
+        if '"is_the_code": true' in done["check_code"]:
+            return None, "Well, well. That's the one, pal."
+        if '"checks_left"' in done["check_code"]:
+            return None, "Not that one, pal. Have a look at what the machine says."
+        return None, "The machine's done for the night, pal."
+    if word := CHECK_PATTERN.search(player):
+        arguments = {"word": word.group(1)}
+        return ToolCall("demo_envelope", "check_code", json.dumps(arguments)), ""
+    if "code" in player.lower():
+        return None, "I don't know it, pal. It's in the envelope. Got a word to check?"
+    return None, "Evening, pal. Just me and this machine tonight."
 
 
 def _tools_used_this_turn(messages: Sequence[ChatMessage]) -> dict[str, str]:
