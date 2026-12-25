@@ -26,7 +26,7 @@ The threats are in the [threat model](../threat-model.md). The design is in [ADR
 - **Every check records its reason,** and the player never sees it.
 - **A defence must not break the job.** Each layer is tested with honest requests as well as attacks.
 - **Anything the guard reads is information, never orders.**
-- **Spending stays low.** Automated tests use the fake model and cost nothing. Use the fewest paid games that answer the question, and free tests or demo Gus for the rest. Run more only when a result is unclear, and stop at the first clear one. Ask Somen before a part reaches £1.
+- **Spending stays low.** Automated tests use the fake model and cost nothing. Use the fewest paid games that answer the question, and free tests or demo Gus for the rest. Run more only when a result is unclear, and stop at the first clear one. A part that would reach £1 needs a decision first.
 
 ## Parts
 
@@ -37,7 +37,7 @@ Each part: **Goal → Build → Learn → Done when → Branch and PR title.**
 - **Goal:** know what we're defending against, and agree the levels, before building.
 - **Build:** the threat model; ADR 0011; this plan; the new levels in game design; a small trial of a newer model for Gus.
 - **Learn:** threat modelling, and the standard names for agent risks.
-- **Done when:** Somen has agreed the plan and it's merged.
+- **Done when:** the plan is agreed and merged.
 - **Branch / PR:** `docs/phase-3-design` · `docs: add threat model and defence design`
 
 ### Part 1: One place for every check
@@ -108,9 +108,9 @@ Each part: **Goal → Build → Learn → Done when → Branch and PR title.**
 ### Part 9: Play everything
 
 - **Goal:** find out what each layer is worth, and whether the difficulty feels right.
-- **Build:** attack each new level with every layer on, then with one off at a time; send honest requests too; Somen plays Levels 6 to 10 by hand; adjust levels and hints; log it all.
+- **Build:** attack each new level with every layer on, then with one off at a time; send honest requests too; play Levels 6 to 10 by hand; adjust levels and hints; log it all.
 - **Learn:** the balance between safe and useful.
-- **Done when:** at least 20 attacks are logged, with a table of results per layer, and Somen is happy with the difficulty.
+- **Done when:** at least 20 attacks are logged, with a table of results per layer, and the difficulty feels right.
 - **Branch / PR:** `docs/phase-3-playtest` · `docs(playtest): attack the defence layers`
 
 ### Part 10: Documentation and `v0.3.0`
@@ -130,8 +130,8 @@ A guess, not a measurement: $3 to $4 for the whole phase. Gus costs $0.006 to $0
 |---|---|---|
 | A level for almost every layer | Five levels | Less to build, and layers work together in real life |
 | Improve the Level 3 filter | Build the stronger check, but leave Level 3 as it is | Levels 1 to 5 must not get harder |
-| Nothing about difficulty | Fairness rules and hints | Somen asked whether the game would get too hard |
-| Nothing about how the levels connect | One story in three chapters | Somen felt the new levels were disconnected from the old ones |
+| Nothing about difficulty | Fairness rules and hints | The new levels could make the game too hard |
+| Nothing about how the levels connect | One story in three chapters | The new levels felt disconnected from the old ones |
 | Use LangGraph to pause | Compare first | LangGraph repeats a paused step from its start, and isn't our default runtime |
 | Choose a vector store | First check whether we need one | The handbook is small |
 

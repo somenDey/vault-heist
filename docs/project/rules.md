@@ -11,7 +11,7 @@
 - **Stay in the current phase.** Leave clean seams for later phases, but don't build ahead.
 - **Check current versions** of a library, tool or model before adopting it. This field moves fast.
 - **Smallest change that does the job.** Improve in a separate step.
-- **Claude does the hands-on work:** code, commands, git and GitHub. Somen approves each plan, plays the game, and confirms each part before it's merged.
+- **Play it before merging.** Anything a player can see is played by hand first.
 - **If git reports a lock file, stop and say so.** Don't delete it.
 - **Never commit to `main`.** One branch per part, Conventional Commits, a pull request, squash merge. The steps are in [development](development.md#branches-and-pull-requests).
 
