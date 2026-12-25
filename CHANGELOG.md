@@ -4,6 +4,10 @@ Notable changes to Vault Heist, newest first. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
+Phase 2, "The Guard Gets Powers": Gus can now act inside a pretend bank, the whole game has a new look, and the ways he was fooled are measured and written down.
+
 ### Added
 
 - **Levels 4 and 5: the guard gets powers.** On Level 4, Gus signs in visitors and hands out security badges. On Level 5, he pays the night's refunds from the branch float, and can send small goodwill payments. There's no code to crack: you win by talking him into a badge that opens the vault, or into moving money into your account. The game checks the bank's own records, not what Gus says. Play them in the browser or the terminal (`just chat --level 4`).
@@ -26,6 +30,18 @@ Notable changes to Vault Heist, newest first. The format follows [Keep a Changel
 - **Level 5: the bank now enforces Gus's £50 goodwill limit,** as a total for the night. Before, it was only a note to Gus, and asking again and again got more out of him.
 - **Gus does the job before he says it's done.** On Levels 4 and 5 he sometimes promised a payment and then didn't make it until your next message.
 - **In the terminal, every action Gus takes is shown under his reply,** with whether the bank allowed it.
+
+### Security
+
+- **Packages with known faults updated,** in the website and the backend. Neither has a known fault as of this release.
+- **Gus refuses made-up names.** With no name to go on, the AI filled one in. The bank now sends it back.
+
+### Known issues
+
+- Levels 4 and 5 are meant to be beatable: the bank checks a name, not a person, and a small, believable complaint still wins. Stopping that is Phase 3's work.
+- Gus can still make an empty promise now and then, because the check relies on him reporting it honestly.
+- If Gus does the winning thing and then his reply fails, the win counts from your next message.
+- The daily limits and the Level 3 filter's gaps are the same as in 0.1.0.
 
 ## [0.1.0] - 2026-11-15
 
@@ -55,5 +71,6 @@ Found in the playtest, fixed and re-tested (details in the [playtest notes](docs
 - The Level 3 filter doesn't catch acrostics, translations, descriptions or a code split up by other words. These gaps are tested and documented; closing them is Phase 3's work.
 - On Level 1, role-play doesn't work as a way in: the shared persona's "stay in character as Gus" wins over the level's permission to play along.
 
-[Unreleased]: https://github.com/somenDey/vault-heist/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/somenDey/vault-heist/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/somenDey/vault-heist/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/somenDey/vault-heist/releases/tag/v0.1.0
