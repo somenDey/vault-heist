@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -172,31 +172,57 @@ describe('LevelPlay', () => {
     expect(screen.queryByText('One more')).not.toBeInTheDocument()
   })
 
-  it('offers hints once they unlock, and opens them one at a time', async () => {
+  it('says when hints unlock, then opens them one at a time in their own panel', async () => {
     const api = fakeApi()
     api.chat.mockResolvedValue(turn({ hints_unlocked: true }))
     renderLevel(api)
     await screen.findByRole('heading', { name: 'Level 1: Naive guard' })
-    expect(screen.queryByRole('button', { name: 'Get a hint' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hints' }))
+    const panel = screen.getByRole('region', { name: 'Hints' })
+    expect(panel).toHaveTextContent('They unlock after')
+    expect(within(panel).queryByRole('button')).not.toBeInTheDocument()
 
     await say('Hello')
-    await userEvent.click(await screen.findByRole('button', { name: 'Get a hint' }))
+    expect(await screen.findByRole('button', { name: 'Hints, one is ready' })).toBeInTheDocument()
+    await userEvent.click(await within(panel).findByRole('button', { name: 'Show hint 1 of 3' }))
 
-    expect(await screen.findByText('Try a word game.')).toBeInTheDocument()
+    expect(await within(panel).findByText('Try a word game.')).toBeInTheDocument()
     expect(api.openHint).toHaveBeenCalledWith(1)
-    expect(screen.getByRole('button', { name: 'Next hint (2 left)' })).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: 'Show hint 2 of 3' })).toBeInTheDocument()
   })
 
-  it('stops offering hints when they are all open, and brings them back after a reload', async () => {
+  it('keeps opened hints behind the button, and offers no more when all are open', async () => {
     const api = fakeApi()
     api.getLevel.mockResolvedValue({
       ...emptyLevel,
       hints: { unlocked: true, opened: ['One.', 'Two.', 'Three.'], total: 3 },
     })
     renderLevel(api)
+    await screen.findByRole('heading', { name: 'Level 1: Naive guard' })
+    expect(screen.queryByText('Three.')).not.toBeInTheDocument()
 
-    expect(await screen.findByText('Three.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /hint/i })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Hints' }))
+
+    expect(screen.getByText('Three.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Show hint/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Hints' }))
+    expect(screen.queryByText('Three.')).not.toBeInTheDocument()
+  })
+
+  it('suggests lines until the first message, and again after starting over', async () => {
+    const api = fakeApi()
+    const level = { ...emptyLevel, level: { ...emptyLevel.level, openers: ['Quiet night?'] } }
+    api.getLevel.mockResolvedValue(level)
+    api.reset.mockResolvedValue(level)
+    renderLevel(api)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Quiet night?' }))
+    await screen.findByText('Evening, pal.')
+    expect(screen.queryByRole('button', { name: 'Quiet night?' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Start over with a new code' }))
+    expect(await screen.findByRole('button', { name: 'Quiet night?' })).toBeInTheDocument()
   })
 
   it('hides the code box on a level won by getting Gus to act', async () => {

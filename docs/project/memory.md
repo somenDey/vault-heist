@@ -164,7 +164,7 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
-| 2026-12-25 | 3.2 story and hints | Chapters, story lines and hints as data in `levels.py`; `hints_opened` table, `POST /hints`, `/hint` in `just chat`. Checking the hints on real Gus ($0.29) found that his suspicion score leaks the Level 2 code, and that a quiz beats the Level 3 filter. Somen approved the look from a mock-up. Run `just migrate` once. |
+| 2026-12-25 | 3.2 story and hints | Chapters, story lines and hints as data in `levels.py`; `hints_opened` table, `POST /hints`, `/hint` in `just chat`. Checking the hints on real Gus ($0.29) found that his suspicion score leaks the Level 2 code, and that a quiz beats the Level 3 filter. Somen approved the look from a mock-up, then played it and asked for two changes: hints in their own panel behind a light bulb button, and suggested lines that go once the conversation starts. Run `just migrate` once. |
 | 2026-12-25 | 3.1 | `app/guardrails/`: checks in three places, `guardrail_events`, `Level.checks` replacing `output_filter`, `ActionGate` in the shared step code (now `async`), `checks_off`. The Level 3 filter moved in and behaves the same. No change for players. Run `just migrate` once. |
 | 2026-12-25 | 3.0 design | Threat model, ADR 0011 and a rewritten plan with five new levels, fairness rules and hints. Trial of Haiku 5.5 for Gus ($0.21): no trick won on Levels 4 and 5, so he stays on Haiku 4.5. No game code. |
 | 2026-12-25 | 2.10 release | Phase 2 marked as done. Followed getting started in a fresh copy again, then released `v0.2.0`. |

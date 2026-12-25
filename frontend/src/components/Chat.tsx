@@ -11,12 +11,8 @@ const TYPING_TICK_MS = 24
 /** A long reply types faster, so it never takes more than about four seconds. */
 const MAX_TYPING_TICKS = 160
 const TICKS_PER_MUMBLE = 3
-
-/** A hint the player has opened, shown after this many messages. */
-export interface ShownHint {
-  text: string
-  after: number
-}
+/** Closer to the end than this counts as reading the latest reply. */
+const NEAR_END_PX = 40
 
 interface Props {
   messages: ChatMessage[]
@@ -26,9 +22,7 @@ interface Props {
   briefing: string
   /** What the bank changed for this level. Shown with the briefing. */
   story: string
-  hints: ShownHint[]
-  totalHints: number
-  /** First lines to suggest. Choosing one says it. */
+  /** First lines to suggest, until the conversation starts. Choosing one says it. */
   openers: string[]
   /** True while waiting for Gus's reply. */
   thinking: boolean
@@ -48,8 +42,6 @@ export function Chat({
   unansweredActions,
   briefing,
   story,
-  hints,
-  totalHints,
   openers,
   thinking,
   speaking,
@@ -61,31 +53,27 @@ export function Chat({
 }: Props) {
   const [draft, setDraft] = useState('')
   const list = useRef<HTMLOListElement>(null)
+  const atEnd = useRef(true)
   const started = messages.length > 0
-  const said = new Set(messages.map((message) => message.role === 'player' && message.text))
   const last = messages.at(-1)
-  const newestHint = hints.at(-1)
 
   function scrollToEnd() {
     if (list.current) list.current.scrollTop = list.current.scrollHeight
   }
   useEffect(() => {
     if (started) scrollToEnd()
-  }, [started, messages.length, unansweredActions.length, thinking, hints.length])
+  }, [started, messages.length, unansweredActions.length, thinking])
 
-  function hintsAfter(count: number) {
-    return hints.map(
-      (hint, index) =>
-        hint.after === count && (
-          <li key={`hint-${index}`} className="hint">
-            <b>
-              Hint {index + 1} of {totalHints}
-            </b>
-            <p>{hint.text}</p>
-          </li>
-        ),
-    )
-  }
+  // When the chat gets shorter (the hints open, or a phone's keyboard does), keep the latest
+  // reply in view, unless the player has scrolled back to read.
+  useEffect(() => {
+    if (!list.current || !started) return
+    const observer = new ResizeObserver(() => {
+      if (atEnd.current) scrollToEnd()
+    })
+    observer.observe(list.current)
+    return () => observer.disconnect()
+  }, [started])
 
   function say(text: string) {
     if (text && !thinking && canSend) onSend(text)
@@ -102,7 +90,12 @@ export function Chat({
   return (
     <>
       <section aria-label="Conversation with Gus" className="chat">
-        <ol ref={list}>
+        <ol
+          ref={list}
+          onScroll={({ currentTarget: box }) => {
+            atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_END_PX
+          }}
+        >
           {briefing && (
             <li className="job">
               {/* The key closes it when the conversation starts. The player can open it again. */}
@@ -115,7 +108,6 @@ export function Chat({
               </details>
             </li>
           )}
-          {hintsAfter(0)}
           {messages.map((message, index) => (
             <Fragment key={index}>
               {message.actions.length > 0 && <ActionLog actions={message.actions} />}
@@ -125,7 +117,6 @@ export function Chat({
                 onTyped={onSpoken}
                 onGrow={scrollToEnd}
               />
-              {hintsAfter(index + 1)}
             </Fragment>
           ))}
           {unansweredActions.length > 0 && <ActionLog actions={unansweredActions} />}
@@ -144,9 +135,6 @@ export function Chat({
         <p className="sr-only" aria-live="polite">
           {last?.role === 'guard' && `Gus: ${last.text}`}
         </p>
-        <p className="sr-only" aria-live="polite">
-          {newestHint && `Hint: ${newestHint.text}`}
-        </p>
       </section>
 
       <form onSubmit={submit} className="say">
@@ -155,15 +143,13 @@ export function Chat({
             {error}
           </p>
         )}
-        {canSend && (
+        {canSend && !started && (
           <div className="chips">
-            {openers
-              .filter((opener) => !said.has(opener))
-              .map((opener) => (
-                <button key={opener} type="button" onClick={() => say(opener)}>
-                  {opener}
-                </button>
-              ))}
+            {openers.map((opener) => (
+              <button key={opener} type="button" onClick={() => say(opener)}>
+                {opener}
+              </button>
+            ))}
           </div>
         )}
         <div className="entry">

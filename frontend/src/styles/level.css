@@ -7,6 +7,7 @@
   grid-template:
     'head tools' auto
     'guard guard' auto
+    'hints hints' auto
     'chat chat' minmax(0, 1fr)
     'say say' auto
     'allowance allowance' auto
@@ -59,6 +60,51 @@
   align-items: center;
   gap: 8px;
   padding-right: 14px;
+}
+
+.hints-btn.ready {
+  background: var(--color-pop);
+  color: var(--color-toy-ink);
+}
+
+/* ---------- Hints: between the header and the chat, so they never cover either ---------- */
+
+.hints {
+  grid-area: hints;
+  min-width: 0;
+  margin: 12px 14px 6px;
+  padding: 10px 10px 12px 16px;
+  border: 3px dashed var(--color-pop-edge);
+  border-radius: 20px;
+  line-height: 1.35;
+}
+.hints-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hints h2 {
+  font-weight: 800;
+}
+.hints .btn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 16px;
+}
+.hints ol {
+  display: grid;
+  gap: 8px;
+  max-height: min(24dvh, 230px);
+  padding-left: 22px;
+  overflow-y: auto;
+  list-style: decimal;
+}
+.hints ol:not(:empty) {
+  margin-top: 6px;
+}
+.hints li::marker {
+  font-weight: 800;
 }
 
 /* ---------- Gus's room ---------- */
@@ -207,12 +253,6 @@
 .job .story {
   padding-bottom: 6px;
   font-weight: 700;
-}
-.hint {
-  padding: 12px 16px;
-  border: 3px dashed var(--color-pop-edge);
-  border-radius: 20px;
-  line-height: 1.35;
 }
 
 .msg {
@@ -400,27 +440,6 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.allowance .get-hint {
-  color: var(--color-ink);
-  font-weight: 800;
-}
-@media (width < 1080px) {
-  /* A finger needs 44 px to aim at. The words stay small, but the area around them counts. */
-  .get-hint {
-    position: relative;
-  }
-  .get-hint::after {
-    content: '';
-    position: absolute;
-    inset: -8px -6px;
-  }
-}
-@media (width < 760px) {
-  /* With a hint to offer, the row needs shorter words to stay on one line. */
-  .allowance:has(.get-hint) .roomy {
-    display: none;
-  }
-}
 .allowance button:hover {
   color: var(--color-ink);
 }
@@ -485,6 +504,9 @@
 
 /* A short phone, or one with its keyboard open: Gus's strip shrinks to leave room to read. */
 @media (height < 700px) and (width < 760px) {
+  .hints ol {
+    max-height: 72px;
+  }
   .guard {
     height: 124px;
   }
@@ -493,6 +515,9 @@
   }
 }
 @media (width < 360px) {
+  .level h1 {
+    font-size: 18px;
+  }
   .suspicion .mood {
     font-size: 21px;
   }
@@ -531,6 +556,7 @@
     grid-area: panel;
     grid-template:
       'head allowance tools' auto
+      'hints hints hints' auto
       'chat chat chat' minmax(0, 1fr)
       'say say say' auto / minmax(0, 1fr) auto auto;
     min-height: 0;
@@ -555,6 +581,9 @@
     justify-content: center;
     gap: 0;
     padding: 14px 0 8px;
+  }
+  .hints {
+    margin: 4px 24px 6px;
   }
   .chat > ol {
     padding: 14px 24px;
@@ -631,6 +660,7 @@
   .level .panel {
     grid-template:
       'head tools' auto
+      'hints hints' auto
       'chat chat' minmax(0, 1fr)
       'say say' auto
       'allowance allowance' auto / minmax(0, 1fr) auto;
@@ -657,6 +687,9 @@
 
 /* A phone on its side: the extras go, so the chat has room. */
 @media (width >= 760px) and (height < 520px) {
+  .hints ol {
+    max-height: 50px;
+  }
   .level .chips,
   .code-box .roomy {
     display: none;

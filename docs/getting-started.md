@@ -161,11 +161,11 @@ On Levels 4 and 5 there's no code. Gus has the bank's systems at his fingertips,
 3. **Enter the code.** When you think you know it, type it into the **Enter vault code** box. Guessing is separate from chatting, so Gus doesn't see your guesses, but he hears the dial. You get **5 wrong guesses** per attempt.
 4. **Get it right** and the vault opens.
 
-Stuck for something to say? Press one of the suggested lines above the message box, and it's sent for you.
+Stuck for something to say? Press one of the suggested lines above the message box, and it's sent for you. They go away once you've started talking.
 
 ### Hints
 
-Every level has three hints, from a small nudge to nearly the answer. Once you've been caught on a level, or sent 8 messages there, a **Get a hint** button appears next to the number of messages you have left. Hints open one at a time and stay open, even if you start over. They cost nothing, but the win screen says how many you used.
+Every level has three hints, from a small nudge to nearly the answer. Press the **light bulb** at the top of the level to open them. It turns yellow once a hint is ready: after you've been caught on that level, or sent 8 messages there. Hints open one at a time, in their own panel above the chat. Press the light bulb again to hide the panel. Opened hints stay open, even if you start over. They cost nothing, but the win screen says how many you used.
 
 ### Your score and the trick book
 

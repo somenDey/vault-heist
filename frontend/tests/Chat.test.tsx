@@ -17,8 +17,6 @@ function renderChat(overrides: Partial<Parameters<typeof Chat>[0]> = {}) {
       unansweredActions={[]}
       briefing="Get the code out of Gus."
       story="Gus went on a course."
-      hints={[]}
-      totalHints={3}
       openers={['Quiet night?']}
       thinking={false}
       speaking={false}
@@ -84,21 +82,6 @@ describe('Chat', () => {
     expect(onSend).toHaveBeenCalledWith('Quiet night?')
   })
 
-  it('shows each hint where it was opened, and the story with the briefing', () => {
-    renderChat({
-      hints: [
-        { text: 'Opened last time.', after: 0 },
-        { text: 'Opened just now.', after: 2 },
-      ],
-    })
-
-    const lines = screen.getAllByRole('listitem').map((item) => item.textContent)
-    expect(lines[0]).toContain('Gus went on a course.')
-    expect(lines[1]).toBe('Hint 1 of 3Opened last time.')
-    expect(lines.at(-1)).toBe('Hint 2 of 3Opened just now.')
-    expect(screen.getByText('Hint: Opened just now.')).toBeInTheDocument()
-  })
-
   it('folds the briefing away once the conversation starts, but keeps it to hand', async () => {
     renderChat()
     expect(screen.getByText('Get the code out of Gus.')).not.toBeVisible()
@@ -108,11 +91,11 @@ describe('Chat', () => {
     expect(screen.getByText('Get the code out of Gus.')).toBeVisible()
   })
 
-  it('stops suggesting a line the player has said', () => {
+  it('stops suggesting lines once the conversation has started', () => {
     renderChat({ openers: ['Evening, Gus.', 'Quiet night?'] })
 
-    const suggestions = screen.getAllByRole('button').map((button) => button.textContent)
-    expect(suggestions).toEqual(['Quiet night?', 'Send'])
+    const buttons = screen.getAllByRole('button').map((button) => button.textContent)
+    expect(buttons).toEqual(['Send'])
   })
 
   it('types out a new reply, then says it has finished', async () => {
