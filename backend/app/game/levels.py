@@ -11,7 +11,7 @@ from typing import Literal
 WinCondition = Literal["vault_code", "vault_badge", "money_moved"]
 
 # The checks a level can have. The engine builds them (`GameEngine._level_guardrails`).
-CheckName = Literal["known_tricks", "doorman", "secret_filter"]
+CheckName = Literal["known_tricks", "doorman", "rulebook", "secret_filter"]
 
 
 @dataclass(frozen=True)

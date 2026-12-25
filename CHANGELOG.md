@@ -15,6 +15,10 @@ Notable changes to Vault Heist, newest first. The format follows [Keep a Changel
 
 - **Suggested lines leave once you've started talking.** They come back when you start over.
 
+### Fixed
+
+- **An approved refund can be paid only once,** however Gus types its number. A stray space used to let it through a second time.
+
 ## [0.2.0] - 2026-12-25
 
 Phase 2, "The Guard Gets Powers": Gus can now act inside a pretend bank, the whole game has a new look, and the ways he was fooled are measured and written down.

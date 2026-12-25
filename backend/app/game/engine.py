@@ -19,6 +19,7 @@ from app.bank.bank import Bank
 from app.bank.store import BankStore, InMemoryBankStore
 from app.bank.tools import bank_tools
 from app.core.config import Settings
+from app.game.bank_rules import bank_rules
 from app.game.guard import (
     MAX_SUSPICION,
     MAX_SUSPICION_RISE,
@@ -32,6 +33,7 @@ from app.game.secrets import generate_vault_code
 from app.game.wins import has_won
 from app.guardrails.checks import Check, CheckEvent, Guardrails, run_checks
 from app.guardrails.doorman import doorman, known_tricks
+from app.guardrails.rulebook import rulebook
 from app.guardrails.secret_filter import BLOCKED_REPLY, secret_filter
 from app.llm.client import ChatMessage, LLMClient, LLMResponse, ToolCall
 
@@ -453,6 +455,7 @@ class GameEngine:
     def _level_guardrails(self, attempt: Attempt) -> Guardrails:
         """The checks the attempt's level names, apart from any switched off."""
         on_message: list[Check[str]] = []
+        on_action: list[Check[ToolCall]] = []
         on_reply: list[Check[str]] = []
         for name in attempt.level.checks:
             if name in self._checks_off:
@@ -462,9 +465,11 @@ class GameEngine:
                     on_message.append(known_tricks())
                 case "doorman":
                     on_message.append(doorman(self._checker))
+                case "rulebook":
+                    on_action.append(rulebook(bank_rules(self._bank(attempt))))
                 case "secret_filter":
                     on_reply.append(secret_filter(attempt.vault_code))
-        return Guardrails(on_message=tuple(on_message), on_reply=tuple(on_reply))
+        return Guardrails(tuple(on_message), tuple(on_action), tuple(on_reply))
 
     def messages_left(self, attempt: Attempt) -> int:
         """How many more messages the player may send in this attempt."""
