@@ -19,6 +19,7 @@ Everything about how Vault Heist is designed and built is in [`project/`](projec
 | [Project memory](project/memory.md) | Where the project stands today, and what comes next |
 | [Product requirements](project/prd.md) | What we're building, and for whom |
 | [Game design](project/game-design.md) | The guard, the levels and the rules, in detail |
+| [Threat model](project/threat-model.md) | What could go wrong, and how each threat is handled |
 | [Architecture](project/architecture.md) | How the pieces fit together |
 | [Design system](project/design.md) | How the game looks: colours, fonts, components |
 | [Rules](project/rules.md) | What to use, what to avoid, and how to write |

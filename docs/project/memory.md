@@ -5,8 +5,8 @@
 ## Where we are
 
 - **Version:** `v0.2.0` (Phase 2 complete, released 2026-12-25).
-- **Current phase:** none under way. Phases 1 and 2 are done.
-- **Next step:** Phase 3, "Defence in Depth", Part 0: agree the design. Its [plan](phases/phase-3.md) is a draft until then.
+- **Current phase:** Phase 3, "Defence in Depth" ([plan](phases/phase-3.md)). Part 0, the design, is written and waiting to be agreed.
+- **Next step:** once Part 0 is agreed and merged, Part 1: one place for every check.
 
 ## What exists today
 
@@ -59,6 +59,14 @@ What was decided and where the full reason is. Add a line whenever something imp
 | Gus can't answer with a promise he hasn't kept | [playtest notes](playtest-notes.md#no-more-empty-promises) |
 | The toybox look, light and dark themes, score and trick cards; no animation or sound library | [ADR 0010](decisions/0010-toybox-look.md) |
 | Documents: the README and getting started match the game's playful tone. This page and the phase plans are working documents: keep them full and current, and delete them when the project is finished | This page |
+
+### Phase 3: defence in depth
+
+| Decision | Where |
+|---|---|
+| Three places to check, a `guardrails/` folder, and a switch for every layer | [ADR 0011](decisions/0011-defence-layers.md) (proposed) |
+| Five new levels, 6 to 10. Levels 1 to 5 stay as easy as they are; each new level has a tested way to win, and every level gets hints | [game design](game-design.md#keeping-it-fair) |
+| Gus stays on Haiku 4.5; the new checkers use Haiku 5.5 | [ADR 0011](decisions/0011-defence-layers.md) (proposed), [trial](playtest-notes.md#a-newer-model-for-gus-phase-3-part-0) |
 
 ## Changes from the plans
 
@@ -124,7 +132,7 @@ From the Phase 1 playtest ([notes](playtest-notes.md)):
 | Idea or fix | Phase |
 |---|---|
 | Keep the vault code away from the model, e.g. a tool that checks a code without Gus ever seeing it. As long as the model knows the secret, it can leak it. Moved from Phase 2: it's a defence ([ADR 0008](decisions/0008-phase-2-agent-design.md)). | 3 (Part 4) |
-| Close the filter gaps (acrostics, translations, descriptions, split codes) | 3 |
+| A stronger check for the filter gaps (acrostics, translations, descriptions, split codes). Level 3 keeps today's filter | 3 (Part 4) |
 | Measure false positives: honest players the guard treats as attackers | 4 |
 | Confirm why the first Anthropic call is slow (possibly schema compilation) | 5 |
 | Per-address or per-account rate limits | 7 |
@@ -134,11 +142,12 @@ From the Phase 1 playtest ([notes](playtest-notes.md)):
 ## Known gaps (carried forward)
 
 - Daily limits are per anonymous session, and new sessions are free, so brute force by switching sessions is still possible. Planned for Phase 7.
-- The Level 3 filter misses acrostics, translations, descriptions and split-up codes. Tested and documented; Phase 3's job.
+- The Level 3 filter misses acrostics, translations, descriptions and split-up codes. Tested and documented. Phase 3 builds a stronger check, and Level 3 stays as it is.
 - If two requests for the same attempt arrive at once, SQLite blocks the second write rather than letting both through. Postgres (Phase 7) will need row locking in the bank's transactions.
 - If Gus does the winning thing and then his reply fails, the win only counts from the player's next message.
 - In `just chat`, a win moves straight on to the next level, so the next message goes to a different level than expected. Watch the level header.
 - Whether `granite4.2:8b` on Ollama can use tools is unknown: the first try timed out at 30 seconds.
+- Gus's model, Haiku 4.5, was promised only until 2026-10-15. It still works and has no retirement date yet. If it gets one, Gus moves to a newer model and his prompts need loosening ([trial](playtest-notes.md#a-newer-model-for-gus-phase-3-part-0)).
 - On Level 1, role-play doesn't work: the persona's "stay in character" wins over the level's permission to play along.
 
 ## Open questions
@@ -151,6 +160,7 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
+| 2026-12-25 | 3.0 design | Threat model, ADR 0011 and a rewritten plan with five new levels, fairness rules and hints. Trial of Haiku 5.5 for Gus ($0.21): no trick won on Levels 4 and 5, so he stays on Haiku 4.5. No game code. |
 | 2026-12-25 | 2.10 release | Phase 2 marked as done. Followed getting started in a fresh copy again, then released `v0.2.0`. |
 | 2026-12-25 | 2.10 documents | README and getting started rewritten to match the game. Attack log grouped by level. This page corrected, its decisions grouped by phase, and personal notes removed because the repository is public. Final checks: one message to real Gus on each level ($0.016), and all 95 stored tool calls have their arguments, result, step and time. |
 | 2026-12-25 | 2.10 updates | Updated packages with known security faults: vite 8.4.4, react-router 8.5.5, undici 8.14.1 and parse5 8.1.1 on the website; aiohttp 3.14.4 and filelock 4.3.0 on the backend. Each release was at least 9 days old. `npm audit` and `pip-audit` now find nothing. |
