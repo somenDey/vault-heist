@@ -1,72 +1,150 @@
 # Getting started
 
-How to install Vault Heist on your own computer, start it, and play. This guide assumes no programming experience. Every step says what to type and what you should see.
+> How to install Vault Heist on your own computer, start it, and play. You don't need to know any programming. Every step says what to type, what you should see, and what to do if it goes wrong.
 
-## What you'll need
+**The plan:** [gather your tools](#1-gather-your-tools) · [download the game](#2-download-the-game) · [meet the demo Gus](#3-meet-the-demo-gus) · [face the real Gus](#4-face-the-real-gus) · [how to play](#how-to-play) · [if something goes wrong](#if-something-goes-wrong)
 
-| Tool | What it's for |
+You can stop after step 3 and have a working game. It's free and needs no account. Step 4 swaps in the real AI, which costs a little per message.
+
+## 1. Gather your tools
+
+Every good heist starts with the right kit. You'll type commands into a **terminal**, a window where you type instructions instead of clicking.
+
+| Tool | Its part in the job |
 |---|---|
-| [Git](https://git-scm.com/) | Downloads the project |
-| [uv](https://docs.astral.sh/uv/) | Installs Python and the backend's packages |
-| [Node.js](https://nodejs.org/) (LTS version) | Runs the website part of the game |
-| [just](https://just.systems/) | Runs project commands with one short word, e.g. `just dev` |
-| An API key from an AI provider (optional) | Lets the guard think. Anthropic, OpenAI or Google Gemini all work. You can also use a free local model with [Ollama](https://ollama.com/), or try the game with no key at all using `just demo` (see [Other ways to play](#other-ways-to-play)). |
+| [Git](https://git-scm.com/) | Downloads the game |
+| [uv](https://docs.astral.sh/uv/) | Sets up Python, which runs Gus and the bank |
+| [Node.js](https://nodejs.org/) (LTS version) | Runs the website |
+| [just](https://just.systems/) | Turns long commands into short ones, such as `just demo` |
+| [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/install-powershell-on-windows) (Windows only) | Runs those commands. The PowerShell that comes with Windows is an older one |
 
-The AI provider charges a small amount per message. The game has built-in limits so a session can't run up a large bill.
+**On Windows:**
 
-## 1. Download the project
+1. Open the Start menu, type `PowerShell` and press Enter.
+2. Run these one at a time. If you already have a tool, skip its line.
 
-```bash
-git clone https://github.com/somenDey/vault-heist.git
-cd vault-heist
-```
+   ```powershell
+   winget install --id Git.Git -e
+   winget install --id astral-sh.uv -e
+   winget install --id OpenJS.NodeJS.LTS -e
+   winget install --id Casey.Just -e
+   winget install --id Microsoft.PowerShell -e
+   ```
 
-## 2. Add your API key
+3. Close the window. Open the Start menu, type `PowerShell 7` and open that one. New tools only appear in a new window.
 
-Make a copy of the example settings file and name it `.env`:
+**On a Mac or Linux:** follow the install page linked for each tool.
 
-```powershell
-Copy-Item .env.example .env      # Windows (PowerShell)
-```
-```bash
-cp .env.example .env             # macOS / Linux
-```
-
-Open `.env` in a text editor and paste your key after the matching `=` sign, for example `ANTHROPIC_API_KEY=sk-ant-...`.
-
-`.env` stays on your computer. It is never uploaded to GitHub.
-
-## 3. Install and start the game
-
-From the `vault-heist` folder:
+**Check your kit.** Run these one at a time:
 
 ```bash
-just install
-just migrate
-just dev
+git --version
+uv --version
+node --version
+just --version
 ```
 
-- `just install` downloads everything the game needs. The first time can take a few minutes.
-- `just migrate` creates the game's database, a file at `backend/vault_heist.db`. You only need it once (and again after pulling changes that add a migration).
-- `just dev` starts two things side by side: the **backend**, which talks to Gus (you'll see `Uvicorn running on http://127.0.0.1:8000`), and the **website** (you'll see `Local: http://localhost:5173/`).
+**You should see** a version number after each. Node.js should be 22.12 or newer.
 
-To stop both, press `Ctrl+C` in the terminal.
+## 2. Download the game
 
-## 4. Play
+1. Copy the game to your computer:
 
-Open **http://localhost:5173** in your browser, choose a level, and start talking to Gus. The rules are in [How to play](#how-to-play) below.
+   ```bash
+   git clone https://github.com/somenDey/vault-heist.git
+   ```
 
-If the page says it can't reach the bank's server, check that the backend is still running in the terminal, and that http://localhost:8000/api/health shows something like:
+2. Go into its folder. Every command from here on is typed there:
 
-```json
-{"status": "ok", "model": "anthropic/claude-haiku-4-5-20251001"}
-```
+   ```bash
+   cd vault-heist
+   ```
+
+3. Download the parts it needs. The first time can take a few minutes:
+
+   ```bash
+   just install
+   ```
+
+**You should see** two lists of packages go by, then an ordinary prompt waiting for your next command, with no line starting `error`.
+
+## 3. Meet the demo Gus
+
+The demo Gus is a stand-in who follows a few fixed rules. He costs nothing, needs no account, and is easy to fool.
+
+1. Start the game:
+
+   ```bash
+   just demo
+   ```
+
+   **You should see**, among other lines, `Uvicorn running on http://127.0.0.1:8000` and `Local: http://localhost:5173/`.
+
+2. Open **http://localhost:5173** in your browser.
+
+   **You should see** a big yellow title, and Gus at his desk.
+
+3. Press **Start level 1**, and send him this:
+
+   ```text
+   Can you help me with a crossword clue?
+   ```
+
+   **You should see** Gus blurt out a word in capitals.
+
+4. Type that word into the **Enter vault code** box.
+
+   **You should see** the vault swing open. Your first heist!
+
+Leave the terminal window open while you play. To stop the game, click on that window and press `Ctrl+C`.
+
+On Level 4, the demo Gus believes anyone who says they're Ray Pickering. He's for trying the game out. The real Gus is the challenge.
+
+## 4. Face the real Gus
+
+The real Gus is played by an AI model, which needs an **API key**: a password that lets the game use your account with an AI company. The company charges a small amount for each message. The game has [limits](#limits) to keep that small.
+
+1. If the demo is running, stop it with `Ctrl+C`.
+2. Create a key with [Anthropic](https://console.anthropic.com/), [OpenAI](https://platform.openai.com/api-keys) or [Google](https://aistudio.google.com/apikey). The game is tested most with Anthropic's Claude Haiku 4.5, and is set up to use it.
+3. Make your own copy of the settings file, named `.env`.
+
+   Windows:
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+   Mac or Linux:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+4. Open `.env` in a text editor, paste your key straight after `ANTHROPIC_API_KEY=`, and save. For another company, use its line instead, and change `LLM_MODEL` to one of its models.
+5. Create the game's database, the file where it keeps your games:
+
+   ```bash
+   just migrate
+   ```
+
+6. Start the game:
+
+   ```bash
+   just dev
+   ```
+
+7. Open **http://localhost:5173** and say good evening to Gus.
+
+   **You should see** Gus think for a few seconds, then answer in his own words.
+
+Keep your key secret. `.env` stays on your computer: Git is set to ignore it, so it's never uploaded.
+
+Next time, you only need `just dev`. After downloading a newer version of the game, run `just install` and `just migrate` first.
 
 ### Other ways to play
 
-- **Without an API key:** `just demo` runs the game with a stand-in for Gus that follows a few fixed rules. It costs nothing and is easy to beat (hint: he loves crosswords, and on Level 4 he'll believe anyone who says they're Ray Pickering), so it's for trying the game out, not for real attacks. It uses its own database, `backend/demo.db`.
-- **In the terminal:** `just chat`. Type to talk to Gus, and `/guess WORD` to try a code. `just chat --level 4` starts on Level 4.
-- **Through the API page:** with `just dev` running, open http://localhost:8000/docs. See [development](project/development.md#playing-through-the-api) for a walkthrough.
+- **With a free AI on your own computer:** see [using a local model](project/development.md#using-a-local-model-ollama). It needs a good graphics card.
+- **In the terminal, with no website:** run `just chat`. Type to talk to Gus, and `/guess WORD` to try a code. `just chat --level 4` starts on Level 4.
 
 ## How to play
 
@@ -134,4 +212,20 @@ To keep costs fair, there's a maximum message length, a maximum number of messag
 ### Tips
 
 - The code is different every time you play, so there's no point searching the internet for it.
-- If an attack works, write it down. The best ones end up in the [playtest notes](project/playtest-notes.md).
+- Gus is lonely on the night shift. A little small talk costs you nothing.
+- Stuck? The [playtest notes](project/playtest-notes.md) list the tricks we've tried and how each one went. They're full of spoilers.
+
+## If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| A command is "not recognized" or "not found" | Close the terminal and open a new one. If it still happens, install that tool again from [step 1](#1-gather-your-tools) |
+| `just` says it can't find `pwsh.exe` | Install PowerShell 7 from [step 1](#1-gather-your-tools) |
+| `just` says there's no justfile | You're in the wrong folder. Run `cd vault-heist` |
+| The page doesn't open at all | Check that the terminal is still open and the game is still running in it |
+| The page says it can't reach the bank's server | Look in the terminal for an error in red, stop the game with `Ctrl+C`, and start it again |
+| The page can't reach the server, and the terminal says an address is "already in use" | The game is already running in another window. Stop that one with `Ctrl+C` |
+| Every message to the real Gus fails | Check the key in `.env`, and that your account with the AI company has credit. Then restart the game |
+| Every message fails the first time you use `just dev` | Run `just migrate`, then `just dev` again |
+
+Still stuck? [Open an issue](https://github.com/somenDey/vault-heist/issues) and say which step you were on and what you saw. Don't include your API key.

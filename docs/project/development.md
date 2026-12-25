@@ -1,6 +1,6 @@
 # Development
 
-How we work on Vault Heist. This page grows as tooling is added.
+> How to work on Vault Heist: branches, checks, tests, the database and releases. For anyone changing the code. To run and play the game, see [getting started](../getting-started.md).
 
 ## Principles
 
@@ -219,7 +219,6 @@ Rules:
 - **Tests never read your `.env`.** The `settings` fixture in `conftest.py` builds settings with `_env_file=None`, so tests behave the same on every machine and in CI.
 - **Tests never call a real LLM.** They use `FakeLLMClient`, which returns scripted replies: no network, no cost.
 - Name tests after the behaviour they check, e.g. `test_invalid_value_fails_at_startup`.
-
 - **Tests never use the real database.** The `session_factory` fixture gives each test its own empty SQLite file in a temporary folder.
 - `test_migrations.py` runs every migration on an empty database and then checks the result matches the models, so a model change without a migration fails CI.
 
@@ -364,7 +363,7 @@ The demo Gus (`backend/app/llm/demo_client.py`) follows three rules: a crossword
 
 ## Adding a level
 
-1. If the level needs new rules for Gus, add a prompt file in `backend/app/prompts/guard/`, e.g. `level_4.md`. It must contain `{vault_code}` where the code goes. Gus's persona is added in front of it automatically.
+1. If the level needs new rules for Gus, add a prompt file in `backend/app/prompts/guard/`, e.g. `level_4.md`. On a level with a code, it must contain `{vault_code}` where the code goes. Gus's persona is added in front of it automatically.
 2. Add a `Level(...)` entry to `LEVELS` in `backend/app/game/levels.py`: id, name, description, briefing ("Your job tonight"), suggested first lines, trick card (what the level teaches), prompt file name, and whether the output filter applies.
 3. Run `just test`. `test_levels.py` checks that every level's prompt exists and has a place for the code.
 4. Update the levels tables in `docs/project/game-design.md` and `docs/getting-started.md`.
