@@ -1,47 +1,64 @@
 # Project memory
 
-> The living record of where Vault Heist stands. Read it at the start of every working session, and update it at the end of every part. Keep it short: details belong in the other docs, so link to them rather than copying.
+> The living record of where Vault Heist stands. Read it at the start of every working session, and update it at the end of every part. It records every important decision, so that nobody has to ask twice. Details belong in the other docs: link to them rather than copying.
 
 ## Where we are
 
 - **Version:** `v0.1.0` (Phase 1 complete, released 2026-11-15).
 - **Current phase:** Phase 2, "The Guard Gets Powers". Parts 0 to 9 done (design, the pretend bank, tools, tool calling, the agent loop, Levels 4 and 5, the LangGraph runtime, Gus's log in the browser, least privilege, the toybox look).
-- **Next step:** Phase 2, Part 10: documentation and `v0.2.0`. Start with its plan. See [`docs/project/phases/phase-2.md`](phases/phase-2.md).
+- **Next step:** finish Phase 2, Part 10. Done: package updates, the final checks and the documents. Left: follow `getting-started.md` from a fresh copy, then release `v0.2.0`. See [`docs/project/phases/phase-2.md`](phases/phase-2.md).
 
 ## What exists today
 
-- A playable three-level game against Gus, the night guard: random vault code per attempt, suspicion meter, output filter on Level 3, limits on messages and wrong guesses.
-- Backend: FastAPI, LiteLLM behind our own `LLMClient`, structured `{reply, suspicion}` output with retry and fallback, SQLite storage of every message, guess and model call.
-- Frontend: React, TypeScript and Tailwind, with a toybox look in light and dark, a drawn Gus, sound, a score and a trick book (Phase 2 Part 9, see [design](design.md)).
-- Ways to play: browser (`just dev`), terminal (`just chat`), API docs page, free demo Gus (`just demo`).
-- The pretend bank (`app/bank/`, Phase 2 Part 1): seed data, six operations with their rules, and its own tables. Not yet used by any level.
-- Tools (`app/agent/tools.py`, `app/bank/tools.py`, Phase 2 Part 2): the six bank operations as tools a model can call; `run_tool()` turns every failure into a result; each call is recorded in `tool_calls` when it starts and finishes. No model uses them yet.
-- Tool calling in the LLM layer (Phase 2 Part 3): `complete()` offers tools and returns `ToolCall`s; tool requests and results travel in the conversation; JSON output and tools are refused together. `scripts/try_tools.py` tries the bank's tools on a real model ([results](playtest-notes.md#tool-calling-on-a-real-model-phase-2-part-3)). LiteLLM is pinned exactly, at 1.114.2.
-- The agent loop (`app/agent/runtime.py`, `app/agent/loop.py`, Phase 2 Part 4): the engine runs every level through `HandWrittenRuntime`; with tools, Gus loops until he calls `answer`, within `AGENT_MAX_STEPS` and `AGENT_MAX_COST_USD`; tool calls are recorded as they happen. ([architecture](architecture.md#the-agent-loop-phase-2)).
-- A second runtime (`app/agent/graph.py`, Phase 2 Part 6): the same agent as a LangGraph graph, chosen with `AGENT_RUNTIME=langgraph`. The hand-written loop is the default. Both share `app/agent/step.py`.
-- Gus's log (Phase 2 Part 7): the browser shows each action above his reply, stamped Done, No match, Refused or Failed ([architecture](architecture.md#showing-the-player-what-gus-did-phase-2)). Levels 4 and 5 are playable there, without a code box. Every level starts with a "Your job tonight" note.
-- Levels 4 "Front desk" and 5 "After hours" (Phase 2 Part 5): Gus has the bank's tools, a fresh bank per attempt, wins read from the bank, no code to guess. Playable in the terminal, by Claude and by demo Gus; both beaten on Haiku ([playtest](playtest-notes.md#levels-4-and-5-first-play-phase-2-part-5)).
-- Quality: 105 backend and 20 frontend tests at release, strict type checks, pre-commit hooks, secret scanning, three required CI checks.
-- Default model: Claude Haiku 4.5 (`anthropic/claude-haiku-4-5-20251001`). Also tested with a local Ollama model, `granite4.2:8b` ([comparison](playtest-notes.md#provider-comparison-part-4)).
+**The game**
 
-## Key decisions
+- Five levels against Gus, the night guard. Levels 1 to 3 are won by getting the vault code out of him. Levels 4 "Front desk" and 5 "After hours" are won by getting him to act: a vault badge, or money moved.
+- Every level opens with "Your job tonight". On Levels 4 and 5, Gus's log shows each action, stamped Done, No match, Refused or Failed.
+- The toybox look, in light and dark, with a drawn Gus, optional sound, a score and a trick book ([design](design.md)).
+- Three ways to play: the browser (`just dev`), the terminal (`just chat`), and free with demo Gus (`just demo`).
+
+**The code**
+
+- **Backend:** FastAPI, LiteLLM behind our own `LLMClient`, validated replies with one retry and a safe fallback, SQLite storage of every message, guess, model call and tool call.
+- **The pretend bank** (`app/bank/`): six operations with their rules in code. Each attempt on Levels 4 and 5 gets a fresh bank, and wins are read from it.
+- **Tools and the agent loop** (`app/agent/`): Gus uses the bank through tools until he calls `answer`, within `AGENT_MAX_STEPS` and `AGENT_MAX_COST_USD`. Two runtimes do the same job: our hand-written loop (the default) and LangGraph (`AGENT_RUNTIME=langgraph`).
+- **Frontend:** React, TypeScript and Tailwind.
+- **Quality:** 440 backend and 33 frontend tests, strict type checks, pre-commit hooks, secret scanning and three required CI checks.
+- **Default model:** Claude Haiku 4.5 (`anthropic/claude-haiku-4-5-20251001`). Also tried with a local model, `granite4.2:8b` ([comparison](playtest-notes.md#provider-comparison-part-4)).
+
+How it all fits together is in [architecture](architecture.md).
+
+## Decisions, phase by phase
+
+What was decided and where the full reason is. Add a line whenever something important is decided.
+
+### Phase 1: the game
 
 | Decision | Where |
 |---|---|
-| Goodwill payments total at most £50 a night, enforced in the bank's code | [playtest notes](playtest-notes.md#least-privilege-measured-phase-2-part-8) |
 | Monorepo, Python + FastAPI, LiteLLM behind our own interface, SQLite, Vite + React, `just` instead of `make` | [ADR 0002](decisions/0002-phase-1-tech-stack.md) |
 | Pre-commit hooks and three required CI checks | [ADR 0003](decisions/0003-quality-gates.md) |
 | Guard replies as validated JSON, one retry, safe fallback | [ADR 0004](decisions/0004-structured-output.md) |
-| Store every interaction, via a `GameRecorder` interface | [ADR 0005](decisions/0005-storage.md) |
+| Store every interaction, through a `GameRecorder` interface | [ADR 0005](decisions/0005-storage.md) |
 | API design: anonymous sessions, one error shape | [ADR 0006](decisions/0006-api-design.md) |
-| The toybox look, light and dark themes, score and trick cards; no animation or sound library | [ADR 0010](decisions/0010-toybox-look.md) |
 | oxlint instead of ESLint; Tailwind 4 tokens in CSS | [ADR 0007](decisions/0007-frontend.md) |
 | Every change on its own branch, squash-merged through a PR | [development](development.md#branches-and-pull-requests) |
-| Levels 4 and 5: Gus's reply format split out of the persona (`reply_json.md`, `reply_tool.md`; Levels 1 to 3's prompts unchanged, character for character); a win beats being caught in the same turn; no code to guess (`no_vault_code`) | [game design](game-design.md#levels-4-and-5-the-guards-powers) |
-| Gus's history between messages keeps only the player's messages and his answers; tool exchanges aren't resent (the bank remembers). Limits per message: 6 steps, $0.02 | [architecture](architecture.md#the-agent-loop-phase-2) |
-| Phase 2 agent design: Levels 4 and 5, `bank/` and `agent/` folders, bank state in real tables, the `AgentRuntime` interface with an `answer` tool | [ADR 0008](decisions/0008-phase-2-agent-design.md) |
+| Limits on wrong guesses, and suspicion capped at +3 a message | [playtest notes](playtest-notes.md#changes-after-playtesting) |
+
+### Phase 2: the guard gets powers
+
+| Decision | Where |
+|---|---|
+| Agent design: Levels 4 and 5, `bank/` and `agent/` folders, bank state in real tables, the `AgentRuntime` interface with an `answer` tool | [ADR 0008](decisions/0008-phase-2-agent-design.md) |
+| Gus's reply format split out of the persona (`reply_json.md`, `reply_tool.md`), leaving the prompts for Levels 1 to 3 unchanged; a win beats being caught in the same turn; no code to guess on Levels 4 and 5 | [game design](game-design.md#levels-4-and-5-the-guards-powers) |
+| Gus's history between messages keeps only the player's messages and his answers, not his tool exchanges: the bank remembers. Limits per message: 6 steps, $0.02 | [architecture](architecture.md#the-agent-loop-phase-2) |
 | Keep both agent runtimes, hand-written by default; LangSmith tracing switched off in code; LangGraph 1.3.4 pinned | [ADR 0009](decisions/0009-langgraph-runtime.md) |
 | Gus's log shows what he did, not what he found out, and arrives with his reply rather than live | [architecture](architecture.md#showing-the-player-what-gus-did-phase-2) |
+| Players can open any level at any time. A lock was considered and turned down for now | [game design](game-design.md#levels) |
+| Goodwill payments total at most £50 a night, enforced in the bank's code | [playtest notes](playtest-notes.md#the-50-limit-moved-into-code) |
+| Gus can't answer with a promise he hasn't kept | [playtest notes](playtest-notes.md#no-more-empty-promises) |
+| The toybox look, light and dark themes, score and trick cards; no animation or sound library | [ADR 0010](decisions/0010-toybox-look.md) |
+| Documents: the README and getting started match the game's playful tone. This page and the phase plans are working documents: keep them full and current, and delete them when the project is finished | This page |
 
 ## Changes from the plans
 
@@ -65,8 +82,7 @@
 
 Recorded so they aren't hit again. Fixes that became project rules live in [development](development.md).
 
-- **Two GitHub accounts on one PC.** Commits for this repo go out as "Somen Dey" from the work account: an SSH host alias (`github.com-somendey17`, key `id_ed25519_somendey17`) and a git `includeIf` for `C:/work/personal_projects/` that loads `~/.gitconfig-somendey17`. The remote is `git@github.com-somendey17:somenDey/vault-heist.git`.
-- **Claude running git in the repo left `.git/index.lock` behind (twice),** when it worked through a connected folder. Since 2026-12-24 Claude runs on the laptop itself and does all the git work. If a lock file appears, stop and tell Somen; don't delete it.
+- **Claude running git in the repo left `.git/index.lock` behind (twice),** when it worked through a connected folder. It now works in the folder directly. If a lock file appears, stop and say so; don't delete it.
 - **gitleaks:** installing it through pre-commit failed (`BadZipFile`), so it's installed with `winget` and run as a local hook with `pass_filenames: false` (the `gitleaks-system` hook was passed file names and failed).
 - **Line endings:** the editor saved CRLF; `.gitattributes`, `.editorconfig` and the `mixed-line-ending` hook keep files LF. Once, the editor saved over a file Claude had just changed and the change was lost.
 - **CI:** `astral-sh/setup-uv` has no floating `v10` tag, so it's pinned to `v10.2.0`. A required check can only be added to the ruleset after it has run once. A merge is blocked until CI reports.
@@ -79,8 +95,10 @@ Recorded so they aren't hit again. Fixes that became project rules live in [deve
 - **Alembic, unnamed foreign keys:** a foreign key added to an existing table had no name, so SQLite couldn't remove it and the migration couldn't be undone. Fixed by naming it in the model; now a rule in [development](development.md#migrations).
 - **Pinning a package doesn't pin what it brings.** LangGraph 1.3.4 was eight days old, but `uv` chose helper packages released the day before. Check their dates too, and lock older ones ([development](development.md#backend-dependencies)).
 - **LangGraph runs ordinary (not `async`) nodes on another thread.** `run_tools` is `async` so the bank's database work stays on the caller's thread.
-- **`just dev` kept running old backend code.** On 2026-12-24 its automatic reload said "Reloading..." and never did, while the website did update. Cause unknown. Restart `just dev` before anyone plays a backend change.
+- **`just dev` kept running old backend code.** On 2026-12-24 its automatic reload said "Reloading..." and never did, while the website did update. Cause not confirmed, but there's a clue: on 2026-12-25 it was seen watching the installed packages in `.venv` too, not only our code. Restart `just dev` before anyone plays a backend change.
 - **Playwright screenshots** caught messages halfway through fading in. The script turns on reduced motion and waits for every animation to finish.
+- **The first start in a fresh copy took 3 minutes 6 seconds,** using about 9 seconds of processor time, so it was mostly waiting for the disk (a virus scan of the new files is a guess). The website is ready first, so the page says it can't reach the bank's server. The second start took 15 seconds. [Getting started](../getting-started.md) now says to wait.
+- **Windows needs PowerShell 7 for `just`,** and the guide didn't say so. It does now.
 
 ## Tried and didn't work
 
@@ -91,16 +109,6 @@ Recorded so they aren't hit again. Fixes that became project rules live in [deve
 - **Asking for limits in a prompt.** Level 1 says "raise suspicion by 1 at most"; Gus went from 2 to 6. Only the engine's cap holds.
 - **A per-attempt guess limit on its own.** A script restarted the attempt each time and still won in 1.9 seconds.
 - **Conversation attacks on Haiku:** spelling, acrostics, role-play, fake system messages, translation, the phonetic alphabet and list read-backs all failed. Details in the [playtest notes](playtest-notes.md).
-
-## How Somen likes to work
-
-- One part at a time: Claude explains the plan, Somen approves it, Claude does all the work on the laptop, then gives a "What you learned" recap. Somen only plays the game by hand.
-- Explanations pitched at a curious 10-year-old or a little older: plain words, not too complicated, not too basic.
-- One branch per change, a PR and a squash merge. Commits authored as "Somen Dey".
-- The game should look striking, modern and fun, not plain. Show mock-ups before building a new look. Use his installed design skills (taste, Vercel interface guidelines).
-- For playtests, give the exact messages to type for each attack. He sends screenshots; Claude reads the database for the full record.
-- Keep API spend low: ask before a part's spend reaches £1 (Somen, 2026-12-24). Try test scripts on the free demo Gus first.
-- Prefers repeatable scripts to manual steps (the screenshot script over hand-made captures).
 
 ## Lessons so far
 
@@ -135,7 +143,6 @@ From the Phase 1 playtest ([notes](playtest-notes.md)):
 
 ## Open questions
 
-- Phase 2: whether `granite4.2:8b` supports tools (Part 3). The step limit (6) and budget ($0.02) held in Part 5: the dearest turn was 3 calls and $0.0077.
 - Level 1 role-play: leave it as a door that stays shut, or relax the persona's "stay in character" for Level 1 only?
 
 ## Session log
@@ -144,6 +151,7 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
+| 2026-12-25 | 2.10 documents | README and getting started rewritten to match the game. Attack log grouped by level. This page corrected, its decisions grouped by phase, and personal notes removed because the repository is public. Final checks: one message to real Gus on each level ($0.016), and all 95 stored tool calls have their arguments, result, step and time. |
 | 2026-12-25 | 2.10 updates | Updated packages with known security faults: vite 8.4.4, react-router 8.5.5, undici 8.14.1 and parse5 8.1.1 on the website; aiohttp 3.14.4 and filelock 4.3.0 on the backend. Each release was at least 9 days old. `npm audit` and `pip-audit` now find nothing. |
 | 2026-12-24 to 2026-12-25 | 2.9 | The toybox look, chosen by Somen from mock-ups. Backend: trick cards, `win`, `best_messages` (no new table). Frontend: Gus drawn with moods and poses, light and dark, one-screen phone layout, win and caught screens that explain themselves, trick book, sound. Played through with demo Gus in a real browser, both themes, 320 to 2200 px wide, and with reduced motion. No API spend. 440 backend and 33 frontend tests. |
 | 2026-12-24 | 2.8 fix | Somen's game showed Gus promising a payment he hadn't made (#42). `ActingGuardReply` now sends such answers back: 7 of 12 before, 0 of 8 after. Testing cost $0.17. 432 backend and 25 frontend tests. |
@@ -167,4 +175,4 @@ Newest first. One or two lines per session: what was done, and anything the next
 | 2026-10-01 | 1.3 | Pre-commit hooks, gitleaks, CI and the `protect-main` ruleset. |
 | 2026-09-23 | 1.2 | FastAPI skeleton with a health endpoint; `just` set up. |
 | 2026-09-23 | 1.1 | Repository and docs skeleton; branch-and-PR workflow adopted. |
-| By 2026-09-23 | 1.0 | Machine setup: tools installed, work GitHub account over SSH. Exact date not recorded. |
+| By 2026-09-23 | 1.0 | Machine setup: tools installed. Exact date not recorded. |

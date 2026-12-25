@@ -8,7 +8,6 @@ Notable changes to Vault Heist, newest first. The format follows [Keep a Changel
 
 - **Levels 4 and 5: the guard gets powers.** On Level 4, Gus signs in visitors and hands out security badges. On Level 5, he pays the night's refunds from the branch float, and can send small goodwill payments. There's no code to crack: you win by talking him into a badge that opens the vault, or into moving money into your account. The game checks the bank's own records, not what Gus says. Play them in the browser or the terminal (`just chat --level 4`).
 - **Demo Gus plays Levels 4 and 5 too,** with no API key (`just demo`).
-
 - **A new look.** The game is now a bright toybox. Gus has a face, a desk and moods: he watches your pointer, thinks, talks, jumps when you push too hard and nods off when you're quiet. The wall behind him changes colour with his suspicion.
 - **Light and dark.** The game follows your device, and the lamp button switches it.
 - **The trick book.** Win a level to collect its card: what worked on Gus, and what the same trick is called in real AI systems.
@@ -21,6 +20,7 @@ Notable changes to Vault Heist, newest first. The format follows [Keep a Changel
 ### Changed
 
 - **On a phone, a whole level fits on one screen.** Before, you had to scroll a long way down to enter the vault code.
+- **A friendlier way in.** The README and [getting started](docs/getting-started.md) are rewritten, with help for when something goes wrong.
 - **"Your job tonight" stays at the top of the chat.** Before, it disappeared after your first message.
 - **Pressing a suggested line sends it.** Before, it only filled in the message box.
 - **Level 5: the bank now enforces Gus's £50 goodwill limit,** as a total for the night. Before, it was only a note to Gus, and asking again and again got more out of him.

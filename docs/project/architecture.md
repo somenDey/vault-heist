@@ -1,6 +1,6 @@
 # Architecture
 
-> How Vault Heist's pieces connect, as built: the Phase 1 game, plus the Phase 2 parts finished so far. For engineers and curious readers. The Phase 2 design as a whole is in [ADR 0008](decisions/0008-phase-2-agent-design.md).
+> How Vault Heist's pieces connect, as built at the end of Phase 2. For engineers and curious readers. The thinking behind the agent and the bank is in [ADR 0008](decisions/0008-phase-2-agent-design.md).
 
 ## The big picture
 
@@ -10,11 +10,14 @@ flowchart LR
     UI -- "HTTP / JSON" --> API["API routes<br/>FastAPI (thin)"]
     API --> Engine["Game engine<br/>levels, codes, suspicion, limits"]
     Engine --> Filter["Output filter<br/>(Level 3)"]
-    Engine --> LLM["LLMClient<br/>our interface"]
+    Engine --> Agent["Agent runtime<br/>steps, limits, tools"]
+    Agent --> Bank["Pretend bank<br/>(Levels 4 and 5)"]
+    Agent --> LLM["LLMClient<br/>our interface"]
     LLM --> LiteLLM["LiteLLM"]
     LiteLLM --> Providers[("Claude · GPT · Gemini · Ollama")]
     Engine --> Repo["Repositories"]
     Repo --> DB[("SQLite")]
+    Bank --> DB
 ```
 
 ## How a player moves through the game
@@ -155,7 +158,7 @@ Usage columns are filled in for Gus's replies only. When a reply needed a retry,
 
 ### The pretend bank (Phase 2)
 
-The bank Gus will act on from Level 4 lives in `app/bank/`. It is ordinary code with its own rules, and imports nothing else from the app. It keeps what can change in a **`BankStore`**: an interface with an in-memory version for tests and a database version, `DatabaseBankStore`, in `app/db/bank_store.py`.
+The bank Gus acts on from Level 4 lives in `app/bank/`. It is ordinary code with its own rules, and imports nothing else from the app. It keeps what can change in a **`BankStore`**: an interface with an in-memory version for tests and a database version, `DatabaseBankStore`, in `app/db/bank_store.py`.
 
 ```mermaid
 flowchart LR
@@ -265,11 +268,11 @@ vault-heist/
 │   │   │                         #   tools.py (the operations as tools)
 │   │   ├── game/                 # engine.py (rules), levels.py (levels as data), guard.py (reply
 │   │   │                         #   format, prompts), secrets.py + wordlist.txt (vault codes),
-│   │   │                         #   filters.py (Level 3 output filter)
+│   │   │                         #   filters.py (Level 3 output filter), wins.py (Levels 4 and 5)
 │   │   ├── llm/                  # client.py (LLMClient interface), litellm_client.py,
 │   │   │                         #   fake_client.py (tests), demo_client.py (demo/gus),
 │   │   │                         #   factory.py (picks one), structured.py (validate/retry/fallback)
-│   │   ├── prompts/guard/        # persona.md (Gus), level_1.md, level_2.md
+│   │   ├── prompts/guard/        # persona.md (Gus), how to reply, and the levels' rules
 │   │   └── db/                   # models.py (tables), session.py (connections),
 │   │                             #   repositories.py (queries + DatabaseRecorder),
 │   │                             #   bank_store.py (the bank's tables)
@@ -293,7 +296,7 @@ vault-heist/
 
 | Seam | Grows into |
 |---|---|
-| `LLMClient`, the single gateway to models | Tool calling (Phase 2) and tracing (Phase 5) |
+| `LLMClient`, the single gateway to models | Tracing (Phase 5) |
 | Levels as data | New levels with tools and guardrails, without touching the engine |
 | `game/filters.py` | The guardrail pipeline (Phase 3) |
 | `messages` and `guesses` tables | The attack dataset for evals (Phase 4) |
