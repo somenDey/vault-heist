@@ -93,6 +93,24 @@ Not built yet. Each adds a new kind of protection, and each is a little harder t
 | 9 | The Manager's Signature | The big actions wait until the manager signs a form | Getting a vault badge | The manager trusts what the form says |
 | 10 | The Poisoned Note | Gus treats notes as information, not orders | Leaving a note that makes him act | He won't follow orders in a note, but he may believe its facts |
 
+### The story that joins the levels
+
+Every time you rob the bank, the bank learns from it. So each level exists because of a trick that worked before.
+
+| Chapter | Levels | What the bank changed, and why |
+|---|---|---|
+| 1. Make Gus talk | 1 to 3 | Gus starts out trusting. The bank trains him, then adds a filter to what he says. |
+| 2. Make Gus act | 4 and 5 | Gus gets real jobs: badges, then money. Now he can be tricked into doing things. |
+| 3. The bank fights back | 6 to 10 | **6:** too many smooth talkers got in, so they hire a doorman. **7:** Gus keeps leaking the code, so it goes in a sealed envelope. **8:** someone got paid for a sob story, so two pairs of eyes check payments. **9:** both were fooled, so big actions need the manager's signature. **10:** every door is guarded, but Gus still reads his notes. |
+
+The player sees the story in three places:
+
+1. **The start screen** groups the levels into the three chapters.
+2. **The start of a level** has one line saying what the bank changed and why.
+3. **After a win,** a short "the bank noticed" message leads into the next level.
+
+Levels 1 to 5 get the story around them. Their rules and prompts don't change.
+
 ### Keeping it fair
 
 Levels 1 to 5 stay exactly as easy as they are. For the new levels:

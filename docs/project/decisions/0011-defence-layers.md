@@ -1,6 +1,6 @@
 # 11. Defence layers, difficulty and the models behind them
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-25
 
 ## Context

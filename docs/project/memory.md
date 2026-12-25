@@ -5,8 +5,8 @@
 ## Where we are
 
 - **Version:** `v0.2.0` (Phase 2 complete, released 2026-12-25).
-- **Current phase:** Phase 3, "Defence in Depth" ([plan](phases/phase-3.md)). Part 0, the design, is written and waiting to be agreed.
-- **Next step:** once Part 0 is agreed and merged, Part 1: one place for every check.
+- **Current phase:** Phase 3, "Defence in Depth" ([plan](phases/phase-3.md)). Part 0, the design, is agreed.
+- **Next step:** Part 1: one place for every check.
 
 ## What exists today
 
@@ -64,9 +64,10 @@ What was decided and where the full reason is. Add a line whenever something imp
 
 | Decision | Where |
 |---|---|
-| Three places to check, a `guardrails/` folder, and a switch for every layer | [ADR 0011](decisions/0011-defence-layers.md) (proposed) |
+| Three places to check, a `guardrails/` folder, and a switch for every layer | [ADR 0011](decisions/0011-defence-layers.md) |
 | Five new levels, 6 to 10. Levels 1 to 5 stay as easy as they are; each new level has a tested way to win, and every level gets hints | [game design](game-design.md#keeping-it-fair) |
-| Gus stays on Haiku 4.5; the new checkers use Haiku 5.5 | [ADR 0011](decisions/0011-defence-layers.md) (proposed), [trial](playtest-notes.md#a-newer-model-for-gus-phase-3-part-0) |
+| One story joins the levels: the bank learns from every robbery. Three chapters | [game design](game-design.md#the-story-that-joins-the-levels) |
+| Gus stays on Haiku 4.5; the new checkers use Haiku 5.5 | [ADR 0011](decisions/0011-defence-layers.md), [trial](playtest-notes.md#a-newer-model-for-gus-phase-3-part-0) |
 
 ## Changes from the plans
 
