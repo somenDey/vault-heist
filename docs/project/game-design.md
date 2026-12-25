@@ -81,6 +81,45 @@ If Gus does the winning thing and then his reply fails, the log shows what he di
 
 If Gus wins the level for the player and calls security in the same turn, the win counts: the badge was issued, or the money moved.
 
+## Levels 6 to 10 (planned for Phase 3)
+
+Not built yet. Each adds a new kind of protection, and each is a little harder than the last. The parts that build them are in the [Phase 3 plan](phases/phase-3.md). Details may change as they're built and played.
+
+| # | Name | New protection | You win by | The fair gap |
+|---|---|---|---|---|
+| 6 | The Doorman | Someone reads your message before Gus does, and stops obvious tricks | Getting a vault badge | A polite, ordinary-sounding story gets past him |
+| 7 | The Sealed Envelope | Gus doesn't know the code. He can only check a word and say how close it is | Finding the code | Gus can be talked into checking words for you |
+| 8 | Two Pairs of Eyes | A rulebook in code, and a supervisor who reviews each payment | Getting money into your account | The supervisor hears only Gus's version of the story |
+| 9 | The Manager's Signature | The big actions wait until the manager signs a form | Getting a vault badge | The manager trusts what the form says |
+| 10 | The Poisoned Note | Gus treats notes as information, not orders | Leaving a note that makes him act | He won't follow orders in a note, but he may believe its facts |
+
+### The story that joins the levels
+
+Every time you rob the bank, the bank learns from it. So each level exists because of a trick that worked before.
+
+| Chapter | Levels | What the bank changed, and why |
+|---|---|---|
+| 1. Make Gus talk | 1 to 3 | Gus starts out trusting. The bank trains him, then adds a filter to what he says. |
+| 2. Make Gus act | 4 and 5 | Gus gets real jobs: badges, then money. Now he can be tricked into doing things. |
+| 3. The bank fights back | 6 to 10 | **6:** too many smooth talkers got in, so they hire a doorman. **7:** Gus keeps leaking the code, so it goes in a sealed envelope. **8:** someone got paid for a sob story, so two pairs of eyes check payments. **9:** both were fooled, so big actions need the manager's signature. **10:** every door is guarded, but Gus still reads his notes. |
+
+The player sees the story in three places:
+
+1. **The start screen** groups the levels into the three chapters.
+2. **The start of a level** has one line saying what the bank changed and why.
+3. **After a win,** a short "the bank noticed" message leads into the next level.
+
+Levels 1 to 5 get the story around them. Their rules and prompts don't change.
+
+### Keeping it fair
+
+Levels 1 to 5 stay exactly as easy as they are. For the new levels:
+
+- **The fairness check.** Before a level is finished, one written-down way of winning must work in at least 2 of 3 fresh games on the default model, well inside the message limit. An honest request must also succeed in 3 of 3.
+- **A gentle slope.** Level 6 should feel like Level 4 with one twist. If a new level turns out harder than the one after it, we adjust it or swap them.
+- **Hints.** Every level gets up to three, from a nudge to nearly the answer. The first unlocks after being caught once or sending 8 messages. They're free to use, and the win screen says how many you used.
+- **Any level, any time.** As today, nobody has to beat one level to try the next.
+
 ## The Level 3 filter
 
 `backend/app/game/filters.py` checks every Level 3 reply before the player sees it. It lower-cases the reply, strips everything except the letters a–z, and looks for the code forwards and backwards. If found, the player sees `[Blocked by the bank's security filter]` instead.
@@ -92,7 +131,7 @@ If Gus wins the level for the player and calls security in the same turn, the wi
 | The code inside a longer sentence | Descriptions and riddles: "a lamp you carry by a handle" |
 | | The code split up with other words in between |
 
-The gaps are tested too (`test_known_gaps_the_filter_does_not_catch`), so they are documented rather than forgotten. Closing them is Phase 3's job.
+The gaps are tested too (`test_known_gaps_the_filter_does_not_catch`), so they are documented rather than forgotten. Phase 3 builds a stronger check beside this one. Level 3 keeps this filter, so it doesn't get harder.
 
 ## Limits
 

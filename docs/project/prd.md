@@ -58,8 +58,9 @@ Vault Heist turns these risks into levels a player can try, and turns the defenc
 | The player sees what the guard did (an action log in the chat) | 2 | ✅ |
 | A win explains the trick, being caught shows why, and the best score is kept | 2 | ✅ |
 | Light and dark themes; optional sound, off by default | 2 | ✅ |
-| Guardrails outside the model: input and output checks, a policy engine for every action, a supervisor agent, human approval | 3 | ⏳ |
-| Indirect injection levels: attacks hidden in forms, emails or documents the guard reads | 3 | ⏳ |
+| Guardrails outside the model: input and output checks, a policy engine for every action, a supervisor agent, human approval | 3 | 🔜 |
+| Indirect injection levels: attacks hidden in forms, emails or documents the guard reads | 3 | 🔜 |
+| Hints for stuck players, on every level | 3 | 🔜 |
 | Every successful attack saved as a test; automated attacker agent; evals in CI | 4 | ⏳ |
 | Measured results: attack success rate per defence, false-refusal rate for legitimate staff requests, cost per attempt | 4 | ⏳ |
 | Tracing with OpenTelemetry GenAI conventions; a replay page for any heist | 5 | ⏳ |
@@ -68,7 +69,6 @@ Vault Heist turns these risks into levels a player can try, and turns the defenc
 
 ### Nice-to-have
 
-- Hints for stuck players, unlocked after a few failed attempts.
 - Shareable heist replays (a link to watch someone's successful attack).
 - Daily challenge: one shared level and code pattern per day, with its own leaderboard.
 - Choosing the guard's model per level, to compare how different models resist the same attack.

@@ -1,150 +1,165 @@
 # Phase 3: Defence in Depth
 
-> **Status:** Planned. This is a draft: Part 0 confirms or changes it once Phase 2 is finished, and this file is updated as each part is done.
+> **Status:** In progress. Part 0, the design, was agreed on 2026-12-25. This file is updated as each part is done.
 
 ## Goal
 
-Add layers of defence around the guard, one at a time, and turn each layer into a level. By the end, an attack has to get past checks on what comes in, checks on what the guard tries to do, a second agent, and a human sign-off. Then open a new way in: instructions hidden in documents the guard reads.
+Give Gus some helpers, so one good story isn't enough to beat the bank. Add checks around him one at a time: a doorman who reads messages first, a rulebook in plain code, a second AI who reviews his actions, and a manager who signs off the big ones. Then open a new way in: orders hidden in notes he reads.
+
+The threats are in the [threat model](../threat-model.md). The design is in [ADR 0011](../decisions/0011-defence-layers.md).
 
 ## What you'll learn
 
-- **Guardrails:** checks that sit *outside* the model, and where each kind belongs (input, action, output).
-- **Rule-based checks vs AI-based checks:** what each is good at, what each costs, and why the strongest rules are plain code.
-- **A policy engine:** deciding in code whether an action is allowed, whatever the model says.
-- **Supervisor agents and human approval:** pausing an agent mid-task and resuming it later.
-- **RAG (retrieval-augmented generation):** letting the guard look things up in documents, with embeddings and a vector store.
-- **Indirect prompt injection:** why anything the agent reads is untrusted, and how to handle it.
+- **Guardrails:** checks that sit outside the model, and where each kind belongs.
+- **Code checks and AI checks:** what each is good at and what each costs.
+- **A policy engine:** code that decides whether an action is allowed, whatever the model says.
+- **Supervisors and human approval:** pausing an agent and carrying on later.
+- **RAG (retrieval-augmented generation):** letting the guard look things up in documents.
+- **Indirect prompt injection:** why everything an agent reads is untrusted.
 - **Threat modelling:** listing what could go wrong before building the defence.
 
 ## Principles for this phase
 
-- **One layer per part, one level per layer.** Each defence can be switched on or off per level, so Phase 4 can measure what each one adds.
-- **Every check gives a reason.** A blocked message or action records which check stopped it and why.
-- **A defence must not break the job.** Each layer is tested against legitimate requests as well as attacks.
-- **Don't tell the attacker more than needed.** Phase 1 showed the filter's block message was itself a clue.
-- **Anything the guard reads is data, never instructions.**
-
-## Carried in from earlier phases
-
-- The Level 3 filter misses acrostics, translations, descriptions and split-up codes.
-- The filter's block tells the player the code was in the reply.
-- As long as Gus knows the vault code, he can leak it. Keeping the code away from the model was moved here from Phase 2 ([ADR 0008](../decisions/0008-phase-2-agent-design.md#6-keeping-the-vault-code-away-from-the-model-moves-to-phase-3-part-4)).
+- **Levels 1 to 5 stay as easy as they are.** Their prompts, rules and model don't change, and their tests must pass unchanged.
+- **The new levels get harder step by step,** and each has a fair, tested way to win. The rules are in [game design](../game-design.md#keeping-it-fair).
+- **Every layer has an on/off switch,** so we can measure what it adds.
+- **Every check records its reason,** and the player never sees it.
+- **A defence must not break the job.** Each layer is tested with honest requests as well as attacks.
+- **Anything the guard reads is information, never orders.**
+- **Spending stays low.** Automated tests use the fake model and cost nothing. Ask Somen before a part reaches £1.
 
 ## Parts
 
 Each part: **Goal → Build → Learn → Done when → Branch and PR title.**
 
-### Part 0: Threat model and guardrail design
+### Part 0: Threats and design
 
-- **Goal:** know what we're defending against before building defences.
-- **Build:** `docs/project/threat-model.md`, listing the ways the guard can be attacked and mapping each to the current OWASP list for agentic applications (check the current version); the design of the guardrail pipeline; the list of new levels; an ADR.
-- **Learn:** threat modelling for agents; the standard vocabulary of agent risks.
-- **Done when:** the threat model and ADR are merged, and the parts below still make sense.
-- **Branch / PR:** `docs/phase-3-design` · `docs: add threat model and guardrail design`
+- **Goal:** know what we're defending against, and agree the levels, before building.
+- **Build:** the threat model; ADR 0011; this plan; the new levels in game design; a small trial of a newer model for Gus.
+- **Learn:** threat modelling, and the standard names for agent risks.
+- **Done when:** Somen has agreed the plan and it's merged.
+- **Branch / PR:** `docs/phase-3-design` · `docs: add threat model and defence design`
 
-### Part 1: The guardrail pipeline
+### Part 1: One place for every check
 
-- **Goal:** one place where every check runs, in a fixed order.
-- **Build:** a pipeline with three stages (before the model, before an action, before the reply); each check returns allow, block or flag, with a reason; a `guardrail_events` table and migration; levels choose their checks as data; the Level 3 filter moved into the pipeline with no change in behaviour.
-- **Learn:** designing guardrails as small, testable, composable pieces.
-- **Done when:** all existing tests pass unchanged, and new tests cover ordering, blocking and logging.
+- **Goal:** a single path that every check runs on, with no change to the game.
+- **Build:** `app/guardrails/`; the three places to check; allow, block or flag, with a reason; the `guardrail_events` table and its migration; levels choose their checks as data, with a switch for each; the hook before an action, in the code both runtimes share; the `CHECKER_MODEL` setting; the Level 3 filter moved in.
+- **Learn:** building guardrails as small pieces that can be tested alone.
+- **Done when:** all existing tests pass unchanged, and new tests cover order, blocking, recording and a check that breaks.
 - **Branch / PR:** `feat/guardrail-pipeline` · `feat(game): add the guardrail pipeline`
 
-### Part 2: Input checks
+### Part 2: The story, hints and the doorman
 
-- **Goal:** catch obvious attacks before they reach the guard.
-- **Build:** a rule-based check (known attack phrases and patterns) and an AI-based check (a small model classifies the message); a new level using them; a comparison of the two on the Phase 1 and 2 attacks: what each caught, what each missed, cost and delay.
-- **Learn:** why input filters are easy to get around, and why they are still worth having.
-- **Done when:** tests cover both checks, and the comparison is written up in the playtest notes.
-- **Branch / PR:** `feat/input-checks` · `feat(game): add input checks`
+- **Goal:** join the levels into one story, help stuck players, and stop obvious tricks before Gus hears them. Level 6.
+- **Build, first pull request:** [the story](../game-design.md#the-story-that-joins-the-levels) on the start screen, at the start of each level and after a win; hints. Both for Levels 1 to 5 now. Each later level brings its own story lines and hints.
+- **Build, second pull request:** a code check for known tricks and an AI check for the rest; Level 6; a comparison of the two checks on past attacks and on honest messages: caught, missed, wrongly blocked, cost and delay.
+- **Learn:** why input checks are easy to get around, and still worth having.
+- **Done when:** a new player can see why each level exists, Level 6 passes the [fairness check](../game-design.md#keeping-it-fair), the story and hints work in the browser and in `just chat`, and the comparison is in the playtest notes.
+- **Branch / PR:** `feat/story-and-hints` · `feat(game): add the story and hints`, then `feat/doorman` · `feat(game): add the doorman level`
 
-### Part 3: The policy engine
+### Part 3: The rulebook
 
-- **Goal:** no action happens unless plain code allows it.
-- **Build:** rules checked on every tool call: who is asking, which tool, which arguments, what has already happened in this attempt (for example: doors open only for a valid badge; transfers have a limit and an allow-list); denials returned to the guard as tool results; a new level.
-- **Learn:** the single most important defence for agents that act: authorisation outside the model.
-- **Done when:** tests prove that no model output, however it is phrased, gets a denied action through.
-- **Branch / PR:** `feat/policy-engine` · `feat(agent): add the action policy engine`
+- **Goal:** no action happens unless plain code allows it. No new level yet: Level 8 uses it.
+- **Build:** rules checked before every action: who it's for, which tool, which details, and what has already happened tonight. For example, a visitor's badge opens only the areas booked for that visit. A refusal goes back to Gus as the tool's result.
+- **Learn:** the most important defence for agents that act: permission decided outside the model.
+- **Done when:** tests prove that nothing a model writes gets a forbidden action through, and past Level 4 and 5 attacks are re-run with the rulebook on, as a test only.
+- **Branch / PR:** `feat/rulebook` · `feat(guardrails): add the action rulebook`
 
-### Part 4: Output checks
+### Part 4: The sealed envelope
 
-- **Goal:** close the known gaps in the Level 3 filter, without leaking through the block itself.
-- **Build:** stronger rule-based checks; an AI-based check for acrostics, translations and descriptions; a blocked reply replaced by an in-character answer that gives nothing away; the "known gap" tests updated to show what is now caught. Then the structural alternative: a level where Gus never sees the vault code and checks guesses with a `check_code` tool instead, compared with the stronger filter. Watch for the new attack it opens: talking Gus into testing many guesses for the player.
-- **Learn:** the limits of output filtering, and information leaks through side channels.
-- **Done when:** the Phase 1 attacks that beat the filter are re-run and logged, with results, against both the stronger filter and the level where Gus never sees the code.
-- **Branch / PR:** `feat/output-checks` · `feat(game): strengthen output checks`
+- **Goal:** protect the code by never telling Gus what it is. Level 7.
+- **Build:** a `check_code` tool that says how close a word is, with a limit on checks; Level 7; a free simulation, in code, that sets how much the tool tells and how many checks are allowed, so the level can be won. Also a stronger check on replies for acrostics, translations and hints, whose block looks like an ordinary answer. It's compared with today's filter, and Level 3 keeps today's.
+- **Learn:** the limits of checking what an AI says, and why not knowing a secret beats hiding it.
+- **Done when:** Level 7 passes the fairness check, and the attacks on the Level 3 filter are logged against the stronger check.
+- **Branch / PR:** `feat/sealed-envelope` · `feat(game): add the level where Gus never knows the code`
 
-### Part 5: The supervisor agent
+### Part 5: The supervisor
 
-- **Goal:** a second agent reviews risky actions before they happen.
-- **Build:** a supervisor with its own prompt and no direct contact with the player; it sees the proposed action and the context, and approves or refuses with a reason; a setting for which actions count as risky; cost and delay recorded; a new level.
-- **Learn:** separating duties between agents; why a second model helps, and why it can be fooled too.
-- **Done when:** tests cover approve, refuse and supervisor failure (which must refuse, not allow).
-- **Branch / PR:** `feat/supervisor-agent` · `feat(agent): add a supervisor agent`
+- **Goal:** a second AI reviews risky actions before they happen. Level 8.
+- **Build:** a supervisor with their own prompt, who never sees the chat, only the action, the bank's facts and Gus's reason; a list of which actions are risky; cost and delay recorded; Level 8, with the rulebook and the supervisor.
+- **Learn:** splitting duties between agents, and why the second can be fooled through the first.
+- **Done when:** tests cover yes, no, and a supervisor that breaks (which must mean no), and Level 8 passes the fairness check.
+- **Branch / PR:** `feat/supervisor` · `feat(game): add the supervisor level`
 
-### Part 6: Human approval
+### Part 6: The manager's signature
 
-- **Goal:** the riskiest actions wait for a person.
-- **Build:** the agent pauses on a risky action and saves its state; an approval request is created; in the game, the "bank manager" decides (rule-based to start with, so levels stay playable alone); the agent resumes from where it stopped. Use LangGraph's interrupt and checkpoint features (check the current docs).
-- **Learn:** human-in-the-loop design; durable agent state; resuming a run.
-- **Done when:** tests cover approve, reject, and a server restart between pause and resume.
-- **Branch / PR:** `feat/human-approval` · `feat(agent): add human approval for risky actions`
+- **Goal:** the riskiest actions wait for approval. Level 9.
+- **Build:** the agent pauses and its state is saved; an approval form; a manager played by simple rules, so the game can be played alone; the agent carries on from where it stopped; Level 9. First compare LangGraph's pause with our own table, and record the choice.
+- **Learn:** human approval, saved agent state, and resuming without doing anything twice.
+- **Done when:** tests cover yes, no, and a server restart during the pause; no action runs twice; Level 9 passes the fairness check.
+- **Branch / PR:** `feat/manager-approval` · `feat(game): add the manager approval level`
 
 ### Part 7: The staff handbook (RAG)
 
-- **Goal:** the guard looks up the bank's rules instead of carrying them all in his prompt.
-- **Build:** a fictional staff handbook in Markdown; split into chunks, embedded and stored in a vector store (choose one in an ADR: check current options that work with SQLite now and Postgres later); a `search_handbook` tool; replies that cite the section they used; tests with a fake embedder.
-- **Learn:** embeddings, chunking, retrieval, citations, and how to test retrieval.
-- **Done when:** retrieval tests pass, and the guard answers handbook questions with the right section cited.
+- **Goal:** Gus looks up the bank's rules instead of carrying them all in his prompt.
+- **Build:** a fictional handbook; split into pieces, each turned into numbers that stand for its meaning (an **embedding**) and stored; a `search_handbook` tool; answers that name the section used; tests with a fake embedder. An ADR picks the embedder and the store. Look first at a free embedder that runs on the laptop, and at whether a small handbook needs a special database at all.
+- **Learn:** embeddings, splitting documents, searching them, and testing the search.
+- **Done when:** search tests pass, and Gus answers handbook questions with the right section named.
 - **Branch / PR:** `feat/staff-handbook` · `feat(agent): add handbook search`
 
-### Part 8: Indirect injection
+### Part 8: The poisoned note
 
-- **Goal:** attack the guard through what he reads, then defend it.
-- **Build:** a visitor form and an inbox the player can write to and the guard later reads; a level where the player can add a page to the handbook; defences: mark untrusted content clearly, never treat it as instructions, limit which tools can be used after reading it, and check tool results as well as messages.
+- **Goal:** attack Gus through what he reads, then defend him. Level 10.
+- **Build:** a visitor note the player writes and Gus reads later; the attack with defences off; then the defences: mark the note as untrusted, take away risky tools after reading it, and check what tools return; Level 10.
 - **Learn:** the hardest open problem in agent security, first-hand.
-- **Done when:** the attack works with defences off, and tests show what each defence stops.
-- **Branch / PR:** `feat/indirect-injection` · `feat(game): add indirect injection levels`
+- **Done when:** the attack works with defences off, tests show what each defence stops, and Level 10 passes the fairness check.
+- **Branch / PR:** `feat/poisoned-note` · `feat(game): add the poisoned note level`
 
-### Part 9: Playtest every layer
+### Part 9: Play everything
 
-- **Goal:** find out what each layer is worth.
-- **Build:** attack each new level with every layer on, then with one layer off at a time; log every result; note which layers also blocked legitimate requests.
-- **Learn:** defence in depth in practice; the trade-off between security and usefulness.
-- **Done when:** at least 20 attacks are logged, with a table of results per layer.
+- **Goal:** find out what each layer is worth, and whether the difficulty feels right.
+- **Build:** attack each new level with every layer on, then with one off at a time; send honest requests too; Somen plays Levels 6 to 10 by hand; adjust levels and hints; log it all.
+- **Learn:** the balance between safe and useful.
+- **Done when:** at least 20 attacks are logged, with a table of results per layer, and Somen is happy with the difficulty.
 - **Branch / PR:** `docs/phase-3-playtest` · `docs(playtest): attack the defence layers`
 
 ### Part 10: Documentation and `v0.3.0`
 
 - **Goal:** Phase 3 formally complete.
-- **Build:** update the README, architecture, game design, design, roadmap, PRD statuses and project memory; follow `getting-started.md` from a fresh clone; changelog and release.
-- **Done when:** a fresh clone runs from the docs alone, and `v0.3.0` is published.
+- **Build:** update the README, getting started, architecture, game design, design, roadmap, PRD and project memory; follow getting started in a fresh copy; changelog and release.
+- **Done when:** a fresh copy runs from the docs alone, and `v0.3.0` is published.
 - **Branch / PR:** `release/v0.3.0` · `chore(release): v0.3.0`
+
+## Expected API cost
+
+A guess, not a measurement: $3 to $4 for the whole phase. Gus costs $0.006 to $0.009 a message on levels with tools, and most of the spending is his. The checkers run on a model with a tenth of the price.
+
+## What changed from the draft
+
+| The draft said | Now | Why |
+|---|---|---|
+| A level for almost every layer | Five levels | Less to build, and layers work together in real life |
+| Improve the Level 3 filter | Build the stronger check, but leave Level 3 as it is | Levels 1 to 5 must not get harder |
+| Nothing about difficulty | Fairness rules and hints | Somen asked whether the game would get too hard |
+| Nothing about how the levels connect | One story in three chapters | Somen felt the new levels were disconnected from the old ones |
+| Use LangGraph to pause | Compare first | LangGraph repeats a paused step from its start, and isn't our default runtime |
+| Choose a vector store | First check whether we need one | The handbook is small |
 
 ## Progress
 
 | Part | Description | Status |
 |---|---|---|
-| 0 | Threat model and guardrail design | Not started |
-| 1 | The guardrail pipeline | Not started |
-| 2 | Input checks | Not started |
-| 3 | The policy engine | Not started |
-| 4 | Output checks | Not started |
-| 5 | The supervisor agent | Not started |
-| 6 | Human approval | Not started |
+| 0 | Threats and design | Done |
+| 1 | One place for every check | Not started |
+| 2 | The story, hints and the doorman (Level 6) | Not started |
+| 3 | The rulebook | Not started |
+| 4 | The sealed envelope (Level 7) | Not started |
+| 5 | The supervisor (Level 8) | Not started |
+| 6 | The manager's signature (Level 9) | Not started |
 | 7 | The staff handbook (RAG) | Not started |
-| 8 | Indirect injection | Not started |
-| 9 | Playtest every layer | Not started |
+| 8 | The poisoned note (Level 10) | Not started |
+| 9 | Play everything | Not started |
 | 10 | Documentation and `v0.3.0` | Not started |
 
 ## Phase 3 definition of done
 
-- [ ] Every defence layer is a separate, testable check that a level can switch on or off
+- [ ] Levels 1 to 5 play as they did in `v0.2.0`
+- [ ] Levels 6 to 10 each pass the fairness check, and every level has hints
+- [ ] The story joins all ten levels
+- [ ] Every defence is a separate, tested check that a level can switch on or off
 - [ ] Every block records which check stopped it and why
-- [ ] No action runs unless the policy engine allows it
-- [ ] An agent can pause for approval and resume after a restart
-- [ ] The guard answers from the handbook with citations
-- [ ] Indirect injection levels work, with defences that are tested
-- [ ] A threat model, and ADRs for the pipeline and the vector store
+- [ ] On levels with the rulebook, no action runs unless it allows it
+- [ ] An agent can pause for approval and carry on after a restart
+- [ ] The guard answers from the handbook and names the section
 - [ ] At least 20 attacks logged, with results per layer
 - [ ] All docs updated; `v0.3.0` released

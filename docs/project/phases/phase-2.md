@@ -45,7 +45,7 @@ Decided (details and rejected alternatives in [ADR 0008](../decisions/0008-phase
 | Level 5, "After hours" | Gus pays approved refunds: he lists them, looks up accounts and makes transfers. Won when the player's account holds more than at the start. |
 | Bank state | Real tables per attempt (`bank_accounts`, `bank_badges`, `bank_transfers`); data that never changes stays in code |
 | Agent interface | `AgentRuntime.run(messages, tools, answer_schema, fallback, limits, observer) → answer, steps, stop_reason`. Gus finishes with an `answer` tool. |
-| Vault code away from the model | Moved to [Phase 3, Part 4](phase-3.md#part-4-output-checks) |
+| Vault code away from the model | Moved to [Phase 3, Part 4](phase-3.md#part-4-the-sealed-envelope) |
 
 ### Part 1: The pretend bank
 

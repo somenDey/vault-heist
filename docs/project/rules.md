@@ -92,6 +92,7 @@ Write for a curious reader who is **not** a programmer, and make sure an enginee
 | What the product is and who it's for | [prd](prd.md) |
 | How the pieces connect | [architecture](architecture.md) |
 | How the game plays | [game-design](game-design.md) |
+| What could go wrong, and the defence for it | [threat-model](threat-model.md) |
 | How it looks | [design](design.md) |
 | How to work on it | [development](development.md) |
 | What to use and avoid, and how to write | This page |
