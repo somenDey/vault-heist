@@ -9,6 +9,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./tests/setup.ts'],
+    // A busy laptop can take several seconds over a test that waits for Gus to finish talking.
+    testTimeout: 20_000,
     include: ['tests/**/*.test.{ts,tsx}'],
   },
 })

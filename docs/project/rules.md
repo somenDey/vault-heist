@@ -36,7 +36,7 @@
 |---|---|
 | Backend | Python 3.13, `uv`, FastAPI, Pydantic, SQLAlchemy + Alembic, LiteLLM (behind `LLMClient`), LangGraph (behind `AgentRuntime`, optional), structlog |
 | Backend quality | `ruff`, `mypy` (strict), `pytest` |
-| Frontend | Vite, React, TypeScript, Tailwind (design tokens in `src/styles/index.css`), React Router |
+| Frontend | Vite, React, TypeScript, Tailwind (design tokens in `src/styles/index.css`, page and drawing styles beside it), React Router |
 | Frontend quality | oxlint, Prettier, Vitest + Testing Library |
 | Tasks | `just` (run `just` to list every task) |
 | Tests | `FakeLLMClient` for scripted model replies, and the fixtures in `backend/tests/conftest.py` |
@@ -51,9 +51,10 @@
 - Adding a dependency without agreeing it first. A significant one also needs a [decision record](decisions/).
 - ESLint (we use oxlint), `tailwind.config.js` (tokens live in CSS), a state library such as Redux, `make` (we use `just`).
 - Editing `uv.lock` or `package-lock.json` by hand, or changing a database migration that is already merged.
-- Colours, fonts or spacing outside the [design](design.md) tokens. Gold is the only accent; red means danger.
+- Colours, fonts or spacing outside the [design](design.md) tokens. Danger red means danger and nothing else.
 - Loading fonts or scripts from another website.
-- A screen that can't be used with a keyboard, a screen reader or a phone.
+- A screen that can't be used with a keyboard, a screen reader or a phone, or that has been checked in only one theme.
+- An animation or sound library. CSS and the browser do the job ([ADR 0010](decisions/0010-toybox-look.md)).
 - Dead code, commented-out code, and TODOs with no issue.
 - `--no-verify`, force-pushing, or rewriting merged history.
 

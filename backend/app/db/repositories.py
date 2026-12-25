@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime, time
 from typing import cast
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from app.agent.runtime import ANSWER_TOOL
@@ -180,12 +180,29 @@ def get_current_attempt(db: Session, session_id: str, level_id: int) -> AttemptR
     return db.scalars(query).first()
 
 
-def cleared_level_ids(db: Session, session_id: str) -> set[int]:
-    """The levels this session has won at least once."""
-    query = select(AttemptRecord.level_id).where(
-        AttemptRecord.session_id == session_id, AttemptRecord.outcome == "won"
+def fewest_messages_to_win(
+    db: Session, session_id: str, before_attempt: int | None = None
+) -> dict[int, int]:
+    """The fewest messages this session has won each level with, by level id.
+
+    Only levels it has won are included. A code can be guessed without a word to Gus, so
+    the count can be 0. ``before_attempt`` leaves out that attempt and any later ones.
+    """
+    # An outer join, so a win without messages still counts as a win.
+    wins = (
+        select(AttemptRecord.level_id, func.count(MessageRecord.id).label("messages"))
+        .outerjoin(
+            MessageRecord,
+            and_(MessageRecord.attempt_id == AttemptRecord.id, MessageRecord.role == "user"),
+        )
+        .where(AttemptRecord.session_id == session_id, AttemptRecord.outcome == "won")
+        .group_by(AttemptRecord.id)
     )
-    return set(db.scalars(query))
+    if before_attempt is not None:
+        wins = wins.where(AttemptRecord.id < before_attempt)
+    each = wins.subquery()
+    query = select(each.c.level_id, func.min(each.c.messages)).group_by(each.c.level_id)
+    return {level_id: fewest for level_id, fewest in db.execute(query)}
 
 
 def to_attempt(record: AttemptRecord) -> Attempt:
@@ -303,10 +320,14 @@ class DatabaseRecorder:
             record = get_current_attempt(db, self.session_id, level_id)
             return to_attempt(record) if record else None
 
-    def cleared_levels(self) -> set[int]:
-        """The levels this session has won."""
+    def best_scores(self, before: Attempt | None = None) -> dict[int, int]:
+        """The fewest messages this session has won each level with. Levels not won are missing.
+
+        ``before`` counts only the attempts that started before that one.
+        """
         with self._session_factory() as db:
-            return cleared_level_ids(db, self.session_id)
+            attempt_id = self._require_id(before) if before else None
+            return fewest_messages_to_win(db, self.session_id, attempt_id)
 
     def messages_sent_today(self) -> int:
         """Messages this session has sent since midnight UTC."""

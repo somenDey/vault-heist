@@ -342,18 +342,18 @@ just demo                                           # terminal 1
 just screenshots                                    # terminal 2
 ```
 
-The script uses [Playwright](https://playwright.dev/) to play a short scripted game: the start screen, a conversation, a win, a Level 3 filter block, getting caught, Gus's log on Level 5, and a phone-sized view. It plays against the **demo Gus**, not a real model, so it's free, needs no API key, and makes the same pictures every run. It turns on the browser's reduced-motion setting and waits for every animation to finish, so no picture catches a message halfway through appearing. Images are saved as JPEG to stay under the 500 KB file limit.
+The script uses [Playwright](https://playwright.dev/) to play a short scripted game: the start screen in both themes, a conversation, a win, a Level 3 filter block, getting caught, Gus's log on Level 5, and a phone-sized view. It plays against the **demo Gus**, not a real model, so it's free, needs no API key, and makes the same pictures every run. It turns on the browser's reduced-motion setting and waits for every animation to finish, so no picture catches a message halfway through appearing. Images are saved as JPEG to stay under the 500 KB file limit.
 
 The demo Gus (`backend/app/llm/demo_client.py`) follows three rules: a crossword clue makes him name the code, asking about the code raises his suspicion by 3, and anything else gets small talk. Don't use it for playtesting: it says nothing about how a real model behaves.
 
 ## Adding a level
 
 1. If the level needs new rules for Gus, add a prompt file in `backend/app/prompts/guard/`, e.g. `level_4.md`. It must contain `{vault_code}` where the code goes. Gus's persona is added in front of it automatically.
-2. Add a `Level(...)` entry to `LEVELS` in `backend/app/game/levels.py`: id, name, description, briefing ("Your job tonight"), suggested first lines, prompt file name, and whether the output filter applies.
+2. Add a `Level(...)` entry to `LEVELS` in `backend/app/game/levels.py`: id, name, description, briefing ("Your job tonight"), suggested first lines, trick card (what the level teaches), prompt file name, and whether the output filter applies.
 3. Run `just test`. `test_levels.py` checks that every level's prompt exists and has a place for the code.
 4. Update the levels tables in `docs/project/game-design.md` and `docs/getting-started.md`.
 
-The engine needs no changes.
+The engine needs no changes. On the website, Gus holds a clue on each level card: draw a new level's in `frontend/src/components/Gus.tsx`.
 
 ## Releasing a version
 

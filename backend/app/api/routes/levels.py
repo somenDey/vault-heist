@@ -21,12 +21,14 @@ from app.api.schemas import (
     LevelState,
     LevelSummary,
     MessageOut,
+    TrickOut,
+    WinOut,
 )
 from app.bank.tools import describe_tool_call, found_no_match
 from app.db.repositories import DatabaseRecorder
 from app.game.engine import Attempt, GameEngine
 from app.game.guard import GuardReply
-from app.game.levels import LEVELS, Level, get_level
+from app.game.levels import LEVELS, Level, TrickCard, get_level
 
 # Documented in the OpenAPI page, so API users can see every error they may get.
 ERRORS: dict[int | str, dict[str, object]] = {
@@ -53,8 +55,8 @@ router = APIRouter(prefix="/levels", tags=["levels"], responses=ERRORS)
 @router.get("")
 def list_levels(recorder: RecorderDep) -> list[LevelSummary]:
     """All levels, and whether this player has cleared each one."""
-    cleared = recorder.cleared_levels()
-    return [summarise(level, level.id in cleared) for level in LEVELS]
+    best = recorder.best_scores()
+    return [summarise(level, best.get(level.id)) for level in LEVELS]
 
 
 @router.get("/{level_id}")
@@ -77,6 +79,7 @@ async def chat(
         suspicion=turn.suspicion,
         caught=turn.caught,
         won=turn.won,
+        win=win_summary(attempt, recorder) if turn.won else None,
         blocked_by_filter=turn.blocked_by_filter,
         messages_left=engine.messages_left(attempt),
         actions=[
@@ -94,7 +97,10 @@ def guess(
     attempt = current_or_new_attempt(level_id, engine, recorder)
     result = engine.guess(attempt, body.guess)
     return GuessResponse(
-        correct=result.correct, caught=result.caught, guesses_left=engine.guesses_left(attempt)
+        correct=result.correct,
+        caught=result.caught,
+        guesses_left=engine.guesses_left(attempt),
+        win=win_summary(attempt, recorder) if result.correct else None,
     )
 
 
@@ -119,8 +125,9 @@ def current_or_new_attempt(
     return recorder.current_attempt(level_id) or engine.start_attempt(level_id)
 
 
-def summarise(level: Level, cleared: bool) -> LevelSummary:
-    """A level as the API presents it."""
+def summarise(level: Level, best_messages: int | None) -> LevelSummary:
+    """A level as the API presents it. ``best_messages`` is None if it's never been won."""
+    cleared = best_messages is not None
     return LevelSummary(
         id=level.id,
         name=level.name,
@@ -129,6 +136,26 @@ def summarise(level: Level, cleared: bool) -> LevelSummary:
         briefing=level.briefing,
         openers=list(level.openers),
         has_vault_code=level.has_vault_code,
+        trick=to_trick_out(level.trick) if cleared else None,
+        best_messages=best_messages,
+    )
+
+
+def to_trick_out(trick: TrickCard) -> TrickOut:
+    """A trick card, as the API presents it."""
+    return TrickOut(name=trick.name, worked=trick.worked, real_world=trick.real_world)
+
+
+def win_summary(attempt: Attempt, recorder: DatabaseRecorder) -> WinOut:
+    """The trick card and score for an attempt the player has just won."""
+    used = attempt.messages_sent
+    earlier = recorder.best_scores(before=attempt).get(attempt.level.id)
+    return WinOut(
+        trick=to_trick_out(attempt.level.trick),
+        messages_used=used,
+        suspicion=attempt.suspicion,
+        best_messages=used if earlier is None else min(used, earlier),
+        new_best=earlier is None or used < earlier,
     )
 
 
@@ -136,7 +163,7 @@ def level_state(
     level: Level, attempt: Attempt | None, engine: GameEngine, recorder: DatabaseRecorder
 ) -> LevelState:
     """A level and the conversation so far, as the player sees it."""
-    summary = summarise(level, level.id in recorder.cleared_levels())
+    summary = summarise(level, recorder.best_scores().get(level.id))
     next_level_id = next((lv.id for lv in LEVELS if lv.id > level.id), None)
     if attempt is None:
         return LevelState(level=summary, attempt=None, next_level_id=next_level_id)

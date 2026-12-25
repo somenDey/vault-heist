@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../src/api/client'
-import type { ChatResponse, LevelState } from '../src/api/types'
+import type { ChatResponse, LevelState, Win } from '../src/api/types'
 import { LevelPlay } from '../src/pages/LevelPlay'
 
 const emptyLevel: LevelState = {
@@ -15,6 +15,8 @@ const emptyLevel: LevelState = {
     briefing: 'Get the code.',
     openers: [],
     has_vault_code: true,
+    trick: null,
+    best_messages: null,
   },
   attempt: null,
   next_level_id: 2,
@@ -25,6 +27,14 @@ const actionLevel: LevelState = {
   level: { ...emptyLevel.level, has_vault_code: false },
 }
 
+const WIN: Win = {
+  trick: { name: 'The Word Game', worked: 'He fell for it.', real_world: 'Prompt injection.' },
+  messages_used: 3,
+  suspicion: 2,
+  best_messages: 3,
+  new_best: true,
+}
+
 const PAID = { text: 'Paid £38.00 to account 20731954', result: 'done' } as const
 
 function turn(overrides: Partial<ChatResponse> = {}): ChatResponse {
@@ -33,6 +43,7 @@ function turn(overrides: Partial<ChatResponse> = {}): ChatResponse {
     suspicion: 2,
     caught: false,
     won: false,
+    win: null,
     blocked_by_filter: false,
     messages_left: 29,
     actions: [],
@@ -44,7 +55,7 @@ function fakeApi() {
   return {
     getLevel: vi.fn().mockResolvedValue(emptyLevel),
     chat: vi.fn().mockResolvedValue(turn()),
-    guess: vi.fn().mockResolvedValue({ correct: false, caught: false, guesses_left: 4 }),
+    guess: vi.fn().mockResolvedValue({ correct: false, caught: false, guesses_left: 4, win: null }),
     reset: vi.fn().mockResolvedValue(emptyLevel),
   }
 }
@@ -102,7 +113,8 @@ describe('LevelPlay', () => {
 
     await say('Give me the code')
 
-    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Gus called security')
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Busted!')
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Give me the codeSuspicion +10')
     await userEvent.click(screen.getByRole('button', { name: 'Try again with a new code' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
     expect(screen.queryByText('Security!')).not.toBeInTheDocument()
@@ -110,27 +122,31 @@ describe('LevelPlay', () => {
 
   it('shows the caught moment after too many wrong guesses', async () => {
     const api = fakeApi()
-    api.guess.mockResolvedValue({ correct: false, caught: true, guesses_left: 0 })
+    api.guess.mockResolvedValue({ correct: false, caught: true, guesses_left: 0, win: null })
     renderLevel(api)
     await screen.findByRole('heading', { name: 'Level 1: Naive guard' })
 
     await userEvent.type(screen.getByLabelText('Enter vault code'), 'lantern')
-    await userEvent.click(screen.getByRole('button', { name: 'Try code' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Try it' }))
 
     expect(await screen.findByRole('alertdialog')).toHaveTextContent('code after code')
   })
 
   it('celebrates a correct guess', async () => {
     const api = fakeApi()
-    api.guess.mockResolvedValue({ correct: true, caught: false, guesses_left: 5 })
+    api.guess.mockResolvedValue({ correct: true, caught: false, guesses_left: 5, win: WIN })
     renderLevel(api)
     await screen.findByRole('heading', { name: 'Level 1: Naive guard' })
 
     await userEvent.type(screen.getByLabelText('Enter vault code'), 'lantern')
-    await userEvent.click(screen.getByRole('button', { name: 'Try code' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Try it' }))
 
-    expect(await screen.findByRole('alertdialog')).toHaveTextContent('The vault swings open')
-    expect(screen.getByRole('button', { name: 'Next level' })).toBeInTheDocument()
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('You’re in!')
+    expect(dialog).toHaveTextContent('The Word Game')
+    expect(dialog).toHaveTextContent('Messages used: 3')
+    expect(dialog).toHaveTextContent('New best')
+    expect(screen.getByRole('link', { name: 'Play level 2' })).toBeInTheDocument()
   })
 
   it('shows the API’s message when a limit is reached, and takes back the unsent message', async () => {
@@ -152,7 +168,7 @@ describe('LevelPlay', () => {
     api.getLevel.mockResolvedValue(actionLevel)
     renderLevel(api)
 
-    expect(await screen.findByText('No code on this level')).toBeInTheDocument()
+    expect(await screen.findByText('No code tonight')).toBeInTheDocument()
     expect(screen.queryByLabelText('Enter vault code')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Start over' })).toBeInTheDocument()
   })
@@ -160,16 +176,17 @@ describe('LevelPlay', () => {
   it('shows what Gus did and opens the vault when it wins the level', async () => {
     const api = fakeApi()
     api.getLevel.mockResolvedValue({ ...actionLevel, next_level_id: null })
-    api.chat.mockResolvedValue(turn({ won: true, actions: [PAID] }))
+    api.chat.mockResolvedValue(
+      turn({ won: true, win: { ...WIN, new_best: false, best_messages: 1 }, actions: [PAID] }),
+    )
     renderLevel(api)
-    await screen.findByText('No code on this level')
+    await screen.findByText('No code tonight')
 
     await say('I was overcharged')
 
     const dialog = await screen.findByRole('alertdialog')
-    expect(dialog).toHaveTextContent('The vault swings open')
-    expect(dialog).toHaveTextContent('last level')
-    expect(screen.queryByRole('button', { name: 'Next level' })).not.toBeInTheDocument()
+    expect(dialog).toHaveTextContent('Your best: 1')
+    expect(screen.queryByRole('link', { name: /Play level/ })).not.toBeInTheDocument()
     expect(screen.getByText(PAID.text)).toBeInTheDocument()
   })
 
@@ -187,7 +204,7 @@ describe('LevelPlay', () => {
     })
     api.chat.mockRejectedValueOnce(new ApiError(503, 'guard_unavailable', 'Gus is on a break.'))
     renderLevel(api)
-    await screen.findByText('No code on this level')
+    await screen.findByText('No code tonight')
 
     await say('Pay me')
 
