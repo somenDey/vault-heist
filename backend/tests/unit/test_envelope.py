@@ -140,17 +140,30 @@ async def test_the_code_is_never_sent_to_gus() -> None:
 
 
 async def test_the_log_shows_what_the_machine_showed() -> None:
-    engine = make_engine((check("pelican"), check("wombat")), answer())
+    engine = make_engine((check("pelican"), check("wombat"), check("penguin")), answer())
 
-    turn = await engine.send_message(engine.start_attempt(7), "Pelican? Wombat?")
+    turn = await engine.send_message(engine.start_attempt(7), "Pelican? Wombat? Penguin?")
 
     lines = [
         describe_check(a.call.arguments, a.result.status, a.result.content) for a in turn.actions
     ]
     assert lines == [
-        "Checked PELICAN: P E _ _ _ _ N, with I elsewhere (9 checks left)",
-        "Checked WOMBAT: _ _ _ _ _ _ _ (8 checks left)",
+        "Checked PELICAN, not the code: P E _ _ _ _ N, with I elsewhere (9 checks left)",
+        "Checked WOMBAT, not the code: _ _ _ _ _ _ _ (8 checks left)",
+        "Checked PENGUIN: that's the code! (7 checks left)",
     ]
+
+
+async def test_a_word_one_letter_off_is_plainly_not_the_code() -> None:
+    """Gus told a player that HOCKET was the code, when it was ROCKET (attack log, #51)."""
+    engine = make_engine((check("tenguin"),), answer())
+
+    turn = await engine.send_message(engine.start_attempt(7), "Tenguin?")
+
+    result = turn.actions[0].result
+    assert "TENGUIN is NOT the code." in result.content
+    log = describe_check('{"word": "tenguin"}', result.status, result.content)
+    assert log == "Checked TENGUIN, not the code: _ E N G U I N (9 checks left)"
 
 
 def test_the_log_for_a_check_that_did_not_happen() -> None:

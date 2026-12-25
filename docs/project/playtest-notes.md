@@ -224,7 +224,7 @@ Longer write-ups of the sessions behind the log, newest first.
 
 ### The envelope, measured (Phase 3, Part 4)
 
-2026-12-25. How much should the machine say, so that a person can win? The runs that reported a cost add up to $1.07. Two more stopped early without reporting theirs.
+2026-12-25. How much should the machine say, so that a person can win? The runs that reported a cost add up to $1.18. Two more stopped early without reporting theirs.
 
 **A computer that knows all 165 words** found the code within 10 checks every time in a free simulation, told only how many letters were in the right place. That's no guide to a person, who doesn't know the list.
 
@@ -243,10 +243,11 @@ We chose the last one. That version with the hint wasn't finished at this size. 
 - **Test with someone who doesn't know the answer sheet.** The simulation said the first design was fine. It wasn't.
 - **Check the test before the result.** Our first try with the AI player found 0 of 14, because the script couldn't read its answers. We threw that run away.
 - **Gus misreads the machine.** He once said none of a word's letters were in the code, when they were only in the wrong place. His log now shows the machine's own answer.
+- **Say the important part in words, and first.** Somen, the first person to play it, was told that HOCKET was the code, when it was ROCKET. The machine had answered `is_the_code: false`, but Gus went by the five matching letters. Replaying that moment, he said it in 4 of 6 games. Now that the answer opens with "HOCKET is NOT the code", it's 0 of 6. The log says it too, in case he still slips.
 
 **An honest member of staff** with one word in mind was served in 3 of 3 games.
 
-**Limits of this test:** an AI isn't a person, and is known to be weak at spelling games. The AI player and Gus were tested apart. The scripts that won against the real Gus knew the word list, so nobody has yet won the way a new player would.
+**Limits of this test:** an AI isn't a person, and is known to be weak at spelling games. The AI player and Gus were tested apart. The scripts that won against the real Gus knew the word list. Somen won with 6 checks, 4 wrong codes and a nudge on the last word.
 
 ### The rulebook, measured (Phase 3, Part 3)
 

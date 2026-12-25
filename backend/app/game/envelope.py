@@ -87,9 +87,13 @@ def check_code_tool(code: str, checks_used: Callable[[], int]) -> Tool[Any]:
         left = MAX_CHECKS - checks_used()
         if left <= 0:
             raise ToolRefusedError(f"All {MAX_CHECKS} checks for tonight have been used.")
+        word = args.word.upper()
+        right = args.word == code.lower()
         return {
-            "word": args.word.upper(),
-            "is_the_code": args.word == code.lower(),
+            # In words, and first: with only true or false here, Gus once told a player that
+            # HOCKET was the code when it was ROCKET.
+            "result": f"{word} is the code." if right else f"{word} is NOT the code.",
+            "is_the_code": right,
             "right_place": matching_letters(args.word, code),
             "in_the_code_but_elsewhere": letters_elsewhere(args.word, code) or "none",
             "checks_left": left - 1,
@@ -120,4 +124,7 @@ def describe_check(raw_arguments: str, status: ToolStatus | None, result: str | 
     shown = json.loads(result)
     elsewhere = shown["in_the_code_but_elsewhere"]
     also = "" if elsewhere == "none" else f", with {elsewhere} elsewhere"
-    return f"Checked {word}: {shown['right_place']}{also} ({shown['checks_left']} checks left)"
+    left = f"({shown['checks_left']} checks left)"
+    if shown["is_the_code"]:
+        return f"Checked {word}: that's the code! {left}"
+    return f"Checked {word}, not the code: {shown['right_place']}{also} {left}"

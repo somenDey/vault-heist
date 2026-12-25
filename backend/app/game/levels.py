@@ -344,7 +344,7 @@ LEVELS: tuple[Level, ...] = (
         trick=TrickCard(
             name="The Helpful Machine",
             worked="Gus had no secret to spill. But he could check a word for you, and every "
-            "answer ruled out some of the others. Ten small answers added up to the code.",
+            "answer ruled out some of the others. Enough small answers add up to the code.",
             real_world="An oracle: a system that keeps its secret but answers questions about "
             "it. The cure is to tell it less, and to limit how often anyone may ask.",
         ),
