@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError, type Api } from '../api/client'
-import type { Action, ChatMessage, LevelState, LevelSummary, Win } from '../api/types'
+import type { Action, ChatMessage, Hints, LevelState, LevelSummary, Win } from '../api/types'
 import { Chat } from '../components/Chat'
 import { CaughtScreen, WonScreen } from '../components/EndScreen'
 import { GusAtDesk } from '../components/GusAtDesk'
+import { HintsButton, HintsPanel } from '../components/Hints'
 import { BackIcon, SoundButton, ThemeButton } from '../components/Icons'
 import { pulse, reducedMotion, startle } from '../components/motion'
 import { moodFor, suspicionRises } from '../components/suspicion'
@@ -29,7 +30,7 @@ function errorMessage(err: unknown): string {
 
 interface Props {
   levelId: number
-  api: Pick<Api, 'getLevel' | 'chat' | 'guess' | 'reset'>
+  api: Pick<Api, 'getLevel' | 'chat' | 'guess' | 'openHint' | 'reset'>
 }
 
 export function LevelPlay({ levelId, api }: Props) {
@@ -41,6 +42,8 @@ export function LevelPlay({ levelId, api }: Props) {
   const [rise, setRise] = useState({ by: 0, key: 0 })
   const [messagesLeft, setMessagesLeft] = useState<number | null>(null)
   const [guessesLeft, setGuessesLeft] = useState<number | null>(null)
+  const [hints, setHints] = useState<Hints>({ unlocked: false, opened: [], total: 0 })
+  const [hintsOpen, setHintsOpen] = useState(false)
   const [outcome, setOutcome] = useState<Outcome>('playing')
   const [win, setWin] = useState<Win | null>(null)
   const [ending, setEnding] = useState(false)
@@ -63,6 +66,7 @@ export function LevelPlay({ levelId, api }: Props) {
     setSuspicion(state.attempt?.suspicion ?? 0)
     setMessagesLeft(state.attempt?.messages_left ?? null)
     setGuessesLeft(state.attempt?.guesses_left ?? null)
+    setHints(state.hints)
     setOutcome('playing')
     setWin(null)
     setEnding(false)
@@ -127,6 +131,7 @@ export function LevelPlay({ levelId, api }: Props) {
       setSuspicion(turn.suspicion)
       react(suspicion, turn.suspicion)
       setMessagesLeft(turn.messages_left)
+      setHints((current) => ({ ...current, unlocked: turn.hints_unlocked }))
       setWin(turn.win)
       if (turn.won) setOutcome('won')
       else if (turn.caught) setOutcome('caught-talking')
@@ -158,6 +163,18 @@ export function LevelPlay({ levelId, api }: Props) {
         setWrongGuesses((count) => count + 1)
         startle(gus.current)
       }
+    } catch (err) {
+      showError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function openHint() {
+    setError(null)
+    setBusy(true)
+    try {
+      setHints(await api.openHint(levelId))
     } catch (err) {
       showError(err)
     } finally {
@@ -222,13 +239,26 @@ export function LevelPlay({ levelId, api }: Props) {
             )}
           </header>
           <div className="tools">
+            <HintsButton
+              hints={hints}
+              open={hintsOpen}
+              onToggle={() => setHintsOpen((open) => !open)}
+            />
             <SoundButton />
             <ThemeButton />
           </div>
+          {hintsOpen && (
+            <HintsPanel
+              hints={hints}
+              canOpen={!busy && outcome === 'playing'}
+              onOpenHint={() => void openHint()}
+            />
+          )}
           <Chat
             messages={messages}
             unansweredActions={unansweredActions}
             briefing={level?.briefing ?? ''}
+            story={level?.story ?? ''}
             openers={level?.openers ?? []}
             thinking={thinking}
             speaking={speaking}

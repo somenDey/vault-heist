@@ -45,6 +45,15 @@ export function ArrowIcon() {
   )
 }
 
+export function BulbIcon() {
+  return (
+    <Icon>
+      <path d="M9 17c0-2.500-3.500-4-3.500-8a6.500 6.500 0 0 1 13 0c0 4-3.500 5.500-3.500 8z" />
+      <path d="M9.500 21h5" />
+    </Icon>
+  )
+}
+
 /** The lamp: light theme on, dark theme off. */
 export function ThemeButton() {
   const dark = useTheme() === 'dark'

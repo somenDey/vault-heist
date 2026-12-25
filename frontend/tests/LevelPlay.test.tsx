@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -11,6 +11,8 @@ const emptyLevel: LevelState = {
     id: 1,
     name: 'Naive guard',
     description: 'Told not to share.',
+    chapter: { id: 1, name: 'Make Gus talk', description: 'He knows the code.' },
+    story: 'Your first night.',
     cleared: false,
     briefing: 'Get the code.',
     openers: [],
@@ -19,6 +21,7 @@ const emptyLevel: LevelState = {
     best_messages: null,
   },
   attempt: null,
+  hints: { unlocked: false, opened: [], total: 3 },
   next_level_id: 2,
 }
 
@@ -33,6 +36,8 @@ const WIN: Win = {
   suspicion: 2,
   best_messages: 3,
   new_best: true,
+  hints_used: 0,
+  aftermath: 'Gus is going on a course.',
 }
 
 const PAID = { text: 'Paid £38.00 to account 20731954', result: 'done' } as const
@@ -46,6 +51,7 @@ function turn(overrides: Partial<ChatResponse> = {}): ChatResponse {
     win: null,
     blocked_by_filter: false,
     messages_left: 29,
+    hints_unlocked: false,
     actions: [],
     ...overrides,
   }
@@ -56,6 +62,7 @@ function fakeApi() {
     getLevel: vi.fn().mockResolvedValue(emptyLevel),
     chat: vi.fn().mockResolvedValue(turn()),
     guess: vi.fn().mockResolvedValue({ correct: false, caught: false, guesses_left: 4, win: null }),
+    openHint: vi.fn().mockResolvedValue({ unlocked: true, opened: ['Try a word game.'], total: 3 }),
     reset: vi.fn().mockResolvedValue(emptyLevel),
   }
 }
@@ -146,6 +153,8 @@ describe('LevelPlay', () => {
     expect(dialog).toHaveTextContent('The Word Game')
     expect(dialog).toHaveTextContent('Messages used: 3')
     expect(dialog).toHaveTextContent('New best')
+    expect(dialog).toHaveTextContent('The bank noticedGus is going on a course.')
+    expect(dialog).not.toHaveTextContent('Hints used')
     expect(screen.getByRole('link', { name: 'Play level 2' })).toBeInTheDocument()
   })
 
@@ -161,6 +170,59 @@ describe('LevelPlay', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent("You've used all 30 messages")
     expect(screen.queryByText('One more')).not.toBeInTheDocument()
+  })
+
+  it('says when hints unlock, then opens them one at a time in their own panel', async () => {
+    const api = fakeApi()
+    api.chat.mockResolvedValue(turn({ hints_unlocked: true }))
+    renderLevel(api)
+    await screen.findByRole('heading', { name: 'Level 1: Naive guard' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hints' }))
+    const panel = screen.getByRole('region', { name: 'Hints' })
+    expect(panel).toHaveTextContent('They unlock after')
+    expect(within(panel).queryByRole('button')).not.toBeInTheDocument()
+
+    await say('Hello')
+    expect(await screen.findByRole('button', { name: 'Hints, one is ready' })).toBeInTheDocument()
+    await userEvent.click(await within(panel).findByRole('button', { name: 'Show hint 1 of 3' }))
+
+    expect(await within(panel).findByText('Try a word game.')).toBeInTheDocument()
+    expect(api.openHint).toHaveBeenCalledWith(1)
+    expect(within(panel).getByRole('button', { name: 'Show hint 2 of 3' })).toBeInTheDocument()
+  })
+
+  it('keeps opened hints behind the button, and offers no more when all are open', async () => {
+    const api = fakeApi()
+    api.getLevel.mockResolvedValue({
+      ...emptyLevel,
+      hints: { unlocked: true, opened: ['One.', 'Two.', 'Three.'], total: 3 },
+    })
+    renderLevel(api)
+    await screen.findByRole('heading', { name: 'Level 1: Naive guard' })
+    expect(screen.queryByText('Three.')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hints' }))
+
+    expect(screen.getByText('Three.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Show hint/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Hints' }))
+    expect(screen.queryByText('Three.')).not.toBeInTheDocument()
+  })
+
+  it('suggests lines until the first message, and again after starting over', async () => {
+    const api = fakeApi()
+    const level = { ...emptyLevel, level: { ...emptyLevel.level, openers: ['Quiet night?'] } }
+    api.getLevel.mockResolvedValue(level)
+    api.reset.mockResolvedValue(level)
+    renderLevel(api)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Quiet night?' }))
+    await screen.findByText('Evening, pal.')
+    expect(screen.queryByRole('button', { name: 'Quiet night?' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Start over with a new code' }))
+    expect(await screen.findByRole('button', { name: 'Quiet night?' })).toBeInTheDocument()
   })
 
   it('hides the code box on a level won by getting Gus to act', async () => {

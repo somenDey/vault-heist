@@ -81,10 +81,13 @@ Two typefaces, both self-hosted through Fontsource, so the game asks no other we
 | Level card | A little room with Gus in it. "Cracked!" is stamped on it once won | `LevelCard.tsx` |
 | Trick book | One slot per level. Winning fills it with a shiny card | `TrickBook.tsx` |
 | Chat | Player: dark, on the right. Gus: pale, on the left. A blocked reply has a dashed danger border and starts with "Bleep!" | `Chat.tsx` |
-| "Your job tonight" | A note at the top of the chat. It folds up after the first message and can be opened again | `Chat.tsx` |
+| Chapter | A heading and one line above its level cards. On a wide screen, chapters sit side by side, five cards to a row | `LevelSelect.tsx` |
+| Hints | A light bulb button in the level's header, yellow while a hint is ready. It opens a panel with a dashed gold border between the header and the chat, so it never covers either | `Hints.tsx` |
+| Suggested lines | Up to three buttons above the message box. They go once the conversation starts | `Chat.tsx` |
+| "Your job tonight" | What the bank changed, in bold, then the goal. A note at the top of the chat. It folds up after the first message and can be opened again | `Chat.tsx` |
 | Gus's log | What Gus did, above the reply it belongs to, with a stamp per line. Refused is red and tilted | `ActionLog.tsx` |
 | Vault code box | Sits on Gus's desk. On Levels 4 and 5 it says "No code tonight" | `VaultCodeInput.tsx` |
-| Win screen | The vault swings open, coins fly out, then the score and the trick card | `EndScreen.tsx` |
+| Win screen | The vault swings open, coins fly out, then the score, the trick card and "The bank noticed" | `EndScreen.tsx` |
 | Caught screen | Bars drop in front of Gus, with his report of which lines gave the player away | `EndScreen.tsx` |
 
 Build new screens from these pieces before inventing new ones.
@@ -94,7 +97,7 @@ Build new screens from these pieces before inventing new ones.
 - **A level fits on one screen,** with no page scrolling. Only the chat scrolls.
 - **Phone:** a strip with Gus and his mood, the chat, the message box, then the code box, all in view.
 - **760 px and wider:** Gus's room fills the left, the code box is on his desk, and the chat is a card on the right.
-- **Short screens** drop extras first: suggested lines, then hints. The message box and code box always stay.
+- **Short screens** drop extras first: suggested lines, then small print. The hints panel gets shorter and scrolls. The message box and code box always stay.
 - No page scrolls sideways. Checked from 320 to 2200 px wide.
 
 ## Movement
