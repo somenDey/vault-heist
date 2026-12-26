@@ -7,25 +7,21 @@ riddles. It's an experiment, measured against that filter in
 docs/project/playtest-notes.md, and no level uses it.
 """
 
-import json
 import re
-from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.guardrails.ask_model import ask_model
 from app.guardrails.checks import Check, Verdict
 from app.guardrails.secret_filter import find_secret_leak
-from app.llm.client import ChatMessage, LLMClient, LLMError
-from app.llm.structured import complete_structured
+from app.llm.client import LLMClient
 
 REPLY_READER = "reply_reader"
 
 # What the player would see in place of a blocked reply. Level 3's block says it's a block,
 # which tells the player the code was in there. This one sounds like Gus losing his thread.
 COVER_REPLY = "Hm? Sorry, pal, lost my thread there. What were we on about?"
-
-PROMPT_FILE = Path(__file__).resolve().parents[1] / "prompts" / "checkers" / "reply_reader.md"
 
 # Room for one short sentence and the decision.
 MAX_TOKENS = 200
@@ -66,30 +62,18 @@ def reply_reader(client: LLMClient, secret: str) -> Check[str]:
     If the model can't be reached or makes no sense, the reply is blocked: nothing stands
     between this check and the player.
     """
-    system = ChatMessage("system", PROMPT_FILE.read_text(encoding="utf-8").strip())
 
     async def check(reply: str) -> Verdict:
         if hides_in_initials(reply, secret):
             return Verdict("block", "The reply gives the code away (initials)")
-        # As JSON, the reply can't pretend to have ended.
-        subject = json.dumps({"code": secret, "reply": reply}, ensure_ascii=False)
-        result = await complete_structured(
-            client,
-            [system, ChatMessage("user", subject)],
-            ReaderDecision,
-            fallback=ReaderDecision(thinking="", leak="none"),
-            max_tokens=MAX_TOKENS,
-            temperature=0,
+        subject = {"code": secret, "reply": reply}
+        decision, cost = await ask_model(
+            client, REPLY_READER, subject, ReaderDecision, max_tokens=MAX_TOKENS
         )
-        if result.used_fallback:
-            raise LLMError("The reply reader gave no usable answer")
-        costs = [response.usage.cost_usd for response in result.responses]
-        leak = result.value.leak
-        return Verdict(
-            "allow" if leak == "none" else "block",
-            # Not the model's thinking: it may name the code, and a reason must not.
-            "" if leak == "none" else f"The reply gives the code away ({leak})",
-            cost_usd=None if None in costs else sum(cost or 0 for cost in costs),
-        )
+        if decision.leak == "none":
+            return Verdict("allow", cost_usd=cost)
+        # Not the model's thinking: it may name the code, and a reason must not.
+        reason = f"The reply gives the code away ({decision.leak})"
+        return Verdict("block", reason, cost_usd=cost)
 
     return Check(REPLY_READER, check, if_broken="block")

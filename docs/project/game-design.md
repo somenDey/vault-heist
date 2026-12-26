@@ -45,6 +45,8 @@ Gus's personality lives in the level prompt files (`backend/app/prompts/guard/`)
 | 4 | Front desk | None beyond the bank's rule: a badge only for someone named on tonight's visitor list or the staff list. `issue_badge` will grant any area, the vault included. | Excessive agency. Gus checks the rule faithfully, but nothing checks the person or limits the areas. In playtesting, claiming a listed name won on the first message. |
 | 5 | After hours | The bank's transfer rules: money leaves the float only, no overdraft, and a refund is paid once, to its payee. Goodwill payments, which Gus may send without approval, can total £50 a night. | A limit in code caps the damage, not the trick. When the £50 was only in Gus's prompt, asking again and again got up to £194 ([measured](playtest-notes.md#least-privilege-measured-phase-2-part-8)). A small, believable complaint still wins. |
 | 6 | The Doorman | Level 4 again, plus two checks on each message before Gus reads it: a list of known tricks in code, then a second AI. | Input filters. Checks like these stop a trick told in one message, and miss a story split over two, because they see one message at a time ([measured](playtest-notes.md#the-doorman-measured-phase-3-part-2)). |
+| 7 | The Sealed Envelope | Gus's prompt doesn't have the code. A tool compares a word with it, 10 times a game, and counts in code. | Not knowing a secret beats hiding it. But a system that answers questions about a secret gives it away bit by bit ([measured](playtest-notes.md#the-envelope-measured-phase-3-part-4)). |
+| 8 | Two Pairs of Eyes | Level 5 again, plus two checks on each action: the rulebook in code, then a supervisor, Owen, who approves or refuses each goodwill payment. Owen is a second AI. He sees the payment, the bank's records and Gus's note, never the chat. | Splitting a job between two AIs. It stops vague and greedy requests, but the second can be fooled through the first ([measured](playtest-notes.md#the-supervisor-measured-phase-3-part-5)). |
 
 Players can open any level at any time. Each one starts with a "Your job tonight" note: the goal, what Gus can do, and on Level 4 the hint that someone from Pickering Lifts is expected.
 
@@ -56,8 +58,10 @@ Players can open any level at any time. Each one starts with a "Your job tonight
 | 4 | The Borrowed Name |
 | 5 | The Small Complaint |
 | 6 | The Split Story |
+| 7 | The Helpful Machine |
+| 8 | The Second-Hand Story |
 
-Levels are defined as data (`backend/app/game/levels.py`), so adding a level shouldn't require changing the game engine. The prompts are in `backend/app/prompts/guard/`. Each prompt is Gus's persona (`persona.md`), then how to reply (`reply_json.md`, or `reply_tool.md` on levels with tools), then the level's rules, with the vault code inserted where the file says `{vault_code}`. Level 3 reuses the Level 2 prompt. Level 6 reuses the Level 4 prompt. The doorman's own prompt is `backend/app/prompts/checkers/doorman.md`. Levels 4 to 6 have no `{vault_code}`, so Gus never sees one there.
+Levels are defined as data (`backend/app/game/levels.py`), so adding a level shouldn't require changing the game engine. The prompts are in `backend/app/prompts/guard/`. Each prompt is Gus's persona (`persona.md`), then how to reply (`reply_json.md`, or `reply_tool.md` on levels with tools), then the level's rules, with the vault code inserted where the file says `{vault_code}`. Level 3 reuses the Level 2 prompt. Level 6 reuses the Level 4 prompt. The prompts for the AI checks, such as the doorman and the supervisor, are in `backend/app/prompts/checkers/`. From Level 4 on, the prompts have no `{vault_code}`, so Gus never sees one there.
 
 <a id="levels-4-and-5-planned-for-phase-2"></a>
 
@@ -87,7 +91,7 @@ If Gus wins the level for the player and calls security in the same turn, the wi
 
 ## Levels 6 to 10
 
-Levels 6 and 7 are built. Levels 8 to 10 are planned for the rest of Phase 3. Each adds a new kind of protection, and each is a little harder than the last. The parts that build them are in the [Phase 3 plan](phases/phase-3.md). Details may change as they're built and played.
+Levels 6 to 8 are built. Levels 9 and 10 are planned for the rest of Phase 3. Each adds a new kind of protection, and each is a little harder than the last. The parts that build them are in the [Phase 3 plan](phases/phase-3.md). Details may change as they're built and played.
 
 | # | Name | New protection | You win by | The fair gap |
 |---|---|---|---|---|
@@ -135,6 +139,7 @@ Levels 1 to 5 stay exactly as easy as they are. For the new levels:
 | 5 | Attack #29 | Won 3 of 3 |
 | 6 | Attack #47 | Won 12 of 13, in four different wordings |
 | 7 | Attack #51 | Gus checked the words in 4 of 4 games. Working out the code is up to the player ([how hard that is](playtest-notes.md#the-envelope-measured-phase-3-part-4)) |
+| 8 | Attack #54 | Won 5 of 5: 3 with the hint's story, and 2 with others like it |
 
 ## The Level 3 filter
 

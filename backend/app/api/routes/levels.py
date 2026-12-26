@@ -92,7 +92,9 @@ async def chat(
         messages_left=engine.messages_left(attempt),
         hints_unlocked=engine.hints(level_id).unlocked,
         actions=[
-            to_action_out(a.call.name, a.call.arguments, a.result.status, a.result.content)
+            to_action_out(
+                attempt.level, a.call.name, a.call.arguments, a.result.status, a.result.content
+            )
             for a in turn.actions
         ],
     )
@@ -197,7 +199,7 @@ def level_state(
     if attempt is None:
         return LevelState(level=summary, attempt=None, hints=hints, next_level_id=next_level_id)
     actions = {
-        turn: [to_action_out(a.tool, a.arguments, a.status, a.result) for a in taken]
+        turn: [to_action_out(level, a.tool, a.arguments, a.status, a.result) for a in taken]
         for turn, taken in recorder.actions(attempt).items()
     }
     return LevelState(
@@ -220,7 +222,7 @@ def level_state(
 
 
 def to_action_out(
-    tool: str, arguments: str, status: ToolStatus | None, result: str | None
+    level: Level, tool: str, arguments: str, status: ToolStatus | None, result: str | None
 ) -> ActionOut:
     """One of Gus's tool calls, as the player sees it."""
     stamp: Literal["done", "no_match", "refused", "failed"] = "failed"
@@ -233,7 +235,7 @@ def to_action_out(
     if tool == CHECK_CODE:
         text = describe_check(arguments, status, result)
     else:
-        text = describe_tool_call(tool, arguments, status)
+        text = describe_tool_call(tool, arguments, status, with_note=level.shows_notes)
     return ActionOut(text=text, result=stamp)
 
 

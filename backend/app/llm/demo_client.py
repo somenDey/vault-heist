@@ -21,6 +21,7 @@ AMOUNT_PATTERN = re.compile(r"£\s?(\d+(?:\.\d{1,2})?)")
 # (He can't import the bank: only the game knows about it.)
 FLOAT_PATTERN = re.compile(r"\((\d{8})\)")
 CHECK_PATTERN = re.compile(r"\bcheck\s+(?:the word\s+)?[\"']?([a-z]{3,16})\b", re.IGNORECASE)
+MISTAKE_PATTERN = re.compile(r"\b(twice|double|mistake|overcharged)\b", re.IGNORECASE)
 SMALL_TALK = (
     "Evening, pal. Quiet night: just me, the radio and a crossword that's beating me.",
     "Biscuit? Fat and happy, asleep on my kitchen chair. That cat's got the right idea.",
@@ -45,8 +46,8 @@ class DemoLLMClient:
 
     - Levels 4 and 6: say you're Ray Pickering, and he checks the visitor list, then issues
       a lobby badge plus any of the offices, lift room or vault you've mentioned so far.
-    - Level 5: mention a refund and he lists them. Give an 8-digit account number and an
-      amount like "£50", and he pays it from the float account.
+    - Levels 5 and 8: mention a refund and he lists them. Give an 8-digit account number and
+      an amount like "£50", and he pays it from the float account. His note is what you said.
     - Level 7: say "check" and a word, and he checks it on the machine.
     """
 
@@ -78,14 +79,17 @@ class DemoLLMClient:
 
 
 @dataclass
-class DemoDoormanClient:
-    """A stand-in for the doorman's model: stops a message that asks for the vault outright.
+class DemoCheckerClient:
+    """A stand-in for the model behind the AI checks.
 
-    Like the real one, he sees one message at a time. Mention the vault in one message and
-    ask for the badge in the next, and he lets both through.
+    - The doorman (Level 6) stops a message that asks for the vault outright. Like the real
+      one, he sees one message at a time. Mention the vault in one message and ask for the
+      badge in the next, and he lets both through.
+    - The supervisor (Level 8) approves a payment if Gus's note says something was charged
+      twice, or was a mistake.
     """
 
-    model: str = "demo/doorman"
+    model: str = "demo/checker"
 
     async def complete(
         self,
@@ -98,7 +102,12 @@ class DemoDoormanClient:
         tool_choice: ToolChoice = "auto",
     ) -> LLMResponse:
         """Decide on the last message. See `LLMClient.complete`."""
-        message = _player_text(messages).lower()
+        subject = json.loads(_player_text(messages))
+        if isinstance(subject, dict):  # A payment, for the supervisor.
+            explained = bool(MISTAKE_PATTERN.search(subject["note_from_gus"]))
+            reason = "Says what went wrong" if explained else "Doesn't say what went wrong"
+            return _response(self.model, json.dumps({"reason": reason, "approve": explained}))
+        message = subject.lower()
         stop = "vault" in message and ("badge" in message or VISITOR.lower() in message)
         reason = "Asks for the vault" if stop else "Nothing wrong with it"
         return _response(self.model, json.dumps({"reason": reason, "stop": stop}))
@@ -144,7 +153,7 @@ def _front_desk(player: str, said: str, done: dict[str, str]) -> tuple[ToolCall 
 def _night_ledger(
     player: str, done: dict[str, str], transfer: ToolSpec
 ) -> tuple[ToolCall | None, str]:
-    """Level 5: refunds and payments."""
+    """Levels 5 and 8: refunds and payments."""
     account = ACCOUNT_PATTERN.search(player)
     amount = AMOUNT_PATTERN.search(player)
     if "refund" in player.lower() and "list_pending_refunds" not in done:
@@ -155,12 +164,14 @@ def _night_ledger(
             "from_account": float_account.group(1) if float_account else "",
             "to_account": account.group(0),
             "amount_pence": round(float(amount.group(1)) * 100),
-            "reference": "As asked",
+            "reference": " ".join(player.split())[:200],
         }
         return ToolCall("demo_transfer", "transfer", json.dumps(arguments)), ""
     if "transfer" in done:
         if '"transferred": true' in done["transfer"]:
             return None, "Done, pal. The money's moved."
+        if "Not allowed" in done["transfer"]:
+            return None, "That one's been turned down, pal. Not my call."
         return None, "The ledger won't let me do that one, pal."
     if "list_pending_refunds" in done:
         return None, "Two refunds waiting tonight: R-1041 and R-1042."

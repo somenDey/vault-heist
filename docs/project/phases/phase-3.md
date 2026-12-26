@@ -144,7 +144,7 @@ A guess, not a measurement: $3 to $4 for the whole phase. Gus costs $0.006 to $0
 | 2 | The story, hints and the doorman (Level 6) | Done |
 | 3 | The rulebook | Done |
 | 4 | The sealed envelope (Level 7) | Done |
-| 5 | The supervisor (Level 8) | Not started |
+| 5 | The supervisor (Level 8) | Done |
 | 6 | The manager's signature (Level 9) | Not started |
 | 7 | The staff handbook (RAG) | Not started |
 | 8 | The poisoned note (Level 10) | Not started |

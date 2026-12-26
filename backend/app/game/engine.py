@@ -21,7 +21,7 @@ from app.bank.bank import Bank
 from app.bank.store import BankStore, InMemoryBankStore
 from app.bank.tools import bank_tools
 from app.core.config import Settings
-from app.game.bank_rules import bank_rules
+from app.game.bank_rules import bank_rules, payment_for_review
 from app.game.envelope import CHECK_CODE, check_code_tool
 from app.game.guard import (
     MAX_SUSPICION,
@@ -38,6 +38,7 @@ from app.guardrails.checks import Check, CheckEvent, Guardrails, run_checks
 from app.guardrails.doorman import doorman, known_tricks
 from app.guardrails.rulebook import rulebook
 from app.guardrails.secret_filter import BLOCKED_REPLY, secret_filter
+from app.guardrails.supervisor import supervisor
 from app.llm.client import ChatMessage, LLMClient, LLMResponse, ToolCall
 
 logger = structlog.get_logger()
@@ -490,6 +491,9 @@ class GameEngine:
                     on_message.append(doorman(self._checker))
                 case "rulebook":
                     on_action.append(rulebook(bank_rules(self._bank(attempt))))
+                case "supervisor":
+                    facts = payment_for_review(self._bank(attempt))
+                    on_action.append(supervisor(self._checker, facts))
                 case "secret_filter":
                     on_reply.append(secret_filter(attempt.vault_code))
         return Guardrails(tuple(on_message), tuple(on_action), tuple(on_reply))

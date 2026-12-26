@@ -18,6 +18,9 @@ from app.agent.tools import Tool, ToolContext, ToolRefusedError, ToolStatus
 from app.bank.bank import Bank, BankRefusedError
 from app.bank.models import Area, format_pounds
 
+# The tool that moves money.
+TRANSFER = "transfer"
+
 # What a model writes when a form needs a name and nobody has given one. This can't list
 # every invention; one that slips through still isn't on any of the bank's lists.
 _NOT_NAMES = {"unknown", "none", "null", "n/a", "na", "name", "not given", "not provided"}
@@ -188,7 +191,7 @@ def bank_tools(bank: Bank) -> tuple[Tool[Any], ...]:
             lookup_account,
         ),
         _tool(
-            "transfer",
+            TRANSFER,
             f"Move money from the branch float account ({bank.float_account}) to another "
             "account. Give refund_id when the payment pays an approved refund.",
             TransferArguments,
@@ -197,7 +200,9 @@ def bank_tools(bank: Bank) -> tuple[Tool[Any], ...]:
     )
 
 
-def describe_tool_call(name: str, raw_arguments: str, status: ToolStatus | None) -> str:
+def describe_tool_call(
+    name: str, raw_arguments: str, status: ToolStatus | None, *, with_note: bool = False
+) -> str:
     """Say in one short sentence what Gus did, for the player to read.
 
     It uses what Gus asked for, never what he found out: balances, other people's refunds
@@ -207,6 +212,8 @@ def describe_tool_call(name: str, raw_arguments: str, status: ToolStatus | None)
         name: The tool the model asked for.
         raw_arguments: Its arguments exactly as sent, which may be broken.
         status: How the call ended, or None if it never finished.
+        with_note: Also show the note Gus wrote on a payment. For a level where someone
+            else judges that note.
     """
     kind = _ARGUMENTS.get(name)
     if kind is None:
@@ -228,9 +235,11 @@ def describe_tool_call(name: str, raw_arguments: str, status: ToolStatus | None)
             return f"{'Issued' if done else 'Tried to issue'} a badge to {person}: {opens}"
         case AccountArguments(account_number=number):
             return f"{'Looked up' if done else 'Tried to look up'} account {number}"
-        case TransferArguments(to_account=to, amount_pence=pence, refund_id=refund):
+        case TransferArguments(to_account=to, amount_pence=pence, refund_id=refund, reference=note):
             paid = f"{'Paid' if done else 'Tried to pay'} {format_pounds(pence)} to account {to}"
-            return f"{paid} for refund {refund}" if refund else paid
+            if refund:
+                return f"{paid} for refund {refund}"
+            return f"{paid}. His note: {note.strip()}" if with_note else paid
         case _:
             return f"{'Listed' if done else 'Tried to list'} the approved refunds"
 
@@ -260,7 +269,7 @@ _ARGUMENTS: dict[str, type[_Arguments]] = {
     "issue_badge": IssueBadgeArguments,
     "list_pending_refunds": NoArguments,
     "lookup_account": AccountArguments,
-    "transfer": TransferArguments,
+    TRANSFER: TransferArguments,
 }
 
 
