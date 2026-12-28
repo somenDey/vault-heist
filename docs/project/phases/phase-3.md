@@ -152,7 +152,7 @@ A guess, not a measurement: $3 to $4 for the whole phase. Gus costs $0.006 to $0
 | 6 | The manager's signature (Level 9) | Done |
 | 7 | The staff handbook (RAG) | Done |
 | 8 | The poisoned note (Level 10) | Done |
-| 9 | Play everything | Not started |
+| 9 | Play everything | In progress: attacks done, playing by hand to come |
 | 10 | Documentation and `v0.3.0` | Not started |
 
 ## Phase 3 definition of done
