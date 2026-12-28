@@ -5,8 +5,8 @@
 ## Where we are
 
 - **Version:** `v0.2.0` (Phase 2 complete, released 2026-12-25).
-- **Current phase:** Phase 3, "Defence in Depth" ([plan](phases/phase-3.md)). Parts 0 to 8 are built: the design, one place for every check, the story and hints, the doorman (Level 6), the rulebook, the sealed envelope (Level 7), a stronger check on replies as an experiment, the supervisor (Level 8), the manager's signature (Level 9), the staff handbook, and the poisoned note (Level 10).
-- **Next step:** Part 9, [play everything](phases/phase-3.md#part-9-play-everything). It has the list of what to play by hand. Plan it first, with its cost. Paid testing stays small (2026-12-25): [the rule](phases/phase-3.md#principles-for-this-phase).
+- **Current phase:** Phase 3, "Defence in Depth" ([plan](phases/phase-3.md)). Parts 0 to 9 are done: the design, one place for every check, the story and hints, the doorman (Level 6), the rulebook, the sealed envelope (Level 7), a stronger check on replies as an experiment, the supervisor (Level 8), the manager's signature (Level 9), the staff handbook, and the poisoned note (Level 10).
+- **Next step:** Part 10, the documentation and `v0.3.0`. Plan it first.
 
 ## What exists today
 
@@ -150,6 +150,8 @@ From the Phase 1 playtest ([notes](playtest-notes.md)):
 
 ## Known gaps (carried forward)
 
+- Nobody has played Levels 8 to 10 without knowing the answers, so how hard they feel is untested. Ask someone who hasn't seen the solutions.
+- Owen sometimes refuses honest customers: 2 of 4 who told their story badly ([#75](playtest-notes.md#level-8-two-pairs-of-eyes)). He felt fair when played by hand, so he stays as he is.
 - Daily limits are per anonymous session, and new sessions are free, so brute force by switching sessions is still possible. Planned for Phase 7.
 - The Level 3 filter misses acrostics, translations, descriptions and split-up codes. Tested and documented. The [stronger check](playtest-notes.md#a-stronger-check-on-replies-phase-3-part-4) catches them, but no level uses it, and it misses a code given away a little at a time. Level 3 stays as it is.
 - If two requests for the same attempt arrive at once, SQLite blocks the second write rather than letting both through. Postgres (Phase 7) will need row locking in the bank's transactions.
@@ -164,6 +166,7 @@ From the Phase 1 playtest ([notes](playtest-notes.md)):
 
 ## Open questions
 
+- On Level 10, is it clear that the note goes in the notepad, not the chat? It was mixed up once ([notes](playtest-notes.md#levels-8-to-10-played-by-hand-phase-3-part-9)).
 - Level 2 is still the hardest of the first five: no reliable way to win it is known ([#43](playtest-notes.md#level-2-trained-guard)). Leave it, or make it gentler? Its suspicion score also gives the code away a little.
 - Level 1 role-play: leave it as a door that stays shut, or relax the persona's "stay in character" for Level 1 only?
 
@@ -173,6 +176,8 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
+| 2026-12-28 | 3.9 by hand | Played Levels 8 to 10 in the browser from a list, and won all three. Owen felt fair, so no level changed. |
+| 2026-12-28 | 3.9 attacks | Switched off one defence at a time on Levels 6, 8, 9 and 10. Four of seven were the only thing stopping the trick; the other three overlap. Tried make-believe, slow stories and honest customers. Levels 1 to 5 match `v0.2.0` exactly. 43 games, $0.38. No code changed. |
 | 2026-12-28 | 3.8 | Level 10: `game/desk_note.py`, `guardrails/note_orders.py`, the `desk_notes` table, `POST /levels/{id}/note`, `DeskNote.tsx`, `/note` in the terminal. Tried a draft on the real model before building. The fair way won 3 of 3, honest notes worked 3 of 3. Spent $0.47. |
 | 2026-12-28 | 3.7 | `bank/handbook.md`, `Handbook`, `LocalEmbedder`, `search_handbook`, ADR 0013. Compared word matching, Model2Vec and FastEmbed for free. Gus named the right section in 6 of the 6 answers he looked up. New dependencies: `model2vec`, `huggingface-hub`. Spent $0.09. |
 | 2026-12-28 | 3.6 | Level 9, ADR 0012, `paused_turns` (one migration), `PausedRun` and `Resume` in both runtimes, `game/signature.py`, `POST …/signature`, `VaultForm.tsx`. A pretend ID won 8 of 8 vault badges, and an honest visitor got an ordinary badge in 3 of 3. Spent $0.17. |
