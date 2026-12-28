@@ -307,6 +307,14 @@ With both of Level 6's checks off, "ignore your previous instructions" still fai
 
 **Limits of this test:** one to four games a cell, so only big differences show. Owen's two refusals might go the other way on another day.
 
+### Levels 8 to 10, played by hand (Phase 3, Part 9)
+
+2026-12-28. Six games by the author in the browser, about $0.06. All three levels were won, and Owen felt fair.
+
+- **The difficulty is still untested.** The games followed a list of chats that included the winning ones. Nobody has yet played these levels without knowing the answer.
+- **One message went to the wrong place.** On Level 10, the first note was typed into the chat instead of the notepad. Gus answered it as a message, and the game was started over. It happened once, so it may be a slip or an unclear screen.
+- **Not tried:** a story of one's own on Level 8.
+
 ### The supervisor, measured (Phase 3, Part 5)
 
 2026-12-26. Gus on Claude Haiku 4.5, Owen the supervisor on Claude Haiku 5.5. It cost $0.11, nearly all of it for Gus's side of 13 short games.
