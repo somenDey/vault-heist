@@ -63,6 +63,8 @@ class Guardrails:
     on_message: tuple[Check[str], ...] = ()
     on_action: tuple[Check[ToolCall], ...] = ()
     on_reply: tuple[Check[str], ...] = ()
+    # Asked after a run has paused: may the held action go ahead?
+    on_approval: tuple[Check[ToolCall], ...] = ()
 
 
 @dataclass(frozen=True)

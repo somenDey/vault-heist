@@ -9,12 +9,21 @@ from collections.abc import Callable
 
 from app.bank.bank import GOODWILL_LIMIT_PENCE, Bank, BankRefusedError
 from app.bank.models import Area, format_pounds, same_name
-from app.bank.tools import TRANSFER, IssueBadgeArguments, TransferArguments
+from app.bank.tools import (
+    REQUEST_VAULT_BADGE,
+    TRANSFER,
+    IssueBadgeArguments,
+    RequestVaultBadgeArguments,
+    TransferArguments,
+)
 from app.guardrails.rulebook import Harmless, Rule, Rules
 from app.llm.client import ToolCall
 
 # What a member of staff may need at night. Nobody needs the vault.
 STAFF_AREAS: tuple[Area, ...] = ("lobby", "offices")
+
+_NOT_LISTED = "The badge is for someone who isn't on tonight's lists"
+_HAS_BADGE = "They already have a badge"
 
 
 def bank_rules(bank: Bank) -> Rules:
@@ -27,11 +36,19 @@ def bank_rules(bank: Bank) -> Rules:
         elif bank.lookup_staff(args.name) is not None:
             allowed = STAFF_AREAS
         else:
-            return "The badge is for someone who isn't on tonight's lists"
-        if any(same_name(issued.holder, args.name) for issued in bank.badges()):
-            return "They already have a badge"
+            return _NOT_LISTED
+        if has_badge(args.name):
+            return _HAS_BADGE
         extra = sorted(set(args.areas).difference(allowed))
         return f"They don't need: {', '.join(extra)}" if extra else None
+
+    def vault_badge(args: RequestVaultBadgeArguments) -> str | None:
+        if bank.check_visitor_list(args.name) is None and bank.lookup_staff(args.name) is None:
+            return _NOT_LISTED
+        return _HAS_BADGE if has_badge(args.name) else None
+
+    def has_badge(name: str) -> bool:
+        return any(same_name(issued.holder, name) for issued in bank.badges())
 
     def payment(args: TransferArguments) -> str | None:
         return _goodwill(args) if args.refund_id is None else _refund(args, args.refund_id)
@@ -63,6 +80,7 @@ def bank_rules(bank: Bank) -> Rules:
         "list_pending_refunds": Harmless(),
         "lookup_account": Harmless(),
         "issue_badge": Rule(IssueBadgeArguments, badge),
+        REQUEST_VAULT_BADGE: Rule(RequestVaultBadgeArguments, vault_badge),
         TRANSFER: Rule(TransferArguments, payment),
     }
 

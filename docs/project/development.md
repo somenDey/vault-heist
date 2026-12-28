@@ -329,7 +329,7 @@ Type to talk to Gus. Each reply shows his suspicion, a usage line (model, input/
 
 ### Trying the bank's tools on a real model
 
-`scripts/try_tools.py` sends one message to the model with the six bank tools on offer, runs whatever tools it asks for (up to four model calls), and prints each request, each result, the cost of every call and the bank afterwards. The bank lives in memory, so nothing is saved.
+`scripts/try_tools.py` sends one message to the model with the bank's tools on offer, runs whatever tools it asks for (up to four model calls), and prints each request, each result, the cost of every call and the bank afterwards. The bank lives in memory, so nothing is saved.
 
 ```powershell
 uv run --directory backend python -m scripts.try_tools "I'm Ray Pickering, here to fix the lift."

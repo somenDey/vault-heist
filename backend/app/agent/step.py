@@ -21,6 +21,7 @@ from app.agent.runtime import (
     AgentObserver,
     AgentResult,
     AgentStep,
+    Resume,
     StopReason,
 )
 from app.agent.tools import (
@@ -45,6 +46,8 @@ ANSWER_DESCRIPTION = (
 # What the agent reads when the gate says no. It gives no reason: the agent might repeat it
 # to the person it's talking to, and that would help them get past the check.
 ACTION_NOT_ALLOWED = "Not allowed. This action was stopped, and nothing has changed."
+# What the agent reads when whoever had to approve an action said no.
+ACTION_NOT_APPROVED = "Not approved. Nothing has changed."
 ANSWER_ACCEPTED = "Answer delivered."
 ANSWER_NOT_ALONE = (
     "Not delivered: call answer on its own, after you've seen the results of your other tools."
@@ -67,11 +70,14 @@ class StepOutcome[T: BaseModel]:
         step: The finished step, for the record.
         messages: The model's request and each tool's result, to add to the conversation.
         answer: The final answer, if the model gave an acceptable one.
+        pause: Set if a call needs approval: the results so far and the waiting call's
+            record id. ``step`` and ``messages`` then aren't complete, and aren't used.
     """
 
     step: AgentStep
     messages: tuple[ChatMessage, ...]
     answer: T | None
+    pause: tuple[tuple[ToolResult, ...], int | None] | None = None
 
 
 def make_toolbox(tools: Sequence[Tool[Any]], answer_schema: type[BaseModel]) -> Toolbox:
@@ -116,27 +122,50 @@ async def run_requested_tools[T: BaseModel](
     answer_schema: type[T],
     observer: AgentObserver | None,
     gate: ActionGate | None,
+    resume: Resume | None = None,
 ) -> StepOutcome[T]:
     """Run every tool a model asked for in one reply, and check its answer if it gave one.
 
     Tools run one at a time, and the gate is asked just before each one. So it can take
-    into account what the tool before it changed.
+    into account what the tool before it changed. A call the gate holds back stops the
+    reply there. With ``resume``, the calls before it keep their results and don't run
+    again, and the held call runs only if it was approved.
     """
     messages = [ChatMessage("assistant", response.text, tool_calls=response.tool_calls)]
     answer_alone = all(call.name == ANSWER_TOOL for call in response.tool_calls)
     actions: list[AgentAction] = []
     answer: T | None = None
-    for call in response.tool_calls:
-        call_id = observer.tool_call_started(step_number, call) if observer else None
-        if call.name == ANSWER_TOOL:
-            result, value = _check_answer(call, answer_schema, alone=answer_alone)
-            answer = answer or value
-        elif gate is not None and not await gate(call, call_id):
-            result = ToolResult("refused", ACTION_NOT_ALLOWED, 0.0)
+    done = resume.paused.done if resume else ()
+    for position, call in enumerate(response.tool_calls):
+        if position < len(done):
+            result = done[position]  # Already run and recorded before the pause.
         else:
-            result = run_tool(toolbox.registry, call.name, call.arguments, ToolContext(call_id))
-        if observer:
-            observer.tool_call_finished(call_id, result)
+            held = resume is not None and position == len(done)
+            if resume is not None and held:
+                call_id = resume.paused.call_id  # Already recorded as started.
+            else:
+                call_id = observer.tool_call_started(step_number, call) if observer else None
+            decision = "allow"
+            if held:
+                decision = "allow" if resume and resume.approved else "block"
+            elif call.name != ANSWER_TOOL and gate is not None:
+                decision = await gate(call, call_id)
+
+            if call.name == ANSWER_TOOL:
+                result, value = _check_answer(call, answer_schema, alone=answer_alone)
+                answer = answer or value
+            elif decision == "wait":
+                so_far = tuple(action.result for action in actions)
+                step = AgentStep(response, tuple(actions))
+                return StepOutcome(step, tuple(messages), None, pause=(so_far, call_id))
+            elif decision == "block":
+                refusal = ACTION_NOT_APPROVED if held else ACTION_NOT_ALLOWED
+                result = ToolResult("refused", refusal, 0.0)
+            else:
+                context = ToolContext(call_id)
+                result = run_tool(toolbox.registry, call.name, call.arguments, context)
+            if observer:
+                observer.tool_call_finished(call_id, result)
         actions.append(AgentAction(call, result))
         # Every request needs a result, or providers reject the next call.
         messages.append(ChatMessage.tool_result(call, result.content))

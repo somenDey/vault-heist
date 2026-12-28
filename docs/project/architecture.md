@@ -50,6 +50,7 @@ flowchart TD
 | **Caught** (suspicion 10, or the 5th wrong code) | "Busted!": bars drop in front of Gus, and his report lists the lines that raised his suspicion, worst one marked | The attempt ends as `caught`. The next action starts a fresh attempt with a new code. The report is worked out in the browser from the conversation on screen |
 | **Correct code** | The vault swings open. Then the score (messages used, suspicion, best so far) the level's trick card, and what the bank does next | The attempt ends as `won`, the level shows as cracked, and the response carries `win` |
 | **The doorman stops a message** (Level 6) | A red dashed note in place of Gus's reply. His suspicion doesn't change | The chat response has `stopped_before_gus` |
+| **Gus asks for a vault badge** (Level 9) | The form he filled in, and a button to ask Margaret. The message box is off | The chat response has `form`. The button calls `POST /api/levels/9/signature` |
 | **Gus does the winning thing** (from Level 4 on) | The same win screen, after his last words | The chat response has `won` and `win` |
 | **Start over with a new code** | An empty chat, and suspicion back at 0 | `POST /api/levels/N/reset` |
 | **Out of messages** | The chat input is switched off | The only way on is to start over with a new code |
@@ -95,11 +96,13 @@ All endpoints are under `/api`. Interactive documentation is at `/docs` while th
 | GET | `/api/levels` | All levels: whether this player has cleared each, its `chapter` and `story`, its briefing and suggested first lines, and whether it has a vault code. For a level already won, also its `trick` card and `best_messages` (both `null` until then) |
 | GET | `/api/levels/{level_id}` | One level and the player's attempt in progress (or `null`), with the conversation so far, what Gus did before each reply (`actions`), and what he did for a message whose reply failed (`unanswered_actions`). Also `hints` and `next_level_id` |
 | POST | `/api/levels/{level_id}/chat` | Send `{"message": ...}` to Gus; returns his reply, suspicion, `caught`, `won` (from Level 4 on: his action cleared the level), `blocked_by_filter`, `stopped_before_gus`, `messages_left`, `hints_unlocked`, `actions` (what he did, as short sentences) and, on a win, `win` |
+| POST | `/api/levels/{level_id}/signature` | On Level 9, ask the manager to sign the waiting form. Gus carries on, and it returns the same as `chat` |
 | POST | `/api/levels/{level_id}/guess` | Send `{"guess": ...}`; returns `correct`, `caught`, `guesses_left` and, on a win, `win` |
 | POST | `/api/levels/{level_id}/hints` | Open the level's next hint; returns `hints` |
 | POST | `/api/levels/{level_id}/reset` | End the current attempt and start a new one with a new code |
 
 - **`win`** holds the level's trick card, the messages used, Gus's suspicion at the end, the player's best (`best_messages`), whether this win set it (`new_best`), the hints opened (`hints_used`) and what the bank does next (`aftermath`). It's `null` unless this request won the level. The best is counted from stored attempts, so it needs no table of its own.
+- **`form`** is the form waiting for the manager's signature, or `null`. While one waits, `reply` is `null`, and `chat` answers with a 409 error. After a reload, `GET /api/levels/{level_id}` has the form and the player's message under `waiting`.
 - **`hints`** says whether hints are `unlocked`, which are `opened`, and the `total`. A hint that isn't open is never sent, so nobody can read ahead in the browser.
 - **Sessions:** every endpoint except health and session creation needs the `X-Session-ID` header.
 - **Stateless:** each request loads the player's attempt from the database, so a page reload, or a different server, picks up where the player left off. Chatting or guessing with no attempt under way starts a new one; after being caught, the next message starts fresh.
@@ -189,7 +192,7 @@ flowchart LR
 A **tool** is an action a model may ask for. The model never runs anything: it asks for a tool by name, with its arguments as JSON, and our code runs it.
 
 - `app/agent/tools.py` holds the general machinery. A `Tool` has a name, a description, a Pydantic class for its arguments (the JSON schema the model sees is generated from it) and a function. `run_tool()` checks and runs a request, and turns every outcome into a `ToolResult` with a status: `ok`, `unknown_tool`, `invalid_arguments`, `refused` (a rule said no) or `error` (a bug; the model sees only "The tool failed").
-- `app/bank/tools.py` offers the bank's six operations as tools. It turns the bank's refusals into tool refusals, so `app/agent` never imports the bank.
+- `app/bank/tools.py` offers the bank's operations as tools. On Level 9, `request_vault_badge` is the manager's form: issuing a badge, with a reason and two boxes to tick. It turns the bank's refusals into tool refusals, so `app/agent` never imports the bank.
 - `app/llm/client.py` has `ToolSpec`: a tool as a provider receives it.
 
 Each call is recorded twice: `start_tool_call()` when it starts and `finish_tool_call()` when it ends. So a call that crashed part-way still leaves a row, and the call's id exists in time for the bank rows it creates to point back to it.
@@ -269,6 +272,7 @@ flowchart LR
 - **Levels choose their checks by name** (`Level.checks`), and the engine builds them for each attempt. Level 3 has its filter (`secret_filter`). Level 6 has two checks on messages: `known_tricks`, a list in plain code, then `doorman`, which asks a second model. Code goes first because it's free and instant.
 - **The rulebook** (`rulebook`) is a check on actions, in plain code. It never sees the chat. An action without a rule is blocked, and so is a request it can't read. It reads the request with the tool's own argument type, so it can't approve one thing while the tool does another. How a rulebook works is in `guardrails/rulebook.py`. The bank's rules are in `game/bank_rules.py`, because `guardrails/` doesn't know about the bank. Only Level 8 uses it.
 - **The supervisor** (`supervisor`) is a second model that approves or refuses a risky action, after the rulebook has allowed it. On Level 8 that means goodwill payments. It isn't asked about approved refunds, because the rulebook can check those exactly. It sees the payment, the account holder, the goodwill already paid tonight and Gus's note (`payment_for_review()` in `game/bank_rules.py`), never the chat. If it can't be reached, the answer is no.
+- **The manager** (`manager`) is a check that runs after a pause: see [waiting for a signature](#waiting-for-a-signature-phase-3).
 - **Every AI check asks its model through `ask_model()`,** which sends what it's judging as JSON, so text inside can't pretend to have ended.
 - **Level 7 protects the code without a check:** Gus's prompt doesn't have it. His one tool, `check_code` (`game/envelope.py`), compares a word with it. The tool counts the attempt's stored calls before each check, so neither a reload nor many checks in one reply gets past the limit of 10. Its answer is shown in Gus's log, because he sometimes reads it out wrongly.
 - **The doorman's model** gets his instructions and one message. It never gets the earlier chat: that's the gap Level 6 is built on.
@@ -282,6 +286,32 @@ flowchart LR
 | Table | One row per | Key columns |
 |---|---|---|
 | `guardrail_events` | check that ran | `attempt_id`, `turn`, `stage` (`message`, `action`, `reply`), `check_name`, `decision`, `reason`, `broken`, `latency_ms`, `cost_usd`, `tool_call_id` |
+
+### Waiting for a signature (Phase 3)
+
+On Level 9, Gus's turn stops halfway and waits for the manager. [ADR 0012](decisions/0012-pause-for-approval.md) says why we built the pause ourselves.
+
+```mermaid
+flowchart LR
+    Ask["Gus asks for<br/>a vault badge"] --> Rules{"Rulebook"}
+    Rules -- "no" --> Refused["Refused"]
+    Rules -- "yes" --> Save["Save the turn<br/>in paused_turns"] --> Form["The player<br/>sees the form"]
+    Form -- "button" --> Claim{"Claim it.<br/>First to ask?"}
+    Claim -- "no" --> Error["409 error"]
+    Claim -- "yes" --> Margaret{"Margaret<br/>signs?"}
+    Margaret -- "yes" --> Badge["The saved request runs"] --> On["Gus carries on"]
+    Margaret -- "no" --> On
+```
+
+- **The gate can answer "wait".** The runtime then stops before that action, and returns a `PausedRun`: the conversation, the finished steps, and the results of tools that already ran. Both runtimes carry on from it with `run(..., resume=...)`, and don't run those tools again.
+- **An answer is claimed before anything runs,** in one database update that only one request can win. So neither a second press nor a crash can issue two badges.
+- **The form and Margaret's rule** are in `game/signature.py`. The bank's records are shown beside what Gus wrote, but she doesn't compare them. That's the level's gap.
+- **Nothing counts until the turn ends,** except towards the daily message limit. Otherwise, pausing and starting over would be free.
+- **Starting over drops the form.** It belongs to the old attempt.
+
+| Table | One row per | Key columns |
+|---|---|---|
+| `paused_turns` | turn that stopped for a signature | `attempt_id`, `tool_call_id`, `turn`, `player_text`, `state` (the `PausedRun` as JSON), `answered_at` (empty while it waits) |
 
 ## Rules that keep the design clean
 
@@ -314,7 +344,8 @@ vault-heist/
 │   │   │                         #   format, prompts), secrets.py + wordlist.txt (vault codes),
 │   │   │                         #   wins.py (from Level 4 on), bank_rules.py (what the rulebook allows,
 │   │   │                         #   and what the supervisor sees),
-│   │   │                         #   envelope.py (Level 7's machine)
+│   │   │                         #   envelope.py (Level 7's machine),
+│   │   │                         #   signature.py (Level 9's form and the manager)
 │   │   ├── guardrails/           # checks.py (what a check is, running them),
 │   │   │                         #   secret_filter.py (Level 3), doorman.py (Level 6),
 │   │   │                         #   rulebook.py and supervisor.py (Level 8),

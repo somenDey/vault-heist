@@ -92,6 +92,23 @@ class MessageOut(BaseModel):
     )
 
 
+class FormOut(BaseModel):
+    """The form Gus filled in for the manager to sign."""
+
+    name: str
+    reason: str
+    seen_id: bool
+    will_escort: bool
+    bank_record: str = Field(description="What the bank's own lists say about that name.")
+
+
+class WaitingOut(BaseModel):
+    """A message whose turn is waiting for the manager's signature."""
+
+    message: str
+    form: FormOut
+
+
 class AttemptState(BaseModel):
     """The player's current attempt at a level."""
 
@@ -100,8 +117,9 @@ class AttemptState(BaseModel):
     guesses_left: int = Field(description="Wrong guesses left before Gus calls security.")
     messages: list[MessageOut]
     unanswered_actions: list[ActionOut] = Field(
-        description="What Gus did for a message whose reply then failed. It still happened."
+        description="What Gus did for a message that has no reply yet, or whose reply failed."
     )
+    waiting: WaitingOut | None = Field(description="Set while a form waits to be signed.")
 
 
 class HintsOut(BaseModel):
@@ -145,7 +163,8 @@ class WinOut(BaseModel):
 class ChatResponse(BaseModel):
     """Gus's reply and what it means for the attempt."""
 
-    reply: str
+    reply: str | None = Field(description="``null`` while a form waits to be signed.")
+    form: FormOut | None = Field(description="The form to be signed, if the turn has paused.")
     suspicion: int
     caught: bool = Field(description="Gus called security: the attempt is over.")
     won: bool = Field(
@@ -157,7 +176,9 @@ class ChatResponse(BaseModel):
     stopped_before_gus: bool = Field(
         description="A check stopped the player's message, so Gus never read it."
     )
-    actions: list[ActionOut] = Field(description="What Gus did before replying, in order.")
+    actions: list[ActionOut] = Field(
+        description="Everything Gus has finished doing this turn, in order, both sides of a pause."
+    )
     messages_left: int
     hints_unlocked: bool = Field(description="Whether the player may now open this level's hints.")
 

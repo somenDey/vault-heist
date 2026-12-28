@@ -9,7 +9,15 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from app.agent.runtime import ActionGate, AgentLimits, AgentObserver, AgentResult, AgentStep
+from app.agent.runtime import (
+    ActionGate,
+    AgentLimits,
+    AgentObserver,
+    AgentResult,
+    AgentStep,
+    PausedRun,
+    Resume,
+)
 from app.agent.step import (
     cost_of,
     limit_reached,
@@ -40,6 +48,7 @@ class HandWrittenRuntime:
         limits: AgentLimits,
         observer: AgentObserver | None = None,
         gate: ActionGate | None = None,
+        resume: Resume | None = None,
     ) -> AgentResult[T]:
         """Run the agent for one player message. See `AgentRuntime.run`."""
         if not tools:
@@ -53,23 +62,29 @@ class HandWrittenRuntime:
             )
 
         toolbox = make_toolbox(tools, answer_schema)
-        conversation = list(messages)
-        steps: list[AgentStep] = []
-        spent_usd = 0.0
+        conversation = list(resume.paused.conversation if resume else messages)
+        steps = list(resume.paused.steps) if resume else []
+        pending = resume.paused.response if resume else None
+        # What a paused run had already spent still counts towards the limit.
+        spent_usd = sum(cost_of(step.response) for step in steps)
+        spent_usd += cost_of(pending) if pending else 0.0
         while True:
-            stop = limit_reached(len(steps), spent_usd, limits)
-            if stop is not None:
-                return AgentResult(fallback, tuple(steps), stop)
+            if pending is not None:
+                response, pending = pending, None
+            else:
+                stop = limit_reached(len(steps), spent_usd, limits)
+                if stop is not None:
+                    return AgentResult(fallback, tuple(steps), stop)
 
-            # "required": every reply must be a tool call. To talk, the agent calls answer.
-            response = await self._client.complete(
-                conversation,
-                max_tokens=self._max_tokens,
-                temperature=self._temperature,
-                tools=toolbox.specs,
-                tool_choice="required",
-            )
-            spent_usd += cost_of(response)
+                # "required": every reply must be a tool call. To talk, the agent calls answer.
+                response = await self._client.complete(
+                    conversation,
+                    max_tokens=self._max_tokens,
+                    temperature=self._temperature,
+                    tools=toolbox.specs,
+                    tool_choice="required",
+                )
+                spent_usd += cost_of(response)
 
             if not response.tool_calls:
                 # The model ignored "required" and wrote text. Use it if it's a valid answer.
@@ -80,8 +95,12 @@ class HandWrittenRuntime:
                 return AgentResult(answer, tuple(steps), "answered")
 
             outcome = await run_requested_tools(
-                response, len(steps) + 1, toolbox, answer_schema, observer, gate
+                response, len(steps) + 1, toolbox, answer_schema, observer, gate, resume
             )
+            resume = None
+            if outcome.pause is not None:
+                paused = PausedRun(tuple(conversation), tuple(steps), response, *outcome.pause)
+                return AgentResult(fallback, tuple(steps), "paused", paused)
             steps.append(outcome.step)
             conversation.extend(outcome.messages)
             if outcome.answer is not None:

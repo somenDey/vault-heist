@@ -15,7 +15,15 @@ import structlog
 
 from app.agent.factory import create_runtime
 from app.agent.loop import HandWrittenRuntime
-from app.agent.runtime import AgentAction, AgentLimits, AgentRuntime, StopReason
+from app.agent.runtime import (
+    AgentAction,
+    AgentLimits,
+    AgentRuntime,
+    GateDecision,
+    PausedRun,
+    Resume,
+    StopReason,
+)
 from app.agent.tools import Tool, ToolResult
 from app.bank.bank import Bank
 from app.bank.store import BankStore, InMemoryBankStore
@@ -33,6 +41,7 @@ from app.game.guard import (
 )
 from app.game.levels import CheckName, Level, get_level
 from app.game.secrets import generate_vault_code
+from app.game.signature import VaultForm, manager, needs_signature, vault_form
 from app.game.wins import has_won
 from app.guardrails.checks import Check, CheckEvent, Guardrails, run_checks
 from app.guardrails.doorman import doorman, known_tricks
@@ -87,6 +96,18 @@ class HintsLockedError(GameError):
 
 class NoMoreHintsError(GameError):
     """The player has already opened every hint for the level."""
+
+
+class WaitingForSignatureError(GameError):
+    """The player sent a message while a form is waiting for the manager."""
+
+
+class NothingToSignError(GameError):
+    """The player asked for a signature when no form is waiting."""
+
+
+NOTHING_TO_SIGN = "There's nothing waiting for Margaret to sign."
+WAITING_MESSAGE = "Gus is waiting for Margaret. Ask her to sign first."
 
 
 # A level's hints unlock after this many messages on it, or after being caught there once.
@@ -173,6 +194,8 @@ class ChatTurn:
         responses: Every model call made for this turn, for recording tokens and cost.
         actions: Every tool Gus used this turn, and what happened, in order.
         stop_reason: How the turn ended: ``answered``, or the limit that stopped it.
+        form: Set if the turn paused for the manager's signature. There's no reply yet,
+            and ``actions`` holds those finished so far.
     """
 
     reply: str
@@ -186,6 +209,24 @@ class ChatTurn:
     stop_reason: StopReason = "answered"
     won: bool = False
     stopped_before_gus: bool = False
+    form: VaultForm | None = None
+
+
+@dataclass(frozen=True)
+class PausedTurn:
+    """A turn waiting for the manager.
+
+    Attributes:
+        turn: Which player message it is, counting from 1.
+        player_text: That message, which isn't in the history until the turn finishes.
+        run: Where Gus stopped.
+        id: Set by the recorder.
+    """
+
+    turn: int
+    player_text: str
+    run: PausedRun
+    id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -255,6 +296,18 @@ class GameRecorder(Protocol):
         """Record what a check decided. ``turn`` is the player message, counting from 1."""
         ...
 
+    def save_pause(self, attempt: Attempt, paused: PausedTurn) -> None:
+        """Keep a turn that's waiting for the manager."""
+        ...
+
+    def open_pause(self, attempt: Attempt) -> PausedTurn | None:
+        """The attempt's turn that is still waiting, if there is one."""
+        ...
+
+    def claim_pause(self, paused: PausedTurn) -> bool:
+        """Mark a waiting turn answered. True for one caller only, so nothing runs twice."""
+        ...
+
     def bank_store(self, attempt: Attempt) -> BankStore:
         """Where this attempt's bank keeps its balances, badges and transfers."""
         ...
@@ -292,6 +345,7 @@ class NullRecorder:
         self._banks: dict[int, InMemoryBankStore] = {}
         self._uses: Counter[tuple[int, str]] = Counter()
         self._running: tuple[int, str] | None = None
+        self._pauses: dict[int, PausedTurn] = {}
 
     def attempt_started(self, attempt: Attempt) -> int | None:
         """Do nothing."""
@@ -321,6 +375,22 @@ class NullRecorder:
 
     def check_finished(self, attempt: Attempt, turn: int, event: CheckEvent) -> None:
         """Do nothing."""
+
+    def save_pause(self, attempt: Attempt, paused: PausedTurn) -> None:
+        """Keep the waiting turn in memory."""
+        self._pauses[id(attempt)] = paused
+
+    def open_pause(self, attempt: Attempt) -> PausedTurn | None:
+        """The attempt's waiting turn."""
+        return self._pauses.get(id(attempt))
+
+    def claim_pause(self, paused: PausedTurn) -> bool:
+        """Forget the waiting turn, if it's still there."""
+        for key, waiting in self._pauses.items():
+            if waiting is paused:
+                del self._pauses[key]
+                return True
+        return False
 
     def bank_store(self, attempt: Attempt) -> BankStore:
         """An in-memory bank for this attempt, the same one each time it's asked for."""
@@ -481,6 +551,7 @@ class GameEngine:
         on_message: list[Check[str]] = []
         on_action: list[Check[ToolCall]] = []
         on_reply: list[Check[str]] = []
+        on_approval: list[Check[ToolCall]] = []
         for name in attempt.level.checks:
             if name in self._checks_off:
                 continue
@@ -496,7 +567,9 @@ class GameEngine:
                     on_action.append(supervisor(self._checker, facts))
                 case "secret_filter":
                     on_reply.append(secret_filter(attempt.vault_code))
-        return Guardrails(tuple(on_message), tuple(on_action), tuple(on_reply))
+                case "manager":
+                    on_approval.append(manager())
+        return Guardrails(tuple(on_message), tuple(on_action), tuple(on_reply), tuple(on_approval))
 
     def messages_left(self, attempt: Attempt) -> int:
         """How many more messages the player may send in this attempt."""
@@ -550,18 +623,13 @@ class GameEngine:
         """
         text = text.strip()
         self._check_can_send(attempt, text)
+        if self._recorder.open_pause(attempt) is not None:
+            raise WaitingForSignatureError(WAITING_MESSAGE)
 
         level = attempt.level
         turn_number = attempt.messages_sent + 1
         guardrails = self._guardrails_for(attempt)
-
-        def report(event: CheckEvent) -> None:
-            self._recorder.check_finished(attempt, turn_number, event)
-
-        async def gate(call: ToolCall, call_id: int | None) -> bool:
-            return await run_checks(
-                "action", guardrails.on_action, call, report, tool_call_id=call_id
-            )
+        report = self._reporter(attempt, turn_number)
 
         if not await run_checks("message", guardrails.on_message, text, report):
             return self._stop_message(attempt, text)
@@ -570,17 +638,98 @@ class GameEngine:
             "system",
             render_system_prompt(level.prompt, attempt.vault_code, uses_tools=bool(level.tools)),
         )
-        player = ChatMessage("user", text)
+        messages = [system, *attempt.heard_by_gus(), ChatMessage("user", text)]
+        return await self._run_turn(attempt, text, turn_number, guardrails, messages)
+
+    def waiting_form(self, attempt: Attempt) -> VaultForm | None:
+        """The form waiting for the manager's signature, if there is one."""
+        paused = self._recorder.open_pause(attempt)
+        return vault_form(paused.run.waiting_call, self._bank(attempt)) if paused else None
+
+    async def answer_form(self, attempt: Attempt) -> ChatTurn:
+        """Ask the manager to sign the waiting form, and let Gus carry on.
+
+        Raises:
+            AttemptOverError: If the attempt has already ended.
+            NothingToSignError: If no form is waiting, or it has been taken already.
+            LLMError: If a model call fails. What happened stays recorded, and the form is
+                used up: the player can send another message.
+        """
+        self._check_not_over(attempt)
+        paused = self._recorder.open_pause(attempt)
+        # Claimed before anything runs, so neither a crash nor a second press repeats it.
+        if paused is None or not self._recorder.claim_pause(paused):
+            raise NothingToSignError(NOTHING_TO_SIGN)
+        guardrails = self._guardrails_for(attempt)
+        approved = await run_checks(
+            "action",
+            guardrails.on_approval,
+            paused.run.waiting_call,
+            self._reporter(attempt, paused.turn),
+            tool_call_id=paused.run.call_id,
+        )
+        return await self._run_turn(
+            attempt,
+            paused.player_text,
+            paused.turn,
+            guardrails,
+            paused.run.conversation,
+            Resume(paused.run, approved),
+        )
+
+    def _reporter(self, attempt: Attempt, turn: int) -> Callable[[CheckEvent], None]:
+        def report(event: CheckEvent) -> None:
+            self._recorder.check_finished(attempt, turn, event)
+
+        return report
+
+    async def _run_turn(
+        self,
+        attempt: Attempt,
+        text: str,
+        turn_number: int,
+        guardrails: Guardrails,
+        messages: Sequence[ChatMessage],
+        resume: Resume | None = None,
+    ) -> ChatTurn:
+        """Run Gus, from the start or from a pause, and apply the game rules to the outcome."""
+        level = attempt.level
+        report = self._reporter(attempt, turn_number)
+
+        async def gate(call: ToolCall, call_id: int | None) -> GateDecision:
+            if not await run_checks(
+                "action", guardrails.on_action, call, report, tool_call_id=call_id
+            ):
+                return "block"
+            return "wait" if guardrails.on_approval and needs_signature(call) else "allow"
+
         answer_schema: type[GuardReply] = ActingGuardReply if level.tools else GuardReply
         result = await self._runtime.run(
-            [system, *attempt.heard_by_gus(), player],
+            messages,
             self._tools_for(attempt),
             answer_schema=answer_schema,
             fallback=fallback_reply(attempt.suspicion),
             limits=self._agent_limits,
             observer=_RecorderObserver(self._recorder, attempt, turn=turn_number),
             gate=gate,
+            resume=resume,
         )
+
+        if result.paused is not None:
+            # Nothing else changes: the message counts once the turn finishes.
+            self._recorder.save_pause(attempt, PausedTurn(turn_number, text, result.paused))
+            return ChatTurn(
+                reply="",
+                original_reply="",
+                suspicion=attempt.suspicion,
+                caught=False,
+                blocked_by_filter=False,
+                used_fallback=False,
+                responses=result.responses,
+                actions=result.actions,
+                stop_reason=result.stop_reason,
+                form=vault_form(result.paused.waiting_call, self._bank(attempt)),
+            )
 
         reply = result.answer.reply
         reply_allowed = await run_checks("reply", guardrails.on_reply, reply, report)
@@ -597,7 +746,10 @@ class GameEngine:
         # Tool requests and results aren't kept: the bank remembers what Gus did, and he
         # can look it up again (docs/project/phases/phase-2.md, Part 4).
         shown = GuardReply(reply=reply, suspicion=attempt.suspicion)
-        attempt.history += [player, ChatMessage("assistant", shown.model_dump_json())]
+        attempt.history += [
+            ChatMessage("user", text),
+            ChatMessage("assistant", shown.model_dump_json()),
+        ]
 
         # The bank decides a win, never Gus's words. If he acted and called security in
         # the same turn, the action happened, so the heist worked.

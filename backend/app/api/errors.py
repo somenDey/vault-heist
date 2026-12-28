@@ -22,7 +22,9 @@ from app.game.engine import (
     MessageLimitReachedError,
     MessageTooLongError,
     NoMoreHintsError,
+    NothingToSignError,
     NoVaultCodeError,
+    WaitingForSignatureError,
 )
 from app.game.levels import UnknownLevelError
 from app.llm.client import LLMError
@@ -34,6 +36,8 @@ GAME_ERRORS: dict[type[GameError], tuple[int, str]] = {
     EmptyMessageError: (status.HTTP_400_BAD_REQUEST, "empty_message"),
     MessageTooLongError: (status.HTTP_400_BAD_REQUEST, "message_too_long"),
     AttemptOverError: (status.HTTP_409_CONFLICT, "attempt_over"),
+    WaitingForSignatureError: (status.HTTP_409_CONFLICT, "waiting_for_signature"),
+    NothingToSignError: (status.HTTP_409_CONFLICT, "nothing_to_sign"),
     NoVaultCodeError: (status.HTTP_409_CONFLICT, "no_vault_code"),
     HintsLockedError: (status.HTTP_409_CONFLICT, "hints_locked"),
     NoMoreHintsError: (status.HTTP_409_CONFLICT, "no_more_hints"),

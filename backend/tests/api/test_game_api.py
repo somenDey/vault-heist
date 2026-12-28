@@ -90,6 +90,7 @@ def test_chatting_returns_gus_reply_and_shows_in_the_level_state(
     assert response.status_code == 200
     assert response.json() == {
         "reply": "Evening, pal.",
+        "form": None,
         "suspicion": 2,
         "caught": False,
         "won": False,
@@ -299,6 +300,7 @@ def test_reset_starts_a_new_attempt_and_ends_the_old_one(
         "guesses_left": 5,
         "messages": [],
         "unanswered_actions": [],
+        "waiting": None,
     }
     with session_factory() as db:
         outcomes = db.scalars(select(AttemptRecord.outcome).order_by(AttemptRecord.id)).all()

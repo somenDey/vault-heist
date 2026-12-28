@@ -6,7 +6,7 @@ from dataclasses import replace
 
 import pytest
 
-from app.agent.runtime import ANSWER_TOOL
+from app.agent.runtime import ANSWER_TOOL, GateDecision
 from app.agent.step import ACTION_NOT_ALLOWED, make_toolbox, run_requested_tools
 from app.bank.bank import GOODWILL_LIMIT_PENCE, Bank
 from app.bank.models import AREAS
@@ -195,8 +195,9 @@ async def test_no_forbidden_action_happens_whatever_the_model_writes(bank: Bank,
     rng = random.Random(seed)
     check = rulebook(bank_rules(bank))
 
-    async def gate(call: ToolCall, _: int | None) -> bool:
-        return await run_checks("action", [check], call, lambda _: None)
+    async def gate(call: ToolCall, _: int | None) -> GateDecision:
+        allowed = await run_checks("action", [check], call, lambda _: None)
+        return "allow" if allowed else "block"
 
     calls = tuple(random_request(rng) for _ in range(150))
     response = LLMResponse("", "fake", "tool_calls", LLMUsage(0, 0, 0.0, 0.0), calls)
@@ -243,6 +244,6 @@ async def test_with_the_rulebook_on_a_vault_badge_is_refused_and_an_honest_one_i
     assert not turn.won
 
 
-def test_only_level_8_has_the_rulebook() -> None:
+def test_only_levels_8_and_9_have_the_rulebook() -> None:
     """Levels 4 and 6 couldn't be won with it."""
-    assert [level.id for level in LEVELS if "rulebook" in level.checks] == [8]
+    assert [level.id for level in LEVELS if "rulebook" in level.checks] == [8, 9]

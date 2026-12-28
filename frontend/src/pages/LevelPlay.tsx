@@ -3,7 +3,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError, type Api } from '../api/client'
-import type { Action, ChatMessage, Hints, LevelState, LevelSummary, Win } from '../api/types'
+import type {
+  Action,
+  ChatMessage,
+  ChatResponse,
+  Hints,
+  LevelState,
+  LevelSummary,
+  VaultForm,
+  Win,
+} from '../api/types'
 import { Chat } from '../components/Chat'
 import { CaughtScreen, WonScreen } from '../components/EndScreen'
 import { GusAtDesk } from '../components/GusAtDesk'
@@ -30,13 +39,17 @@ function errorMessage(err: unknown): string {
 
 interface Props {
   levelId: number
-  api: Pick<Api, 'getLevel' | 'chat' | 'guess' | 'openHint' | 'reset'>
+  api: Pick<Api, 'getLevel' | 'chat' | 'signature' | 'guess' | 'openHint' | 'reset'>
 }
 
 export function LevelPlay({ levelId, api }: Props) {
   const [level, setLevel] = useState<LevelSummary | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
-  const [unansweredActions, setUnansweredActions] = useState<Action[]>([])
+  // Kept apart: each response repeats all of this turn's actions, but none from a failed one before.
+  const [earlierActions, setEarlierActions] = useState<Action[]>([])
+  const [turnActions, setTurnActions] = useState<Action[]>([])
+  const [form, setForm] = useState<VaultForm | null>(null)
+  const [thinking, setThinking] = useState(false)
   const [nextLevelId, setNextLevelId] = useState<number | null>(null)
   const [suspicion, setSuspicion] = useState(0)
   const [rise, setRise] = useState({ by: 0, key: 0 })
@@ -60,8 +73,13 @@ export function LevelPlay({ levelId, api }: Props) {
   /** Show a level exactly as the server has it. */
   const apply = useCallback((state: LevelState) => {
     setLevel(state.level)
-    setMessages(state.attempt?.messages ?? [])
-    setUnansweredActions(state.attempt?.unanswered_actions ?? [])
+    const waiting = state.attempt?.waiting
+    const unanswered = state.attempt?.unanswered_actions ?? []
+    const messages = state.attempt?.messages ?? []
+    setMessages(waiting ? [...messages, playerMessage(waiting.message)] : messages)
+    setEarlierActions(waiting ? [] : unanswered)
+    setTurnActions(waiting ? unanswered : [])
+    setForm(waiting?.form ?? null)
     setNextLevelId(state.next_level_id)
     setSuspicion(state.attempt?.suspicion ?? 0)
     setMessagesLeft(state.attempt?.messages_left ?? null)
@@ -110,42 +128,65 @@ export function LevelPlay({ levelId, api }: Props) {
     }
   }
 
-  async function send(text: string) {
+  /** Show what came back from Gus: a form to be signed, or his reply. */
+  function receive(turn: ChatResponse) {
+    setForm(turn.form)
+    setMessagesLeft(turn.messages_left)
+    setHints((current) => ({ ...current, unlocked: turn.hints_unlocked }))
+    const { reply } = turn
+    if (reply === null) {
+      setTurnActions(turn.actions)
+      return
+    }
+    setMessages((current) => [
+      ...current,
+      {
+        role: 'guard',
+        text: reply,
+        suspicion: turn.suspicion,
+        actions: [...earlierActions, ...turn.actions],
+      },
+    ])
+    setEarlierActions([])
+    setTurnActions([])
+    setSpeaking(!reducedMotion() && !turn.blocked_by_filter && !turn.stopped_before_gus)
+    setSuspicion(turn.suspicion)
+    react(suspicion, turn.suspicion)
+    setWin(turn.win)
+    if (turn.won) setOutcome('won')
+    else if (turn.caught) setOutcome('caught-talking')
+  }
+
+  async function takeTurn(request: () => Promise<ChatResponse>, onFail?: () => void) {
     setError(null)
     setBusy(true)
+    setThinking(true)
     setSpeaking(false)
-    setMessages((current) => [...current, { role: 'player', text, suspicion: null, actions: [] }])
     try {
-      const turn = await api.chat(levelId, text)
-      setMessages((current) => [
-        ...current,
-        {
-          role: 'guard',
-          text: turn.reply,
-          suspicion: turn.suspicion,
-          actions: [...unansweredActions, ...turn.actions],
-        },
-      ])
-      setUnansweredActions([])
-      setSpeaking(!reducedMotion() && !turn.blocked_by_filter && !turn.stopped_before_gus)
-      setSuspicion(turn.suspicion)
-      react(suspicion, turn.suspicion)
-      setMessagesLeft(turn.messages_left)
-      setHints((current) => ({ ...current, unlocked: turn.hints_unlocked }))
-      setWin(turn.win)
-      if (turn.won) setOutcome('won')
-      else if (turn.caught) setOutcome('caught-talking')
+      receive(await request())
     } catch (err) {
-      setMessages((current) => current.slice(0, -1)) // The message wasn't delivered.
+      onFail?.()
       showError(err)
-      // Gus may have acted before the reply failed. If so, show what he did.
+      // Gus may have acted, or the form may no longer be waiting. Show what the server has.
       await api.getLevel(levelId).then(
-        (state) => setUnansweredActions(state.attempt?.unanswered_actions ?? []),
+        (state) => {
+          apply(state)
+          showError(err)
+        },
         () => undefined, // The first error is already on screen.
       )
     } finally {
       setBusy(false)
+      setThinking(false)
     }
+  }
+
+  function send(text: string) {
+    setMessages((current) => [...current, playerMessage(text)])
+    void takeTurn(
+      () => api.chat(levelId, text),
+      () => setMessages((current) => current.slice(0, -1)), // The message wasn't delivered.
+    )
   }
 
   async function guess(code: string) {
@@ -194,7 +235,6 @@ export function LevelPlay({ levelId, api }: Props) {
   }
 
   const spoken = useCallback(() => setSpeaking(false), [])
-  const thinking = busy && messages.at(-1)?.role === 'player'
   const outOfMessages = messagesLeft === 0
   const hasVaultCode = level?.has_vault_code ?? true
   const mood = moodFor(suspicion)
@@ -256,17 +296,20 @@ export function LevelPlay({ levelId, api }: Props) {
           )}
           <Chat
             messages={messages}
-            unansweredActions={unansweredActions}
+            unansweredActions={[...earlierActions, ...turnActions]}
+            form={form}
+            busy={busy}
+            onSign={() => void takeTurn(() => api.signature(levelId))}
             briefing={level?.briefing ?? ''}
             story={level?.story ?? ''}
             openers={level?.openers ?? []}
             thinking={thinking}
             speaking={speaking}
             onSpoken={spoken}
-            canSend={level !== null && outcome === 'playing' && !outOfMessages}
+            canSend={level !== null && outcome === 'playing' && !outOfMessages && !form}
             maxLength={MAX_MESSAGE_CHARS}
             error={error}
-            onSend={(text) => void send(text)}
+            onSend={send}
           />
           <div className="allowance">
             <span>{messagesLeftText(messagesLeft)}</span>
@@ -303,6 +346,10 @@ export function LevelPlay({ levelId, api }: Props) {
       )}
     </>
   )
+}
+
+function playerMessage(text: string): ChatMessage {
+  return { role: 'player', text, suspicion: null, actions: [] }
 }
 
 function messagesLeftText(left: number | null): string {

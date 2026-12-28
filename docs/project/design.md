@@ -86,6 +86,7 @@ Two typefaces, both self-hosted through Fontsource, so the game asks no other we
 | Suggested lines | Up to three buttons above the message box. They go once the conversation starts | `Chat.tsx` |
 | "Your job tonight" | What the bank changed, in bold, then the goal. A note at the top of the chat. It folds up after the first message and can be opened again | `Chat.tsx` |
 | Gus's log | What Gus did, above the reply it belongs to, with a stamp per line. Refused is red and tilted | `ActionLog.tsx` |
+| Vault badge form | On Level 9, what Gus wrote, the bank's records and one button, "Ask Margaret to sign". The message box is off while it waits | `VaultForm.tsx` |
 | Vault code box | Sits on Gus's desk. From Level 4 on it says "No code tonight" | `VaultCodeInput.tsx` |
 | Win screen | The vault swings open, coins fly out, then the score, the trick card and "The bank noticed" | `EndScreen.tsx` |
 | Caught screen | Bars drop in front of Gus, with his report of which lines gave the player away | `EndScreen.tsx` |

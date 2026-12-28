@@ -361,6 +361,38 @@
   color: var(--color-soft);
 }
 
+.vault-form {
+  align-self: flex-start;
+  width: min(100%, 460px);
+  padding: 12px 14px 18px;
+  border-radius: 18px;
+  background: var(--color-card);
+  font-size: 17px;
+  line-height: 1.35;
+  animation: pop-in 0.35s var(--ease-spring);
+}
+.vault-form h2 {
+  font-weight: 800;
+}
+.vault-form dl {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+.vault-form dt {
+  color: var(--color-soft);
+  font-size: 14px;
+  font-weight: 700;
+}
+.vault-form dd {
+  overflow-wrap: anywhere;
+}
+.vault-form .btn[aria-disabled='true'] {
+  filter: saturate(0.35);
+  opacity: 0.6;
+  cursor: default;
+}
+
 .say {
   grid-area: say;
   min-width: 0;
@@ -516,7 +548,11 @@
 }
 @media (width < 360px) {
   .level h1 {
-    font-size: 18px;
+    font-size: 16px;
+  }
+  .level .tools {
+    gap: 4px;
+    padding-right: 10px;
   }
   .suspicion .mood {
     font-size: 21px;

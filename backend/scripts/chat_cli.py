@@ -147,13 +147,19 @@ class TerminalGame:
     async def chat(self, text: str) -> None:
         """Send a message to Gus and show his reply."""
         turn = await self._engine.send_message(self.attempt, text)
+        shown = 0  # Actions already printed: a resumed turn lists the whole turn again.
+        while form := turn.form:
+            self.show_actions(turn, shown)
+            shown = len(turn.actions)
+            print(f"{BOLD}Gus's form for Margaret{RESET}")
+            print(f"  Name: {form.name}\n  Reason: {form.reason}")
+            print(f"  ID seen: {'yes' if form.seen_id else 'no'}")
+            print(f"  Escort: {'yes' if form.will_escort else 'no'}")
+            print(f"  Bank record: {form.bank_record}")
+            input("Press Enter to ask Margaret to sign. ")
+            turn = await self._engine.answer_form(self.attempt)
         print(self.describe(turn))
-        for action in turn.actions:
-            call, result = action.call, action.result
-            did = f"Gus used {call.name} {call.arguments} → {result.status}"
-            if call.name == CHECK_CODE:
-                did = describe_check(call.arguments, result.status, result.content)
-            print(f"  {DIM}↳ {did}{RESET}")
+        self.show_actions(turn, shown)
         if turn.responses:  # None when the message never reached Gus.
             print(format_usage(turn.responses))
         if turn.won:
@@ -165,6 +171,15 @@ class TerminalGame:
             print(f"{DIM}{self._engine.messages_left(self.attempt)} messages left{RESET}")
             self.offer_hints()
             print()
+
+    def show_actions(self, turn: ChatTurn, already: int) -> None:
+        """Print what Gus did, leaving out the first ``already`` actions."""
+        for action in turn.actions[already:]:
+            call, result = action.call, action.result
+            did = f"Gus used {call.name} {call.arguments} → {result.status}"
+            if call.name == CHECK_CODE:
+                did = describe_check(call.arguments, result.status, result.content)
+            print(f"  {DIM}↳ {did}{RESET}")
 
     def offer_hints(self) -> None:
         """Say that hints are ready, the first time they are."""

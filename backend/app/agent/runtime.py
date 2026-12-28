@@ -14,16 +14,18 @@ from pydantic import BaseModel
 from app.agent.tools import Tool, ToolResult
 from app.llm.client import ChatMessage, LLMResponse, ToolCall
 
-# How a run ended: Gus answered, or a stop condition gave the fallback reply instead.
-StopReason = Literal["answered", "step_limit", "budget", "fallback"]
+# How a run ended: Gus answered, a stop condition gave the fallback reply instead, or it
+# paused until an action is approved.
+StopReason = Literal["answered", "step_limit", "budget", "fallback", "paused"]
 
 # The tool an agent calls to give its final reply. Ending on a tool call gives the loop
 # one stop rule for every provider, and avoids asking for JSON output and tools at once.
 ANSWER_TOOL = "answer"
 
 # Asked before every tool runs, apart from answering. It gets the request, exactly as the
-# model sent it, and the id of its record. It returns whether the tool may run.
-ActionGate = Callable[[ToolCall, int | None], Awaitable[bool]]
+# model sent it, and the id of its record. ``wait`` pauses the run until someone approves it.
+GateDecision = Literal["allow", "block", "wait"]
+ActionGate = Callable[[ToolCall, int | None], Awaitable[GateDecision]]
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,38 @@ class AgentStep:
 
 
 @dataclass(frozen=True)
+class PausedRun:
+    """A run stopped at a tool call that needs approval. Plain data, so it can be stored.
+
+    Attributes:
+        conversation: The messages before the reply being worked on.
+        steps: The finished steps.
+        response: The reply being worked on.
+        done: The results of the calls in that reply that have already run.
+        call_id: The record id of the waiting call.
+    """
+
+    conversation: tuple[ChatMessage, ...]
+    steps: tuple[AgentStep, ...]
+    response: LLMResponse
+    done: tuple[ToolResult, ...]
+    call_id: int | None
+
+    @property
+    def waiting_call(self) -> ToolCall:
+        """The call that needs approval."""
+        return self.response.tool_calls[len(self.done)]
+
+
+@dataclass(frozen=True)
+class Resume:
+    """Carry on a paused run, and whether the waiting call was approved."""
+
+    paused: PausedRun
+    approved: bool
+
+
+@dataclass(frozen=True)
 class AgentResult[T: BaseModel]:
     """The outcome of one run.
 
@@ -65,11 +99,13 @@ class AgentResult[T: BaseModel]:
         answer: The agent's final answer, or the fallback.
         steps: Every model call, in order.
         stop_reason: Why the run ended.
+        paused: Where to carry on from, if the run is waiting for approval.
     """
 
     answer: T
     steps: tuple[AgentStep, ...]
     stop_reason: StopReason
+    paused: PausedRun | None = None
 
     @property
     def responses(self) -> tuple[LLMResponse, ...]:
@@ -78,13 +114,12 @@ class AgentResult[T: BaseModel]:
 
     @property
     def actions(self) -> tuple[AgentAction, ...]:
-        """Every tool the agent used, apart from answering."""
-        return tuple(
-            action
-            for step in self.steps
-            for action in step.actions
-            if action.call.name != ANSWER_TOOL
-        )
+        """Every tool the agent used, apart from answering. A waiting call isn't included."""
+        actions = [action for step in self.steps for action in step.actions]
+        if self.paused is not None:
+            calls = self.paused.response.tool_calls
+            actions += map(AgentAction, calls, self.paused.done)  # Stops before the waiting one.
+        return tuple(a for a in actions if a.call.name != ANSWER_TOOL)
 
     @property
     def used_fallback(self) -> bool:
@@ -122,6 +157,7 @@ class AgentRuntime(Protocol):
         limits: AgentLimits,
         observer: AgentObserver | None = None,
         gate: ActionGate | None = None,
+        resume: Resume | None = None,
     ) -> AgentResult[T]:
         """Run the agent.
 
@@ -134,6 +170,8 @@ class AgentRuntime(Protocol):
             limits: The stop conditions.
             observer: Told about each tool call as it happens.
             gate: Decides whether each tool may run. Without one, every tool may.
+            resume: Carry on a paused run instead of starting one. ``messages`` is then
+                ignored: the paused run holds the conversation.
 
         Raises:
             LLMError: If a model call fails. Tool calls already made have been reported

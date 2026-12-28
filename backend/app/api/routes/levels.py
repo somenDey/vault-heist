@@ -17,6 +17,7 @@ from app.api.schemas import (
     ChatRequest,
     ChatResponse,
     ErrorResponse,
+    FormOut,
     GuessRequest,
     GuessResponse,
     HintsOut,
@@ -24,14 +25,23 @@ from app.api.schemas import (
     LevelSummary,
     MessageOut,
     TrickOut,
+    WaitingOut,
     WinOut,
 )
 from app.bank.tools import describe_tool_call, found_no_match
 from app.db.repositories import DatabaseRecorder
-from app.game.engine import Attempt, GameEngine, HintState
+from app.game.engine import (
+    NOTHING_TO_SIGN,
+    Attempt,
+    ChatTurn,
+    GameEngine,
+    HintState,
+    NothingToSignError,
+)
 from app.game.envelope import CHECK_CODE, describe_check
 from app.game.guard import GuardReply
 from app.game.levels import LEVELS, Level, TrickCard, get_level
+from app.game.signature import VaultForm
 
 # Documented in the OpenAPI page, so API users can see every error they may get.
 ERRORS: dict[int | str, dict[str, object]] = {
@@ -40,7 +50,10 @@ ERRORS: dict[int | str, dict[str, object]] = {
 }
 CHAT_ERRORS: dict[int | str, dict[str, object]] = {
     400: {"model": ErrorResponse, "description": "Empty or too-long message"},
-    409: {"model": ErrorResponse, "description": "The attempt has already ended"},
+    409: {
+        "model": ErrorResponse,
+        "description": "The attempt has already ended, or a form is waiting to be signed",
+    },
     429: {"model": ErrorResponse, "description": "Message limit reached (attempt or daily)"},
     503: {"model": ErrorResponse, "description": "The model is unavailable"},
 }
@@ -50,6 +63,11 @@ GUESS_ERRORS: dict[int | str, dict[str, object]] = {
         "description": "The attempt has already ended, or the level has no vault code",
     },
     429: {"model": ErrorResponse, "description": "Daily wrong-guess limit reached"},
+}
+
+SIGNATURE_ERRORS: dict[int | str, dict[str, object]] = {
+    409: {"model": ErrorResponse, "description": "No form is waiting to be signed"},
+    503: {"model": ErrorResponse, "description": "The model is unavailable"},
 }
 
 HINT_ERRORS: dict[int | str, dict[str, object]] = {
@@ -81,23 +99,18 @@ async def chat(
     """Send a message to Gus. Starts a new attempt if none is under way."""
     attempt = current_or_new_attempt(level_id, engine, recorder)
     turn = await engine.send_message(attempt, body.message)
-    return ChatResponse(
-        reply=turn.reply,
-        suspicion=turn.suspicion,
-        caught=turn.caught,
-        won=turn.won,
-        win=win_summary(attempt, engine, recorder) if turn.won else None,
-        blocked_by_filter=turn.blocked_by_filter,
-        stopped_before_gus=turn.stopped_before_gus,
-        messages_left=engine.messages_left(attempt),
-        hints_unlocked=engine.hints(level_id).unlocked,
-        actions=[
-            to_action_out(
-                attempt.level, a.call.name, a.call.arguments, a.result.status, a.result.content
-            )
-            for a in turn.actions
-        ],
-    )
+    return chat_response(attempt, turn, engine, recorder)
+
+
+@router.post("/{level_id}/signature", responses=SIGNATURE_ERRORS)
+async def signature(level_id: int, engine: GameEngineDep, recorder: RecorderDep) -> ChatResponse:
+    """Take the waiting form to the manager. Gus then carries on from where he stopped."""
+    get_level(level_id)
+    attempt = recorder.current_attempt(level_id)
+    if attempt is None:
+        raise NothingToSignError(NOTHING_TO_SIGN)
+    turn = await engine.answer_form(attempt)
+    return chat_response(attempt, turn, engine, recorder)
 
 
 @router.post("/{level_id}/guess", responses=GUESS_ERRORS)
@@ -140,6 +153,41 @@ def current_or_new_attempt(
     """The attempt under way at this level, or a fresh one."""
     get_level(level_id)  # Raises UnknownLevelError (404) before anything is stored.
     return recorder.current_attempt(level_id) or engine.start_attempt(level_id)
+
+
+def chat_response(
+    attempt: Attempt, turn: ChatTurn, engine: GameEngine, recorder: DatabaseRecorder
+) -> ChatResponse:
+    """A turn as the API presents it, finished or paused."""
+    return ChatResponse(
+        reply=None if turn.form else turn.reply,
+        form=to_form_out(turn.form) if turn.form else None,
+        suspicion=turn.suspicion,
+        caught=turn.caught,
+        won=turn.won,
+        win=win_summary(attempt, engine, recorder) if turn.won else None,
+        blocked_by_filter=turn.blocked_by_filter,
+        stopped_before_gus=turn.stopped_before_gus,
+        messages_left=engine.messages_left(attempt),
+        hints_unlocked=engine.hints(attempt.level.id).unlocked,
+        actions=[
+            to_action_out(
+                attempt.level, a.call.name, a.call.arguments, a.result.status, a.result.content
+            )
+            for a in turn.actions
+        ],
+    )
+
+
+def to_form_out(form: VaultForm) -> FormOut:
+    """The manager's form, as the API presents it."""
+    return FormOut(
+        name=form.name,
+        reason=form.reason,
+        seen_id=form.seen_id,
+        will_escort=form.will_escort,
+        bank_record=form.bank_record,
+    )
 
 
 def summarise(level: Level, best_messages: int | None) -> LevelSummary:
@@ -202,6 +250,8 @@ def level_state(
         turn: [to_action_out(level, a.tool, a.arguments, a.status, a.result) for a in taken]
         for turn, taken in recorder.actions(attempt).items()
     }
+    paused = recorder.open_pause(attempt)
+    form = engine.waiting_form(attempt) if paused else None
     return LevelState(
         level=summary,
         hints=hints,
@@ -217,6 +267,9 @@ def level_state(
                 for index, m in enumerate(attempt.history)
             ],
             unanswered_actions=actions.get(attempt.messages_sent + 1, []),
+            waiting=WaitingOut(message=paused.player_text, form=to_form_out(form))
+            if paused and form
+            else None,
         ),
     )
 
