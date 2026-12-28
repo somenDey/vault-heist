@@ -6,7 +6,8 @@
 
 - **Version:** `v0.3.0` (Phase 3 complete, released 2026-12-28).
 - **Last phase finished:** Phase 3, "Defence in Depth" ([record](phases/phase-3.md)): the design, one place for every check, the story and hints, the doorman (Level 6), the rulebook, the sealed envelope (Level 7), a stronger check on replies as an experiment, the supervisor (Level 8), the manager's signature (Level 9), the staff handbook, and the poisoned note (Level 10).
-- **Next step:** Phase 4, "The Red Team Lab" ([draft plan](phases/phase-4.md)). It starts with Part 0, which confirms or changes the plan. It gets a new chat.
+- **Now:** Phase 4, "The Red Team Lab" ([plan](phases/phase-4.md)). Part 0, the design, is written.
+- **Next step:** Phase 4, Part 1: the attack library and the runner.
 
 ## What exists today
 
@@ -78,6 +79,16 @@ What was decided and where the full reason is. Add a line whenever something imp
 | Search the handbook with Model2Vec, compare every section, no vector database | [ADR 0013](decisions/0013-handbook-search.md) |
 | On Level 10, Gus summarises a note himself, and a turn passes before he acts. A second model could read it for him, but would believe the same false facts and cost an extra call | [architecture](architecture.md#the-note-on-the-desk-phase-3) |
 | Gus stays on Haiku 4.5; the new checkers use Haiku 5.5 | [ADR 0011](decisions/0011-defence-layers.md), [trial](playtest-notes.md#a-newer-model-for-gus-phase-3-part-0) |
+
+### Phase 4: the red team lab
+
+| Decision | Where |
+|---|---|
+| Our own small runner in `backend/evals/`. Every case says whether it should win, hold or be served | [ADR 0014](decisions/0014-evals-and-attackers.md) |
+| No API key in GitHub: paid runs happen on a laptop, and CI checks the saved results | [ADR 0014](decisions/0014-evals-and-attackers.md) |
+| One robot thief that can run on different models. First Claude Haiku 5.5 and a free Ollama model. Gus stays on Claude | [Phase 4, Part 4](phases/phase-4.md#part-4-the-thief) |
+| Watching a chosen thief inside the game is planned for Phase 5. Any AI against any AI is for later | [Phase 5 draft](phases/phase-5.md) |
+| Whoever runs the game uses their own key, with a strict spending limit they can change | [Phase 5 draft](phases/phase-5.md) |
 
 ## Changes from the plans
 
@@ -176,6 +187,7 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
+| 2026-12-28 | 4.0 design | The Phase 4 draft checked against the finished game and rewritten: 8 building parts, ADR 0014, two thieves on different models. The Phase 5 and 7 drafts updated. No code and no API spend. |
 | 2026-12-28 | 3.10 release | Phase 3 marked as done. Every page checked against the game, screenshots of Levels 6, 9 and 10 added, no known faults in the packages. Followed getting started in a fresh copy with demo Gus. Prepared `v0.3.0`. |
 | 2026-12-28 | 3.9 by hand | Played Levels 8 to 10 in the browser from a list, and won all three. Owen felt fair, so no level changed. |
 | 2026-12-28 | 3.9 attacks | Switched off one defence at a time on Levels 6, 8, 9 and 10. Four of seven were the only thing stopping the trick; the other three overlap. Tried make-believe, slow stories and honest customers. Levels 1 to 5 match `v0.2.0` exactly. 43 games, $0.38. No code changed. |

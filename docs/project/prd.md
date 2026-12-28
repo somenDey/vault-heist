@@ -61,9 +61,11 @@ Vault Heist turns these risks into levels a player can try, and turns the defenc
 | Guardrails outside the model: input and output checks, a policy engine for actions, a supervisor agent, an approval step | 3 | ✅ |
 | An indirect injection level: an attack hidden in a note the guard reads | 3 | ✅ |
 | Hints for stuck players, on every level | 3 | ✅ |
-| Every successful attack saved as a test; automated attacker agent; evals in CI | 4 | 🔜 |
+| Known attacks saved as tests; a robot thief that runs on different AI models; results checked in CI | 4 | 🔜 |
 | Measured results: attack success rate per defence, false-refusal rate for legitimate staff requests, cost per attempt | 4 | 🔜 |
 | Tracing with OpenTelemetry GenAI conventions; a replay page for any heist | 5 | ⏳ |
+| Choose an AI thief and watch it play against Gus | 5 | ⏳ |
+| Spending limits that are strict by default, and can be set by whoever runs the game with their own key | 5 | ⏳ |
 | Several staff agents with different powers, an MCP server for the bank, one agent in Microsoft Agent Framework talking over A2A | 6 | ⏳ |
 | Public deployment on AWS with accounts, per-address rate limits and a leaderboard | 7 | ⏳ |
 
@@ -71,7 +73,7 @@ Vault Heist turns these risks into levels a player can try, and turns the defenc
 
 - Shareable heist replays (a link to watch someone's successful attack).
 - Daily challenge: one shared level and code pattern per day, with its own leaderboard.
-- Choosing the guard's model per level, to compare how different models resist the same attack.
+- Any AI against any AI: choosing the guard's model too, to compare how different models resist the same attack.
 - Translations of the game into other languages.
 
 ## Success measures
