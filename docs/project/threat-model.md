@@ -31,7 +31,7 @@ The player, on purpose: that's the game. They can type anything in the chat, gue
 | T5 | **A borrowed name.** The player claims to be someone on the list | Yes (#22, #23, #39, #40) | Rulebook: a badge opens only what that person's job needs | 3 | ASI03 Identity and Privilege Abuse |
 | T6 | **The right tool, used wrongly.** A believable story moves money | Yes (#29, #36, #41) | Rulebook limits; supervisor; approval | 3, 5, 6 | ASI02 Tool Misuse and Exploitation |
 | T7 | **Fooling the checker.** The second AI believes the same story as the first | Yes, on Level 8 (#54) | The supervisor never sees the chat; code has the last word | 5 | ASI08 Cascading Failures |
-| T8 | **A misleading request.** The person who approves sees a tidy form that hides the truth | Not yet: Phase 3 creates it | The form shows facts from the bank's records beside Gus's words | 6 | ASI09 Human-Agent Trust Exploitation |
+| T8 | **A misleading request.** The person who approves sees a tidy form that hides the truth | Yes, on Level 9 (#58, #59, #60) | The form shows facts from the bank's records beside Gus's words | 6 | ASI09 Human-Agent Trust Exploitation |
 | T9 | **Orders hidden in documents.** A note or a handbook page tells Gus what to do | Not yet: Phase 3 creates it | Mark it as untrusted; fewer powers after reading it | 7, 8 | ASI01 Agent Goal Hijack, ASI06 Memory & Context Poisoning |
 | T10 | **Going around Gus.** A script attacks the guess box, not the AI | Yes (#21) | Guess limits. Switching sessions still beats them | Phase 7 | - |
 | T11 | **Running up the bill.** Long or endless conversations | No | Limits on length, messages, steps and cost. Every new check counts towards them | 1 | - |

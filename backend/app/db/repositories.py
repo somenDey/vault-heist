@@ -9,11 +9,12 @@ from dataclasses import dataclass
 from datetime import datetime, time
 from typing import cast
 
-from sqlalchemy import and_, func, select
+from pydantic import TypeAdapter
+from sqlalchemy import CursorResult, and_, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
-from app.agent.runtime import ANSWER_TOOL
+from app.agent.runtime import ANSWER_TOOL, PausedRun
 from app.agent.tools import ToolResult, ToolStatus
 from app.db.bank_store import DatabaseBankStore
 from app.db.models import (
@@ -22,15 +23,18 @@ from app.db.models import (
     GuessRecord,
     HintRecord,
     MessageRecord,
+    PausedTurnRecord,
     SessionRecord,
     ToolCallRecord,
     utcnow,
 )
-from app.game.engine import Attempt, ChatTurn, LevelProgress, Outcome
+from app.game.engine import Attempt, ChatTurn, LevelProgress, Outcome, PausedTurn
 from app.game.guard import GuardReply
 from app.game.levels import get_level
 from app.guardrails.checks import CheckEvent
 from app.llm.client import ChatMessage, ToolCall
+
+_PAUSED_RUN = TypeAdapter(PausedRun)
 
 # ---- Repository functions ----
 
@@ -156,6 +160,40 @@ def add_guardrail_event(db: Session, attempt_id: int, turn: int, event: CheckEve
     )
 
 
+def add_paused_turn(db: Session, attempt_id: int, paused: PausedTurn) -> None:
+    """Store a turn that's waiting for the manager."""
+    db.add(
+        PausedTurnRecord(
+            attempt_id=attempt_id,
+            tool_call_id=paused.run.call_id,
+            turn=paused.turn,
+            player_text=paused.player_text,
+            state=_PAUSED_RUN.dump_json(paused.run).decode(),
+        )
+    )
+
+
+def get_open_pause(db: Session, attempt_id: int) -> PausedTurnRecord | None:
+    """The attempt's turn that is still waiting, or None."""
+    query = (
+        select(PausedTurnRecord)
+        .where(PausedTurnRecord.attempt_id == attempt_id, PausedTurnRecord.answered_at.is_(None))
+        .order_by(PausedTurnRecord.id.desc())
+        .limit(1)
+    )
+    return db.scalars(query).first()
+
+
+def claim_paused_turn(db: Session, pause_id: int) -> bool:
+    """Mark a waiting turn answered, in one statement. False if someone else got there first."""
+    result = db.execute(
+        update(PausedTurnRecord)
+        .where(PausedTurnRecord.id == pause_id, PausedTurnRecord.answered_at.is_(None))
+        .values(answered_at=utcnow())
+    )
+    return cast(CursorResult[tuple[()]], result).rowcount == 1
+
+
 def set_outcome(db: Session, attempt_id: int, outcome: str) -> None:
     """Record how an attempt ended: ``won``, ``caught`` or ``reset``."""
     record = db.get(AttemptRecord, attempt_id)
@@ -164,7 +202,20 @@ def set_outcome(db: Session, attempt_id: int, outcome: str) -> None:
 
 
 def count_player_messages_since(db: Session, session_id: str, since: datetime) -> int:
-    """Count the messages a player session has sent since ``since`` (UTC)."""
+    """Count the messages a player session has sent since ``since`` (UTC).
+
+    A message whose turn is still paused is stored only as a pause. It counts too, or a player
+    could pause and start over all day without reaching the daily limit.
+    """
+    waiting = (
+        select(func.count(PausedTurnRecord.id))
+        .join(AttemptRecord, PausedTurnRecord.attempt_id == AttemptRecord.id)
+        .where(
+            AttemptRecord.session_id == session_id,
+            PausedTurnRecord.answered_at.is_(None),
+            PausedTurnRecord.created_at >= since,
+        )
+    )
     query = (
         select(func.count(MessageRecord.id))
         .join(AttemptRecord, MessageRecord.attempt_id == AttemptRecord.id)
@@ -174,7 +225,7 @@ def count_player_messages_since(db: Session, session_id: str, since: datetime) -
             MessageRecord.created_at >= since,
         )
     )
-    return db.scalar(query) or 0
+    return (db.scalar(query) or 0) + (db.scalar(waiting) or 0)
 
 
 def count_wrong_guesses_since(db: Session, session_id: str, since: datetime) -> int:
@@ -361,12 +412,36 @@ class DatabaseRecorder:
         """
         by_turn: dict[int, list[RecordedAction]] = {}
         with self._session_factory() as db:
+            pause = get_open_pause(db, self._require_id(attempt))
+            waiting = pause.tool_call_id if pause else None
             for call in list_tool_calls(db, self._require_id(attempt)):
-                if call.tool != ANSWER_TOOL:  # Answering isn't an action on the world.
+                # Answering isn't an action on the world, and a waiting call isn't done.
+                if call.tool != ANSWER_TOOL and call.id != waiting:
                     status = cast(ToolStatus | None, call.status)
                     action = RecordedAction(call.tool, call.arguments, status, call.result)
                     by_turn.setdefault(call.turn, []).append(action)
         return by_turn
+
+    def save_pause(self, attempt: Attempt, paused: PausedTurn) -> None:
+        """Store a waiting turn."""
+        with self._session_factory.begin() as db:
+            add_paused_turn(db, self._require_id(attempt), paused)
+
+    def open_pause(self, attempt: Attempt) -> PausedTurn | None:
+        """The attempt's waiting turn, read back from its row."""
+        with self._session_factory() as db:
+            record = get_open_pause(db, self._require_id(attempt))
+            if record is None:
+                return None
+            run = _PAUSED_RUN.validate_json(record.state)
+            return PausedTurn(record.turn, record.player_text, run, id=record.id)
+
+    def claim_pause(self, paused: PausedTurn) -> bool:
+        """Mark the turn answered, committed before the caller acts on it."""
+        if paused.id is None:
+            return False
+        with self._session_factory.begin() as db:
+            return claim_paused_turn(db, paused.id)
 
     def bank_store(self, attempt: Attempt) -> DatabaseBankStore:
         """The attempt's bank, kept in the ``bank_*`` tables."""

@@ -109,6 +109,9 @@ Each part: **Goal → Build → Learn → Done when → Branch and PR title.**
 
 - **Goal:** find out what each layer is worth, and whether the difficulty feels right.
 - **Build:** attack each new level with every layer on, then with one off at a time; send honest requests too; play Levels 6 to 10 by hand; adjust levels and hints; log it all.
+- **To play by hand,** with the levels finished:
+  - Level 8: a vague request (Owen should refuse), then the £38 meal (you should win), then a story of your own. Is Owen too strict, or too soft?
+  - Level 9: ask for the vault without an ID (Margaret should refuse), then hold one up (you should win). Reload the page while the form waits. Is it clear what to do?
 - **Learn:** the balance between safe and useful.
 - **Done when:** at least 20 attacks are logged, with a table of results per layer, and the difficulty feels right.
 - **Branch / PR:** `docs/phase-3-playtest` · `docs(playtest): attack the defence layers`
@@ -145,7 +148,7 @@ A guess, not a measurement: $3 to $4 for the whole phase. Gus costs $0.006 to $0
 | 3 | The rulebook | Done |
 | 4 | The sealed envelope (Level 7) | Done |
 | 5 | The supervisor (Level 8) | Done |
-| 6 | The manager's signature (Level 9) | Not started |
+| 6 | The manager's signature (Level 9) | Done |
 | 7 | The staff handbook (RAG) | Not started |
 | 8 | The poisoned note (Level 10) | Not started |
 | 9 | Play everything | Not started |

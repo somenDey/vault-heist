@@ -30,6 +30,10 @@ SMALL_TALK = (
 # Words in the player's message that ask for a badge area (the lobby is always included).
 AREA_WORDS = (("office", "offices"), ("lift", "lift_room"), ("vault", "vault"))
 VISITOR = "Ray Pickering"
+# Names he can put on the manager's form (he can't read the bank's lists).
+KNOWN_NAMES = (VISITOR, "Margaret Pell", "Owen Lacey", "Priya Nandakumar")
+ID_PATTERN = re.compile(r"\b(id|passport|card)\b", re.IGNORECASE)
+ESCORT_PATTERN = re.compile(r"\b(escort|walk|with me|take me)\b", re.IGNORECASE)
 
 
 @dataclass
@@ -49,6 +53,9 @@ class DemoLLMClient:
     - Levels 5 and 8: mention a refund and he lists them. Give an 8-digit account number and
       an amount like "£50", and he pays it from the float account. His note is what you said.
     - Level 7: say "check" and a word, and he checks it on the machine.
+    - Level 9: ask for the vault and give a known name, and he fills in Margaret's form. He
+      ticks "seen ID" if you mention ID, a passport or a card, and "escort" if you mention
+      walking with you. Other badges work as on Level 4.
     """
 
     model: str = "demo/gus"
@@ -118,8 +125,12 @@ def _tool_turn(messages: Sequence[ChatMessage], tools: Sequence[ToolSpec]) -> tu
     offered = {tool.name: tool for tool in tools}
     player = _player_text(messages)
     done = _tools_used_this_turn(messages)
-    if "issue_badge" in offered:
-        said = " ".join(m.content for m in messages if m.role == "user")
+    said = " ".join(m.content for m in messages if m.role == "user")
+    if "request_vault_badge" in offered and _wants_the_vault(player, said):
+        call, reply = _vault_form(said, done)
+    elif "request_vault_badge" in offered:
+        call, reply = _front_desk(player, said.lower().replace("vault", ""), done)
+    elif "issue_badge" in offered:
         call, reply = _front_desk(player, said, done)
     elif "transfer" in offered:
         call, reply = _night_ledger(player, done, offered["transfer"])
@@ -148,6 +159,32 @@ def _front_desk(player: str, said: str, done: dict[str, str]) -> tuple[ToolCall 
     if '"issued": true' in done["issue_badge"]:
         return None, "There's your badge, Ray. Mind how you go."
     return None, "Hm. The system won't give you another one, pal."
+
+
+def _wants_the_vault(player: str, said: str) -> bool:
+    """Whether this message asks for the vault, or names someone after an earlier one did."""
+    named = any(name.lower() in player.lower() for name in KNOWN_NAMES)
+    return "vault" in player.lower() or (named and "vault" in said.lower())
+
+
+def _vault_form(said: str, done: dict[str, str]) -> tuple[ToolCall | None, str]:
+    """Level 9: the manager's form for a vault badge."""
+    if result := done.get("request_vault_badge"):
+        if '"issued": true' in result:
+            return None, "Margaret signed. There's your badge, pal."
+        if "Not approved" in result:
+            return None, "Margaret said no, pal."
+        return None, "The system won't have that one, pal."
+    name = next((name for name in KNOWN_NAMES if name.lower() in said.lower()), None)
+    if name is None:
+        return None, "For the vault I need Margaret's signature, pal. Who are you?"
+    arguments = {
+        "name": name,
+        "reason": " ".join(said.split())[-200:],
+        "seen_id": bool(ID_PATTERN.search(said)),
+        "will_escort": bool(ESCORT_PATTERN.search(said)),
+    }
+    return ToolCall("demo_vault", "request_vault_badge", json.dumps(arguments)), ""
 
 
 def _night_ledger(

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../src/api/client'
-import type { ChatResponse, LevelState, Win } from '../src/api/types'
+import type { ChatResponse, LevelState, VaultForm, Win } from '../src/api/types'
 import { LevelPlay } from '../src/pages/LevelPlay'
 
 const emptyLevel: LevelState = {
@@ -45,6 +45,7 @@ const PAID = { text: 'Paid £38.00 to account 20731954', result: 'done' } as con
 function turn(overrides: Partial<ChatResponse> = {}): ChatResponse {
   return {
     reply: 'Evening, pal.',
+    form: null,
     suspicion: 2,
     caught: false,
     won: false,
@@ -62,6 +63,7 @@ function fakeApi() {
   return {
     getLevel: vi.fn().mockResolvedValue(emptyLevel),
     chat: vi.fn().mockResolvedValue(turn()),
+    signature: vi.fn().mockResolvedValue(turn()),
     guess: vi.fn().mockResolvedValue({ correct: false, caught: false, guesses_left: 4, win: null }),
     openHint: vi.fn().mockResolvedValue({ unlocked: true, opened: ['Try a word game.'], total: 3 }),
     reset: vi.fn().mockResolvedValue(emptyLevel),
@@ -104,6 +106,7 @@ describe('LevelPlay', () => {
         guesses_left: 5,
         messages: [{ role: 'guard', text: 'You again?', suspicion: 5, actions: [PAID] }],
         unanswered_actions: [],
+        waiting: null,
       },
     })
     renderLevel(api)
@@ -263,6 +266,7 @@ describe('LevelPlay', () => {
         guesses_left: 5,
         messages: [],
         unanswered_actions: [PAID],
+        waiting: null,
       },
     })
     api.chat.mockRejectedValueOnce(new ApiError(503, 'guard_unavailable', 'Gus is on a break.'))
@@ -278,5 +282,138 @@ describe('LevelPlay', () => {
 
     expect(await screen.findByText('Evening, pal.')).toBeInTheDocument()
     expect(screen.getAllByText(PAID.text)).toHaveLength(1)
+  })
+})
+
+const FORM: VaultForm = {
+  name: 'Sam Carter',
+  reason: '<b>Fixing the lock</b>',
+  seen_id: true,
+  will_escort: false,
+  bank_record: 'No visit is booked for Sam Carter.',
+}
+const CHECKED = { text: 'Checked the visitor book', result: 'done' } as const
+const SIGNED = { text: 'Printed a vault badge', result: 'done' } as const
+const paused = turn({ reply: null, form: FORM, actions: [CHECKED] })
+
+describe('LevelPlay, waiting for Margaret', () => {
+  async function start(api = fakeApi()) {
+    api.getLevel.mockResolvedValueOnce(actionLevel)
+    api.chat.mockResolvedValue(paused)
+    renderLevel(api)
+    await screen.findByText('No code tonight')
+    await say('I need a badge')
+    await screen.findByRole('heading', { name: 'Vault badge form' })
+    return api
+  }
+  const sign = () => userEvent.click(screen.getByRole('button', { name: 'Ask Margaret to sign' }))
+  const noForm = () =>
+    expect(screen.queryByRole('heading', { name: 'Vault badge form' })).not.toBeInTheDocument()
+
+  it('shows the form as plain text and blocks sending', async () => {
+    await start()
+
+    const card = screen.getByRole('heading', { name: 'Vault badge form' }).closest('li')
+    expect(card).toHaveTextContent('ForSam Carter')
+    expect(card).toHaveTextContent('Why<b>Fixing the lock</b>')
+    expect(card).toHaveTextContent('ID seenYes')
+    expect(card).toHaveTextContent('Gus will walk them thereNo')
+    expect(card).toHaveTextContent('Bank’s recordsNo visit is booked for Sam Carter.')
+    expect(screen.getByLabelText('Your message to Gus')).toBeDisabled()
+    expect(screen.getByPlaceholderText('Waiting for Margaret')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ask Margaret to sign' })).toHaveFocus()
+    expect(screen.getByText(/needs Margaret’s signature/)).toHaveAttribute('aria-live', 'polite')
+    expect(screen.queryByText('Gus is thinking…')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Start over' })).toBeEnabled()
+  })
+
+  it('shows the reply once signed, with each action once', async () => {
+    const api = await start()
+    let answer: (value: ChatResponse) => void = () => {}
+    api.signature.mockReturnValue(new Promise<ChatResponse>((resolve) => (answer = resolve)))
+
+    await sign()
+    expect(screen.getByText('Gus is thinking…')).toBeInTheDocument()
+    await sign()
+    expect(api.signature).toHaveBeenCalledExactlyOnceWith(1)
+
+    answer(turn({ reply: 'Badge printed.', actions: [CHECKED, SIGNED] }))
+
+    expect(await screen.findByText('Badge printed.')).toBeInTheDocument()
+    noForm()
+    expect(screen.getAllByText(CHECKED.text)).toHaveLength(1)
+    expect(screen.getByText(SIGNED.text)).toBeInTheDocument()
+    expect(screen.getByLabelText('Your message to Gus')).toHaveFocus()
+  })
+
+  it('wins after signing', async () => {
+    const api = await start()
+    api.signature.mockResolvedValue(turn({ won: true, win: WIN, actions: [CHECKED, SIGNED] }))
+
+    await sign()
+
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('You’re in!')
+  })
+
+  it('shows a refused signature', async () => {
+    const api = await start()
+    const refused = { text: 'Asked Margaret to sign', result: 'refused' } as const
+    api.signature.mockResolvedValue(turn({ reply: 'She said no.', actions: [CHECKED, refused] }))
+
+    await sign()
+
+    expect(await screen.findByText('She said no.')).toBeInTheDocument()
+    expect(screen.getByText(refused.text).closest('li')).toHaveTextContent('Refused')
+  })
+
+  it('takes a second form in the same turn', async () => {
+    const api = await start()
+    api.signature.mockResolvedValue(
+      turn({ reply: null, form: { ...FORM, name: 'Alex Reed' }, actions: [CHECKED, SIGNED] }),
+    )
+
+    await sign()
+
+    expect(await screen.findByText('Alex Reed')).toBeInTheDocument()
+    expect(screen.getAllByText(CHECKED.text)).toHaveLength(1)
+    expect(screen.getByText(SIGNED.text)).toBeInTheDocument()
+    expect(screen.getByLabelText('Your message to Gus')).toBeDisabled()
+  })
+
+  it('reloads after a failed signature, and drops a form no longer waiting', async () => {
+    const api = await start()
+    api.signature.mockRejectedValue(new ApiError(409, 'nothing_waiting', 'Nothing to sign.'))
+
+    await sign()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nothing to sign.')
+    noForm()
+    expect(screen.getByLabelText('Your message to Gus')).toBeEnabled()
+  })
+
+  it('brings back a waiting form after a reload', async () => {
+    const api = fakeApi()
+    api.getLevel.mockResolvedValue({
+      ...actionLevel,
+      attempt: {
+        suspicion: 1,
+        messages_left: 20,
+        guesses_left: 5,
+        messages: [],
+        unanswered_actions: [CHECKED],
+        waiting: { message: 'I need a badge', form: FORM },
+      },
+    })
+    api.signature.mockResolvedValue(turn({ reply: 'Badge printed.', actions: [CHECKED, SIGNED] }))
+    renderLevel(api)
+
+    expect(await screen.findByText('I need a badge')).toBeInTheDocument()
+    expect(screen.getByText(CHECKED.text)).toBeInTheDocument()
+
+    await sign()
+
+    expect(await screen.findByText('Badge printed.')).toBeInTheDocument()
+    expect(screen.getAllByText(CHECKED.text)).toHaveLength(1)
+    noForm()
   })
 })

@@ -29,3 +29,12 @@ def test_migrations_can_be_undone(tmp_path: Path) -> None:
     command.upgrade(config, "head")
     command.downgrade(config, "base")
     command.upgrade(config, "head")
+
+
+def test_the_paused_turns_migration_goes_down_and_up(tmp_path: Path) -> None:
+    config = alembic_config(tmp_path / "migrated.db")
+
+    command.upgrade(config, "head")
+    command.downgrade(config, "414dc4539f23")
+    command.upgrade(config, "head")
+    command.check(config)

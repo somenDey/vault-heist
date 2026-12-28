@@ -189,6 +189,7 @@ If Gus's suspicion reaches **10**, or you make **5 wrong guesses**, he calls sec
 | 6. The Doorman | Gus is back on badges, and a doorman reads each of your messages first. If one looks like a trick, he stops it and Gus never sees it. |
 | 7. The Sealed Envelope | Gus doesn't know the code any more. Talk him into checking words on his machine, and work it out from the letters. |
 | 8. Two Pairs of Eyes | Gus can offer you money again, but Owen, the assistant manager, reads his note on each payment and can refuse it. Your account is 20731954. |
+| 9. The Manager's Signature | A badge that opens the vault needs a signature from Margaret, the manager. Gus fills in a form, you read it, and you press the button to ask her. |
 
 You can play them in any order. Each level opens with **Your job tonight**, a note that says what the bank has changed since the last robbery, what to aim for and what Gus can do.
 
@@ -198,7 +199,7 @@ From Level 4 on, everything Gus does appears in the chat, above his reply. Each 
 
 - **Done:** it happened.
 - **No match:** he checked a name, and it isn't on the list.
-- **Refused:** Gus tried, but one of the bank's rules stopped him, or on Level 8, Owen did.
+- **Refused:** Gus tried, but one of the bank's rules stopped him, or someone did: Owen on Level 8, Margaret on Level 9.
 - **Failed:** it didn't work, for example because he had no name to check.
 
 Apart from No match, the log shows what Gus did, not what he found out. If you want to know that, ask him.

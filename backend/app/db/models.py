@@ -209,6 +209,28 @@ class ToolCallRecord(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+# ---- Paused turns (Phase 3) ----
+
+
+class PausedTurnRecord(Base):
+    """A turn that stopped to wait for the manager's signature."""
+
+    __tablename__ = "paused_turns"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    attempt_id: Mapped[int] = mapped_column(ForeignKey("level_attempts.id"), index=True)
+    # The call that's waiting.
+    tool_call_id: Mapped[int] = mapped_column(ForeignKey("tool_calls.id"))
+    # Which player message in the attempt, counting from 1.
+    turn: Mapped[int] = mapped_column(Integer)
+    player_text: Mapped[str] = mapped_column(Text)
+    # The agent's `PausedRun`, as JSON.
+    state: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # Empty while it waits. Set before the answer is acted on, so it's acted on once.
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+
+
 # ---- Checks (Phase 3) ----
 
 

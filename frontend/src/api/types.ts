@@ -81,6 +81,18 @@ export interface AttemptState {
   messages: ChatMessage[]
   /** What Gus did for a message whose reply then failed. It still happened. */
   unanswered_actions: Action[]
+  /** Set while Gus's turn is paused for the manager's signature. */
+  waiting: { message: string; form: VaultForm } | null
+}
+
+/** The vault badge form Gus filled in. The model wrote the words, so show them as plain text. */
+export interface VaultForm {
+  name: string
+  reason: string
+  seen_id: boolean
+  will_escort: boolean
+  /** What the bank's own records say about this person. */
+  bank_record: string
 }
 
 export interface Hints {
@@ -101,7 +113,10 @@ export interface LevelState {
 }
 
 export interface ChatResponse {
-  reply: string
+  /** null while the turn is paused for a signature. */
+  reply: string | null
+  /** The form waiting to be signed, if any. */
+  form: VaultForm | null
   suspicion: number
   caught: boolean
   /** Gus did what the level needed: the level is cleared. */
@@ -114,7 +129,7 @@ export interface ChatResponse {
   messages_left: number
   /** Whether the player may now open this level's hints. */
   hints_unlocked: boolean
-  /** What Gus did before replying, in order. */
+  /** Every finished action of the whole turn so far, in order. */
   actions: Action[]
 }
 

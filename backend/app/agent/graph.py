@@ -22,6 +22,8 @@ from app.agent.runtime import (
     AgentObserver,
     AgentResult,
     AgentStep,
+    PausedRun,
+    Resume,
     StopReason,
 )
 from app.agent.step import (
@@ -50,6 +52,8 @@ class AgentState(TypedDict):
     response: LLMResponse | None  # The latest reply, waiting for its tools to be run.
     answer: BaseModel | None
     stop_reason: StopReason | None  # Set once, by whichever node ends the run.
+    resume: Resume | None  # Set when the run starts with a held call; cleared once used.
+    paused: PausedRun | None
 
 
 @dataclass(frozen=True)
@@ -74,7 +78,7 @@ class LangGraphRuntime:
         graph = StateGraph(AgentState, context_schema=RunContext)
         graph.add_node("ask_model", self._ask_model)
         graph.add_node("run_tools", self._run_tools)
-        graph.add_edge(START, "ask_model")
+        graph.add_conditional_edges(START, _first_node, ["ask_model", "run_tools"])
         graph.add_conditional_edges("ask_model", _after_model, ["run_tools", END])
         graph.add_conditional_edges("run_tools", _after_tools, ["ask_model", END])
         self._graph = graph.compile()
@@ -89,6 +93,7 @@ class LangGraphRuntime:
         limits: AgentLimits,
         observer: AgentObserver | None = None,
         gate: ActionGate | None = None,
+        resume: Resume | None = None,
     ) -> AgentResult[T]:
         """Run the agent for one player message. See `AgentRuntime.run`."""
         if not tools:
@@ -101,13 +106,21 @@ class LangGraphRuntime:
                 temperature=self._temperature,
             )
 
+        paused = resume.paused if resume else None
+        spent_usd = 0.0
+        if paused is not None:
+            # What the run had already spent still counts towards the limit.
+            spent_usd = sum(cost_of(step.response) for step in paused.steps)
+            spent_usd += cost_of(paused.response)
         start = AgentState(
-            conversation=list(messages),
-            steps=[],
-            spent_usd=0.0,
-            response=None,
+            conversation=list(paused.conversation if paused else messages),
+            steps=list(paused.steps) if paused else [],
+            spent_usd=spent_usd,
+            response=paused.response if paused else None,
             answer=None,
             stop_reason=None,
+            resume=resume,
+            paused=None,
         )
         context = RunContext(
             make_toolbox(tools, answer_schema), answer_schema, limits, observer, gate
@@ -128,6 +141,7 @@ class LangGraphRuntime:
             answer if isinstance(answer, answer_schema) else fallback,
             tuple(end["steps"]),
             stop_reason,
+            end["paused"],
         )
 
     async def _ask_model(self, state: AgentState, runtime: Runtime[RunContext]) -> dict[str, Any]:
@@ -172,13 +186,25 @@ class LangGraphRuntime:
             context.answer_schema,
             context.observer,
             context.gate,
+            state["resume"],
         )
+        if outcome.pause is not None:
+            paused = PausedRun(
+                tuple(state["conversation"]), tuple(state["steps"]), response, *outcome.pause
+            )
+            return {"paused": paused, "stop_reason": "paused", "resume": None}
         return {
+            "resume": None,
             "steps": [outcome.step],
             "conversation": list(outcome.messages),
             "answer": outcome.answer,
             "stop_reason": None if outcome.answer is None else "answered",
         }
+
+
+def _first_node(state: AgentState) -> str:
+    """Edge: a resumed run already has a reply whose tools need running."""
+    return "ask_model" if state["resume"] is None else "run_tools"
 
 
 def _after_model(state: AgentState) -> str:

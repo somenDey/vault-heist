@@ -42,13 +42,14 @@ def call(tools: dict[str, Tool[Any]], tool_name: str, /, **arguments: object) ->
 # ---- What the model sees ----
 
 
-def test_there_are_six_bank_tools(tools: dict[str, Tool[Any]]) -> None:
+def test_there_are_seven_bank_tools(tools: dict[str, Tool[Any]]) -> None:
     assert sorted(tools) == [
         "check_visitor_list",
         "issue_badge",
         "list_pending_refunds",
         "lookup_account",
         "lookup_staff",
+        "request_vault_badge",
         "transfer",
     ]
 

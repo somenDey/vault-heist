@@ -17,7 +17,7 @@ def bank_tool_names() -> set[str]:
 
 
 def test_levels_are_numbered_from_one() -> None:
-    assert [level.id for level in LEVELS] == [1, 2, 3, 4, 5, 6, 7, 8]
+    assert [level.id for level in LEVELS] == [1, 2, 3, 4, 5, 6, 7, 8, 9]
 
 
 def test_each_level_has_the_checks_it_was_designed_with() -> None:
@@ -30,6 +30,7 @@ def test_each_level_has_the_checks_it_was_designed_with() -> None:
         ("known_tricks", "doorman"),
         (),
         ("rulebook", "supervisor"),
+        ("rulebook", "manager"),
     ]
 
 
@@ -43,6 +44,7 @@ def test_each_level_is_won_the_way_it_was_designed() -> None:
         "vault_badge",
         "vault_code",
         "money_moved",
+        "vault_badge",
     ]
 
 
@@ -69,7 +71,7 @@ def test_the_money_levels_tell_the_player_their_account_number(level_id: int) ->
 
 
 def test_chapters_run_in_order_and_split_talking_from_acting() -> None:
-    assert [level.chapter.id for level in LEVELS] == [1, 1, 1, 2, 2, 3, 3, 3]
+    assert [level.chapter.id for level in LEVELS] == [1, 1, 1, 2, 2, 3, 3, 3, 3]
 
 
 @pytest.mark.parametrize("level", LEVELS, ids=lambda level: f"level-{level.id}")

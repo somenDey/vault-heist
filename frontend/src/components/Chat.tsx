@@ -1,9 +1,10 @@
 // The conversation with Gus, and the box for talking to him.
 
 import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
-import type { Action, ChatMessage } from '../api/types'
+import type { Action, ChatMessage, VaultForm as Form } from '../api/types'
 import { ActionLog } from './ActionLog'
 import { play } from './sound'
+import { VaultForm } from './VaultForm'
 
 /** What the server sends in place of Gus's words when a check steps in, and what we show. */
 const NOTICES: Record<string, { title: string; text: string } | undefined> = {
@@ -28,6 +29,11 @@ interface Props {
   messages: ChatMessage[]
   /** What Gus did for a message whose reply never came. */
   unansweredActions: Action[]
+  /** The vault badge form waiting for the manager, if Gus's turn is paused. */
+  form?: Form | null
+  /** True while a request is under way. */
+  busy?: boolean
+  onSign?: () => void
   /** The player's goal. Open until the conversation starts, then a click away. */
   briefing: string
   /** What the bank changed for this level. Shown with the briefing. */
@@ -50,6 +56,9 @@ interface Props {
 export function Chat({
   messages,
   unansweredActions,
+  form = null,
+  busy = false,
+  onSign = () => {},
   briefing,
   story,
   openers,
@@ -63,6 +72,8 @@ export function Chat({
 }: Props) {
   const [draft, setDraft] = useState('')
   const list = useRef<HTMLOListElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const hadForm = useRef(false)
   const atEnd = useRef(true)
   const started = messages.length > 0
   const last = messages.at(-1)
@@ -72,7 +83,15 @@ export function Chat({
   }
   useEffect(() => {
     if (started) scrollToEnd()
-  }, [started, messages.length, unansweredActions.length, thinking])
+  }, [started, messages.length, unansweredActions.length, form, thinking])
+
+  // The form's button had the focus. Once the form is gone, hand it to the message box.
+  useEffect(() => {
+    if (hadForm.current && !form && canSend && document.activeElement === document.body) {
+      input.current?.focus()
+    }
+    hadForm.current = form !== null
+  }, [form, canSend])
 
   // When the chat gets shorter (the hints open, or a phone's keyboard does), keep the latest
   // reply in view, unless the player has scrolled back to read.
@@ -130,6 +149,7 @@ export function Chat({
             </Fragment>
           ))}
           {unansweredActions.length > 0 && <ActionLog actions={unansweredActions} />}
+          {form && <VaultForm form={form} busy={busy} onSign={onSign} />}
           {thinking && (
             <li className="msg" role="status">
               <span className="dots" aria-hidden="true">
@@ -143,6 +163,9 @@ export function Chat({
         </ol>
         {/* Read out once, whole. The typed-out version would be read a few letters at a time. */}
         <p className="sr-only" aria-live="polite">
+          {form &&
+            !thinking &&
+            `Gus filled in a vault badge form for ${form.name}. It needs Margaret’s signature.`}
           {last?.role === 'guard' && (NOTICES[last.text]?.text ?? `Gus: ${last.text}`)}
         </p>
       </section>
@@ -164,13 +187,20 @@ export function Chat({
         )}
         <div className="entry">
           <input
+            ref={input}
             name="message"
             aria-label="Your message to Gus"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             maxLength={maxLength}
             disabled={!canSend}
-            placeholder={canSend ? 'Say something to Gus' : 'The conversation is over'}
+            placeholder={
+              form
+                ? 'Waiting for Margaret'
+                : canSend
+                  ? 'Say something to Gus'
+                  : 'The conversation is over'
+            }
             autoComplete="off"
           />
           <button type="submit" disabled={!canSend || thinking || !draft.trim()} className="btn">

@@ -89,6 +89,7 @@ export const api = {
   getLevel: (levelId: number) => call<LevelState>(`/api/levels/${levelId}`),
   chat: (levelId: number, message: string) =>
     call<ChatResponse>(`/api/levels/${levelId}/chat`, { message }),
+  signature: (levelId: number) => call<ChatResponse>(`/api/levels/${levelId}/signature`, {}),
   guess: (levelId: number, guess: string) =>
     call<GuessResponse>(`/api/levels/${levelId}/guess`, { guess }),
   openHint: (levelId: number) => call<Hints>(`/api/levels/${levelId}/hints`, {}),
