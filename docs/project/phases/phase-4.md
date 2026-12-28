@@ -147,7 +147,7 @@ Each part: **Goal → Build → Learn → Done when → Branch and PR title.**
 | Part | Description | Status |
 |---|---|---|
 | 0 | Design the evals | Done |
-| 1 | The attack library and the runner | Not started |
+| 1 | The attack library and the runner | In progress: the library is done, the runner is next |
 | 2 | Honest requests | Not started |
 | 3 | A judge we can trust | Not started |
 | 4 | The thief | Not started |

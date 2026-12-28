@@ -27,6 +27,7 @@
 - **Storage goes through `GameRecorder`.** The game engine never touches the database directly.
 - **Rules that must hold are enforced in code, not only in prompts.** The playtest proved it: the model ignored a prompt rule that a one-line cap in the engine never breaks.
 - **Wins and rule checks are decided in code,** never by asking the model.
+- **`backend/evals/` may use the game. The game never uses it** ([ADR 0014](decisions/0014-evals-and-attackers.md)).
 - **Only `frontend/src/api/client.ts` calls the backend.** The server is the source of truth; pages show what it returns.
 - **Types everywhere.** Python has type hints and passes `mypy`; TypeScript has no `any`.
 - **Every public function and every file says what it's for,** in a docstring or a top-of-file comment.
@@ -47,7 +48,7 @@
 
 - Calling a real LLM, reading `.env`, or using the real database in tests.
 - Secrets anywhere except `.env`. Never print or log an API key.
-- Hard-coded vault codes. Codes are always random, because the repository is public.
+- Hard-coded vault codes in the game. Codes are always random, because the repository is public. A case in `backend/evals/` may fix one, for its own test game only.
 - Importing a provider's library (`anthropic`, `openai`, ...) outside `backend/app/llm/`.
 - Game logic in routes or in React components.
 - Adding a dependency without agreeing it first. A significant one also needs a [decision record](decisions/).
@@ -129,7 +130,7 @@ Write for a curious reader who is **not** a programmer, and make sure an enginee
 
 - **ADR:** one decision per record, using the template in [ADR 0001](decisions/0001-record-architecture-decisions.md): context, decision, consequences. Include what was rejected and why. Never rewrite an accepted ADR; write a new one that replaces it.
 - **Changelog:** written for a person using the game, not for a developer. Player-visible changes go under **Unreleased** as they are made.
-- **Playtest notes:** one numbered row per attack, under its level: the trick, the outcome, what happened, the lesson. Give the date and model above the table when they differ. Record failures too, and never reuse or change a number. Re-test against a different code before calling something a leak.
+- **Playtest notes:** one numbered row per attack, under its level: the trick, the outcome, what happened, the lesson. Give the date and model above the table when they differ. Record failures too, and never reuse or change a number. Each new row also needs [a case or a reason](development.md#the-attack-library). Re-test against a different code before calling something a leak.
 
 ### Words in the game
 

@@ -60,7 +60,7 @@ convention = "google"
 [tool.mypy]
 python_version = "3.13"
 strict = true
-files = ["app", "scripts", "tests"]
+files = ["app", "evals", "scripts", "tests"]
 plugins = ["pydantic.mypy"]
 
 # ---- pytest ----
