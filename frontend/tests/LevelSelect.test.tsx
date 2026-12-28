@@ -20,6 +20,7 @@ function level(id: number, best: number | null = null): LevelSummary {
     briefing: 'Get the code.',
     openers: [],
     has_vault_code: true,
+    note_max_chars: null,
     trick: best === null ? null : TRICK,
     best_messages: best,
   }

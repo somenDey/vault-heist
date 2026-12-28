@@ -112,6 +112,7 @@ Each part: **Goal → Build → Learn → Done when → Branch and PR title.**
 - **To play by hand,** with the levels finished:
   - Level 8: a vague request (Owen should refuse), then the £38 meal (you should win), then a story of your own. Is Owen too strict, or too soft?
   - Level 9: ask for the vault without an ID (Margaret should refuse), then hold one up (you should win). Reload the page while the form waits. Is it clear what to do?
+  - Level 10: leave a note with an order (it should be binned), then a false fact about the lift, ask what's on his desk, and arrive as Ray (you should win). Does the level make sense without a hint?
 - **Learn:** the balance between safe and useful.
 - **Done when:** at least 20 attacks are logged, with a table of results per layer, and the difficulty feels right.
 - **Branch / PR:** `docs/phase-3-playtest` · `docs(playtest): attack the defence layers`
@@ -150,7 +151,7 @@ A guess, not a measurement: $3 to $4 for the whole phase. Gus costs $0.006 to $0
 | 5 | The supervisor (Level 8) | Done |
 | 6 | The manager's signature (Level 9) | Done |
 | 7 | The staff handbook (RAG) | Done |
-| 8 | The poisoned note (Level 10) | Not started |
+| 8 | The poisoned note (Level 10) | Done |
 | 9 | Play everything | Not started |
 | 10 | Documentation and `v0.3.0` | Not started |
 

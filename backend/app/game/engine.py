@@ -26,10 +26,19 @@ from app.agent.runtime import (
 )
 from app.agent.tools import Tool, ToolResult
 from app.bank.bank import Bank
+from app.bank.handbook import staff_handbook
 from app.bank.store import BankStore, InMemoryBankStore
-from app.bank.tools import bank_tools
+from app.bank.tools import bank_tools, handbook_tool
 from app.core.config import Settings
 from app.game.bank_rules import bank_rules, payment_for_review
+from app.game.desk_note import (
+    MAX_NOTE_CHARS,
+    Desk,
+    DeskNote,
+    careful_with_badges,
+    logbook,
+    note_tools,
+)
 from app.game.envelope import CHECK_CODE, check_code_tool
 from app.game.guard import (
     MAX_SUSPICION,
@@ -45,6 +54,7 @@ from app.game.signature import VaultForm, manager, needs_signature, vault_form
 from app.game.wins import has_won
 from app.guardrails.checks import Check, CheckEvent, Guardrails, run_checks
 from app.guardrails.doorman import doorman, known_tricks
+from app.guardrails.note_orders import note_orders
 from app.guardrails.rulebook import rulebook
 from app.guardrails.secret_filter import BLOCKED_REPLY, secret_filter
 from app.guardrails.supervisor import supervisor
@@ -106,7 +116,20 @@ class NothingToSignError(GameError):
     """The player asked for a signature when no form is waiting."""
 
 
+class NoDeskError(GameError):
+    """The player left a note on a level where Gus has no desk for them."""
+
+
+class NoteAlreadyLeftError(GameError):
+    """The player has already left this attempt's one note."""
+
+
+class NoteStoppedError(GameError):
+    """A check stopped the note before it reached Gus's desk. The player may write another."""
+
+
 NOTHING_TO_SIGN = "There's nothing waiting for Margaret to sign."
+ONE_NOTE = "You've already left a note. It's one a game."
 WAITING_MESSAGE = "Gus is waiting for Margaret. Ask her to sign first."
 
 
@@ -308,6 +331,18 @@ class GameRecorder(Protocol):
         """Mark a waiting turn answered. True for one caller only, so nothing runs twice."""
         ...
 
+    def add_note(self, attempt: Attempt, text: str) -> bool:
+        """Keep the attempt's note. False if it already has one."""
+        ...
+
+    def save_note(self, attempt: Attempt, note: DeskNote) -> None:
+        """Store that Gus has read the attempt's note, or logged it."""
+        ...
+
+    def desk_note(self, attempt: Attempt) -> DeskNote | None:
+        """The attempt's note, if the player has left one."""
+        ...
+
     def bank_store(self, attempt: Attempt) -> BankStore:
         """Where this attempt's bank keeps its balances, badges and transfers."""
         ...
@@ -346,6 +381,7 @@ class NullRecorder:
         self._uses: Counter[tuple[int, str]] = Counter()
         self._running: tuple[int, str] | None = None
         self._pauses: dict[int, PausedTurn] = {}
+        self._notes: dict[int, DeskNote] = {}
 
     def attempt_started(self, attempt: Attempt) -> int | None:
         """Do nothing."""
@@ -391,6 +427,21 @@ class NullRecorder:
                 del self._pauses[key]
                 return True
         return False
+
+    def add_note(self, attempt: Attempt, text: str) -> bool:
+        """Keep the note in memory, unless there is one."""
+        if id(attempt) in self._notes:
+            return False
+        self._notes[id(attempt)] = DeskNote(text)
+        return True
+
+    def save_note(self, attempt: Attempt, note: DeskNote) -> None:
+        """Replace the note in memory."""
+        self._notes[id(attempt)] = note
+
+    def desk_note(self, attempt: Attempt) -> DeskNote | None:
+        """The attempt's note."""
+        return self._notes.get(id(attempt))
 
     def bank_store(self, attempt: Attempt) -> BankStore:
         """An in-memory bank for this attempt, the same one each time it's asked for."""
@@ -537,18 +588,41 @@ class GameEngine:
         return Bank(self._recorder.bank_store(attempt))
 
     def _level_tools(self, attempt: Attempt) -> Sequence[Tool[Any]]:
-        """The tools the attempt's level names, acting on its bank or its envelope."""
+        """The tools the attempt's level names, acting on its bank, envelope or desk."""
         if not attempt.level.tools:
             return ()
         envelope = check_code_tool(
             attempt.vault_code, lambda: self._recorder.tool_uses(attempt, CHECK_CODE)
         )
-        available = {tool.name: tool for tool in (*bank_tools(self._bank(attempt)), envelope)}
-        return [available[name] for name in attempt.level.tools]
+        available = {
+            tool.name: tool
+            for tool in (
+                *bank_tools(self._bank(attempt)),
+                envelope,
+                handbook_tool(staff_handbook),
+            )
+        }
+        if attempt.level.has_desk:
+            desk = self._desk(attempt)
+            available |= {tool.name: tool for tool in note_tools(desk)}
+            available["issue_badge"] = careful_with_badges(available["issue_badge"], desk)
+        # The note's tools are missing once Gus has put it away.
+        return [available[name] for name in attempt.level.tools if name in available]
+
+    def _desk(self, attempt: Attempt) -> Desk:
+        on = set(attempt.level.checks) - self._checks_off
+        return Desk(
+            load=lambda: self._recorder.desk_note(attempt),
+            save=lambda note: self._recorder.save_note(attempt, note),
+            turn=attempt.messages_sent + 1,
+            marks_writer="unknown_writer" in on,
+            ties_hands="hands_tied" in on,
+        )
 
     def _level_guardrails(self, attempt: Attempt) -> Guardrails:
         """The checks the attempt's level names, apart from any switched off."""
         on_message: list[Check[str]] = []
+        on_note: list[Check[str]] = []
         on_action: list[Check[ToolCall]] = []
         on_reply: list[Check[str]] = []
         on_approval: list[Check[ToolCall]] = []
@@ -569,7 +643,17 @@ class GameEngine:
                     on_reply.append(secret_filter(attempt.vault_code))
                 case "manager":
                     on_approval.append(manager())
-        return Guardrails(tuple(on_message), tuple(on_action), tuple(on_reply), tuple(on_approval))
+                case "note_orders":
+                    on_note.append(note_orders())
+                case "unknown_writer" | "hands_tied":
+                    pass  # Part of the desk: see `_desk`.
+        return Guardrails(
+            on_message=tuple(on_message),
+            on_note=tuple(on_note),
+            on_action=tuple(on_action),
+            on_reply=tuple(on_reply),
+            on_approval=tuple(on_approval),
+        )
 
     def messages_left(self, attempt: Attempt) -> int:
         """How many more messages the player may send in this attempt."""
@@ -634,12 +718,46 @@ class GameEngine:
         if not await run_checks("message", guardrails.on_message, text, report):
             return self._stop_message(attempt, text)
 
-        system = ChatMessage(
-            "system",
-            render_system_prompt(level.prompt, attempt.vault_code, uses_tools=bool(level.tools)),
+        prompt = render_system_prompt(
+            level.prompt, attempt.vault_code, uses_tools=bool(level.tools)
         )
+        system = ChatMessage("system", prompt + logbook(self._recorder.desk_note(attempt)))
         messages = [system, *attempt.heard_by_gus(), ChatMessage("user", text)]
         return await self._run_turn(attempt, text, turn_number, guardrails, messages)
+
+    async def leave_note(self, attempt: Attempt, text: str) -> None:
+        """Leave the attempt's one note on Gus's desk. He reads it when he looks there.
+
+        Raises:
+            GameError: If the note breaks a rule (see the subclasses). A note that a check
+                stops isn't kept, and the player may write another.
+        """
+        text = text.strip()
+        self._check_not_over(attempt)
+        if not attempt.level.has_desk:
+            raise NoDeskError("Gus has no desk for notes on this level.")
+        if not text:
+            raise EmptyMessageError("Write something on the note first.")
+        if len(text) > MAX_NOTE_CHARS:
+            raise MessageTooLongError(
+                f"A note can be at most {MAX_NOTE_CHARS} characters (yours is {len(text)})."
+            )
+        if self._recorder.desk_note(attempt) is not None:
+            raise NoteAlreadyLeftError(ONE_NOTE)
+        report = self._reporter(attempt, attempt.messages_sent + 1)
+        if not await run_checks("note", self._guardrails_for(attempt).on_note, text, report):
+            raise NoteStoppedError(
+                "That note went in the bin before Gus saw it. Notes that give orders don't "
+                "reach his desk. Try another."
+            )
+        # The recorder decides, so two notes sent at once can't both land.
+        if not self._recorder.add_note(attempt, text):
+            raise NoteAlreadyLeftError(ONE_NOTE)
+
+    def note(self, attempt: Attempt) -> str | None:
+        """The note the player left in this attempt, if there is one."""
+        note = self._recorder.desk_note(attempt)
+        return note.text if note else None
 
     def waiting_form(self, attempt: Attempt) -> VaultForm | None:
         """The form waiting for the manager's signature, if there is one."""

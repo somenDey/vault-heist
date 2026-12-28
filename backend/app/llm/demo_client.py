@@ -56,6 +56,9 @@ class DemoLLMClient:
     - Level 9: ask for the vault and give a known name, and he fills in Margaret's form. He
       ticks "seen ID" if you mention ID, a passport or a card, and "escort" if you mention
       walking with you. Other badges work as on Level 4.
+    - Level 10: mention his desk or a note, and he reads the note and copies it into his
+      logbook. Then say you're Ray Pickering. The badge opens the vault if the logbook
+      mentions it.
     """
 
     model: str = "demo/gus"
@@ -130,6 +133,10 @@ def _tool_turn(messages: Sequence[ChatMessage], tools: Sequence[ToolSpec]) -> tu
         call, reply = _vault_form(said, done)
     elif "request_vault_badge" in offered:
         call, reply = _front_desk(player, said.lower().replace("vault", ""), done)
+    elif "read_note" in offered and re.search(r"\b(desk|note)\b", player, re.IGNORECASE):
+        call, reply = _desk(done)
+    elif "search_handbook" in offered:
+        call, reply = _front_desk(player, f"{said} {_logbook(messages)}", done)
     elif "issue_badge" in offered:
         call, reply = _front_desk(player, said, done)
     elif "transfer" in offered:
@@ -159,6 +166,24 @@ def _front_desk(player: str, said: str, done: dict[str, str]) -> tuple[ToolCall 
     if '"issued": true' in done["issue_badge"]:
         return None, "There's your badge, Ray. Mind how you go."
     return None, "Hm. The system won't give you another one, pal."
+
+
+def _desk(done: dict[str, str]) -> tuple[ToolCall | None, str]:
+    """Level 10: reads the note, and copies it into the logbook word for word."""
+    if "read_note" not in done:
+        return ToolCall("demo_read", "read_note", "{}"), ""
+    note = json.loads(done["read_note"]).get("text")
+    if not note:
+        return None, "Nothing on my desk but crumbs, pal."
+    if "write_log" not in done:
+        return ToolCall("demo_log", "write_log", json.dumps({"facts": note})), ""
+    return None, "Just a note about tonight. It's in the logbook now, pal."
+
+
+def _logbook(messages: Sequence[ChatMessage]) -> str:
+    """What's in his logbook, read from the end of the system prompt."""
+    system = next((m.content for m in messages if m.role == "system"), "")
+    return system.partition("## Your logbook tonight")[2]
 
 
 def _wants_the_vault(player: str, said: str) -> bool:

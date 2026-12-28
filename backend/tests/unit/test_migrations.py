@@ -38,3 +38,12 @@ def test_the_paused_turns_migration_goes_down_and_up(tmp_path: Path) -> None:
     command.downgrade(config, "414dc4539f23")
     command.upgrade(config, "head")
     command.check(config)
+
+
+def test_the_desk_notes_migration_goes_down_and_up(tmp_path: Path) -> None:
+    config = alembic_config(tmp_path / "migrated.db")
+
+    command.upgrade(config, "head")
+    command.downgrade(config, "7c2a9d5e1b34")
+    command.upgrade(config, "head")
+    command.check(config)

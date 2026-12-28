@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
-from app.llm.embedder import Embedder
+from app.llm.embedder import Embedder, LocalEmbedder
 
 HANDBOOK_FILE = Path(__file__).with_name("handbook.md")
 SECTIONS_SHOWN = 3
@@ -60,3 +60,9 @@ class Handbook:
         scores = self._embeddings @ self._embedder.embed([question])[0]
         best = scores.argsort()[::-1][:limit]
         return [Match(self._sections[i], float(scores[i])) for i in best]
+
+
+@cache
+def staff_handbook() -> Handbook:
+    """The handbook, prepared on first use and then shared by every game."""
+    return Handbook(LocalEmbedder())

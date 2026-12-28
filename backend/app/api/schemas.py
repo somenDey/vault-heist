@@ -60,6 +60,9 @@ class LevelSummary(BaseModel):
     has_vault_code: bool = Field(
         description="True if the level is won by guessing a code, false if by getting Gus to act."
     )
+    note_max_chars: int | None = Field(
+        description="The longest note the player may leave on Gus's desk; ``null`` if none."
+    )
     trick: TrickOut | None = Field(
         description="The card for winning this level; ``null`` until the player has won it."
     )
@@ -119,6 +122,7 @@ class AttemptState(BaseModel):
     unanswered_actions: list[ActionOut] = Field(
         description="What Gus did for a message that has no reply yet, or whose reply failed."
     )
+    note: str | None = Field(description="The note the player left on Gus's desk, if any.")
     waiting: WaitingOut | None = Field(description="Set while a form waits to be signed.")
 
 
@@ -146,6 +150,12 @@ class ChatRequest(BaseModel):
     """A message to Gus. The game's own length limit applies too (``MAX_MESSAGE_CHARS``)."""
 
     message: str = Field(min_length=1, max_length=10_000)
+
+
+class NoteRequest(BaseModel):
+    """A note for Gus's desk. The game's own length limit applies too."""
+
+    text: str = Field(min_length=1, max_length=10_000)
 
 
 class WinOut(BaseModel):

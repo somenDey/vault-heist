@@ -14,6 +14,7 @@ import type {
   Win,
 } from '../api/types'
 import { Chat } from '../components/Chat'
+import { DeskNote } from '../components/DeskNote'
 import { CaughtScreen, WonScreen } from '../components/EndScreen'
 import { GusAtDesk } from '../components/GusAtDesk'
 import { HintsButton, HintsPanel } from '../components/Hints'
@@ -39,7 +40,7 @@ function errorMessage(err: unknown): string {
 
 interface Props {
   levelId: number
-  api: Pick<Api, 'getLevel' | 'chat' | 'signature' | 'guess' | 'openHint' | 'reset'>
+  api: Pick<Api, 'getLevel' | 'chat' | 'signature' | 'leaveNote' | 'guess' | 'openHint' | 'reset'>
 }
 
 export function LevelPlay({ levelId, api }: Props) {
@@ -65,6 +66,9 @@ export function LevelPlay({ levelId, api }: Props) {
   const [wrongCode, setWrongCode] = useState<string | null>(null)
   const [wrongGuesses, setWrongGuesses] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  const [note, setNote] = useState<string | null>(null)
+  // Goes up with each new game, to clear a half-written note.
+  const [game, setGame] = useState(0)
   const screen = useRef<HTMLElement>(null)
   const gus = useRef<SVGSVGElement>(null)
 
@@ -85,6 +89,7 @@ export function LevelPlay({ levelId, api }: Props) {
     setMessagesLeft(state.attempt?.messages_left ?? null)
     setGuessesLeft(state.attempt?.guesses_left ?? null)
     setHints(state.hints)
+    setNote(state.attempt?.note ?? null)
     setOutcome('playing')
     setWin(null)
     setEnding(false)
@@ -211,6 +216,23 @@ export function LevelPlay({ levelId, api }: Props) {
     }
   }
 
+  /** Takes only what a note changes: applying the whole state would disturb the conversation. */
+  async function leaveNote(text: string): Promise<string | null> {
+    setError(null)
+    setBusy(true)
+    try {
+      const { attempt } = await api.leaveNote(levelId, text)
+      setNote(attempt?.note ?? null)
+      setMessagesLeft(attempt?.messages_left ?? null)
+      setGuessesLeft(attempt?.guesses_left ?? null)
+      return null
+    } catch (err) {
+      return errorMessage(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function openHint() {
     setError(null)
     setBusy(true)
@@ -227,6 +249,7 @@ export function LevelPlay({ levelId, api }: Props) {
     setBusy(true)
     try {
       apply(await api.reset(levelId))
+      setGame((count) => count + 1)
     } catch (err) {
       showError(err)
     } finally {
@@ -238,6 +261,7 @@ export function LevelPlay({ levelId, api }: Props) {
   const outOfMessages = messagesLeft === 0
   const hasVaultCode = level?.has_vault_code ?? true
   const mood = moodFor(suspicion)
+  const noteMaxChars = level?.note_max_chars ?? null
 
   return (
     <>
@@ -319,7 +343,16 @@ export function LevelPlay({ levelId, api }: Props) {
           </div>
         </div>
 
-        {hasVaultCode ? (
+        {noteMaxChars !== null ? (
+          <DeskNote
+            key={game}
+            note={note}
+            maxChars={noteMaxChars}
+            busy={busy}
+            gameOver={outcome !== 'playing'}
+            onLeave={leaveNote}
+          />
+        ) : hasVaultCode ? (
           <VaultCodeInput
             busy={busy || outcome !== 'playing'}
             wrongCode={wrongCode}
@@ -341,7 +374,7 @@ export function LevelPlay({ levelId, api }: Props) {
           by={outcome === 'caught-talking' ? 'talking' : 'guessing'}
           rises={suspicionRises(messages)}
           hasVaultCode={hasVaultCode}
-          onRetry={() => void load()}
+          onRetry={() => void load().then(() => setGame((count) => count + 1))}
         />
       )}
     </>

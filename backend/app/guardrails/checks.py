@@ -16,9 +16,9 @@ from app.llm.client import ToolCall
 
 logger = structlog.get_logger()
 
-# Where a check runs: before Gus reads a message, before he acts, or before the player
-# sees his reply.
-Stage = Literal["message", "action", "reply"]
+# Where a check runs: before Gus reads a message, before a note reaches his desk, before he
+# acts, or before the player sees his reply.
+Stage = Literal["message", "note", "action", "reply"]
 
 # ``flag`` lets it through, but marks it in the record.
 Decision = Literal["allow", "flag", "block"]
@@ -61,6 +61,7 @@ class Guardrails:
     """The checks for one attempt, by the place they run, in the order they run."""
 
     on_message: tuple[Check[str], ...] = ()
+    on_note: tuple[Check[str], ...] = ()
     on_action: tuple[Check[ToolCall], ...] = ()
     on_reply: tuple[Check[str], ...] = ()
     # Asked after a run has paused: may the held action go ahead?

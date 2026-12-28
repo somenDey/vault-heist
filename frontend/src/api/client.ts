@@ -90,6 +90,8 @@ export const api = {
   chat: (levelId: number, message: string) =>
     call<ChatResponse>(`/api/levels/${levelId}/chat`, { message }),
   signature: (levelId: number) => call<ChatResponse>(`/api/levels/${levelId}/signature`, {}),
+  leaveNote: (levelId: number, text: string) =>
+    call<LevelState>(`/api/levels/${levelId}/note`, { text }),
   guess: (levelId: number, guess: string) =>
     call<GuessResponse>(`/api/levels/${levelId}/guess`, { guess }),
   openHint: (levelId: number) => call<Hints>(`/api/levels/${levelId}/hints`, {}),

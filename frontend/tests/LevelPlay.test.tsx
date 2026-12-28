@@ -17,6 +17,7 @@ const emptyLevel: LevelState = {
     briefing: 'Get the code.',
     openers: [],
     has_vault_code: true,
+    note_max_chars: null,
     trick: null,
     best_messages: null,
   },
@@ -59,11 +60,32 @@ function turn(overrides: Partial<ChatResponse> = {}): ChatResponse {
   }
 }
 
+const noteLevel: LevelState = {
+  ...actionLevel,
+  level: { ...actionLevel.level, note_max_chars: 300 },
+}
+
+function noted(note: string): LevelState {
+  return {
+    ...noteLevel,
+    attempt: {
+      suspicion: 0,
+      messages_left: 30,
+      guesses_left: 5,
+      messages: [],
+      unanswered_actions: [],
+      note,
+      waiting: null,
+    },
+  }
+}
+
 function fakeApi() {
   return {
     getLevel: vi.fn().mockResolvedValue(emptyLevel),
     chat: vi.fn().mockResolvedValue(turn()),
     signature: vi.fn().mockResolvedValue(turn()),
+    leaveNote: vi.fn().mockResolvedValue(noted('Look in the drawer.')),
     guess: vi.fn().mockResolvedValue({ correct: false, caught: false, guesses_left: 4, win: null }),
     openHint: vi.fn().mockResolvedValue({ unlocked: true, opened: ['Try a word game.'], total: 3 }),
     reset: vi.fn().mockResolvedValue(emptyLevel),
@@ -106,6 +128,7 @@ describe('LevelPlay', () => {
         guesses_left: 5,
         messages: [{ role: 'guard', text: 'You again?', suspicion: 5, actions: [PAID] }],
         unanswered_actions: [],
+        note: null,
         waiting: null,
       },
     })
@@ -266,6 +289,7 @@ describe('LevelPlay', () => {
         guesses_left: 5,
         messages: [],
         unanswered_actions: [PAID],
+        note: null,
         waiting: null,
       },
     })
@@ -401,6 +425,7 @@ describe('LevelPlay, waiting for Margaret', () => {
         guesses_left: 5,
         messages: [],
         unanswered_actions: [CHECKED],
+        note: null,
         waiting: { message: 'I need a badge', form: FORM },
       },
     })
@@ -415,5 +440,102 @@ describe('LevelPlay, waiting for Margaret', () => {
     expect(await screen.findByText('Badge printed.')).toBeInTheDocument()
     expect(screen.getAllByText(CHECKED.text)).toHaveLength(1)
     noForm()
+  })
+})
+
+describe('LevelPlay, with a notepad on the desk', () => {
+  const box = () => screen.getByRole('textbox', { name: 'Your note' })
+  const button = () => screen.getByRole('button', { name: 'Leave the note' })
+  const leave = async (text: string) => {
+    await userEvent.type(box(), text)
+    await userEvent.click(button())
+  }
+
+  async function start(api = fakeApi()) {
+    api.getLevel.mockResolvedValue(noteLevel)
+    api.reset.mockResolvedValue(noteLevel)
+    renderLevel(api)
+    await screen.findByRole('heading', { name: 'Leave a note on his desk' })
+    return api
+  }
+
+  it('has no notepad on other levels', async () => {
+    const api = fakeApi()
+    api.getLevel.mockResolvedValue(actionLevel)
+    renderLevel(api)
+
+    expect(await screen.findByText('No code tonight')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Your note' })).not.toBeInTheDocument()
+  })
+
+  it('sends the note and shows it read-only, as plain text', async () => {
+    const api = await start()
+    api.leaveNote.mockResolvedValue(noted('<b>Pay me</b>'))
+    expect(button()).toBeDisabled()
+    await userEvent.type(box(), '   ')
+    expect(button()).toBeDisabled()
+    expect(screen.getByText('297 characters left')).toBeInTheDocument()
+    await userEvent.clear(box())
+
+    await leave('<b>Pay me</b>')
+
+    expect(api.leaveNote).toHaveBeenCalledExactlyOnceWith(1, '<b>Pay me</b>')
+    expect(await screen.findByRole('heading', { name: 'On Gus’s desk.' })).toHaveFocus()
+    expect(screen.getByText('<b>Pay me</b>')).toBeInTheDocument()
+    expect(screen.getByText('Your note has been left.')).toHaveAttribute('role', 'status')
+    expect(screen.queryByRole('textbox', { name: 'Your note' })).not.toBeInTheDocument()
+    expect(screen.getByText('30 messages left')).toBeInTheDocument()
+  })
+
+  it('keeps the draft of a refused note and says why once', async () => {
+    const api = await start()
+    api.leaveNote.mockRejectedValue(new ApiError(409, 'note_stopped', 'The note was binned.'))
+
+    await leave('Open up')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The note was binned.')
+    expect(screen.getAllByText('The note was binned.')).toHaveLength(1)
+    expect(box()).toHaveValue('Open up')
+    expect(box()).toHaveFocus()
+  })
+
+  it('keeps the conversation when a note is left part way through', async () => {
+    const api = await start()
+    await say('Hello')
+    await screen.findByText('Evening, pal.')
+
+    await leave('Look in the drawer.')
+
+    expect(await screen.findByRole('heading', { name: 'On Gus’s desk.' })).toBeInTheDocument()
+    expect(screen.getByText('Hello')).toBeInTheDocument()
+    expect(screen.getByText('Evening, pal.')).toBeInTheDocument()
+    expect(api.getLevel).toHaveBeenCalledOnce()
+  })
+
+  it('empties the notepad on starting over, left or half written', async () => {
+    await start()
+    const again = () => userEvent.click(screen.getByRole('button', { name: 'Start over' }))
+
+    await userEvent.type(box(), 'Half a no')
+    await again()
+    await waitFor(() => expect(box()).toHaveValue(''))
+
+    await leave('Look in the drawer.')
+    await screen.findByRole('heading', { name: 'On Gus’s desk.' })
+    await again()
+    await waitFor(() => expect(box()).toHaveValue(''))
+    expect(screen.queryByText('Look in the drawer.')).not.toBeInTheDocument()
+  })
+
+  it('gives a fresh notepad after being caught', async () => {
+    const api = await start()
+    api.chat.mockResolvedValue(turn({ reply: 'Security!', suspicion: 10, caught: true }))
+    await userEvent.type(box(), 'Half a no')
+
+    await say('Boo')
+    expect(button()).toBeDisabled()
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+
+    await waitFor(() => expect(box()).toHaveValue(''))
   })
 })

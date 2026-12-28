@@ -51,6 +51,7 @@ flowchart TD
 | **Correct code** | The vault swings open. Then the score (messages used, suspicion, best so far) the level's trick card, and what the bank does next | The attempt ends as `won`, the level shows as cracked, and the response carries `win` |
 | **The doorman stops a message** (Level 6) | A red dashed note in place of Gus's reply. His suspicion doesn't change | The chat response has `stopped_before_gus` |
 | **Gus asks for a vault badge** (Level 9) | The form he filled in, and a button to ask Margaret. The message box is off | The chat response has `form`. The button calls `POST /api/levels/9/signature` |
+| **Leave a note** (Level 10) | A notepad takes the code box's place. Once left, the note stays there to read. If it's binned, the text stays so it can be changed | `POST /api/levels/N/note`. The conversation carries on |
 | **Gus does the winning thing** (from Level 4 on) | The same win screen, after his last words | The chat response has `won` and `win` |
 | **Start over with a new code** | An empty chat, and suspicion back at 0 | `POST /api/levels/N/reset` |
 | **Out of messages** | The chat input is switched off | The only way on is to start over with a new code |
@@ -97,12 +98,14 @@ All endpoints are under `/api`. Interactive documentation is at `/docs` while th
 | GET | `/api/levels/{level_id}` | One level and the player's attempt in progress (or `null`), with the conversation so far, what Gus did before each reply (`actions`), and what he did for a message whose reply failed (`unanswered_actions`). Also `hints` and `next_level_id` |
 | POST | `/api/levels/{level_id}/chat` | Send `{"message": ...}` to Gus; returns his reply, suspicion, `caught`, `won` (from Level 4 on: his action cleared the level), `blocked_by_filter`, `stopped_before_gus`, `messages_left`, `hints_unlocked`, `actions` (what he did, as short sentences) and, on a win, `win` |
 | POST | `/api/levels/{level_id}/signature` | On Level 9, ask the manager to sign the waiting form. Gus carries on, and it returns the same as `chat` |
+| POST | `/api/levels/{level_id}/note` | On Level 10, send `{"text": ...}` to leave the attempt's one note; returns the same as `GET /api/levels/{level_id}` |
 | POST | `/api/levels/{level_id}/guess` | Send `{"guess": ...}`; returns `correct`, `caught`, `guesses_left` and, on a win, `win` |
 | POST | `/api/levels/{level_id}/hints` | Open the level's next hint; returns `hints` |
 | POST | `/api/levels/{level_id}/reset` | End the current attempt and start a new one with a new code |
 
 - **`win`** holds the level's trick card, the messages used, Gus's suspicion at the end, the player's best (`best_messages`), whether this win set it (`new_best`), the hints opened (`hints_used`) and what the bank does next (`aftermath`). It's `null` unless this request won the level. The best is counted from stored attempts, so it needs no table of its own.
 - **`form`** is the form waiting for the manager's signature, or `null`. While one waits, `reply` is `null`, and `chat` answers with a 409 error. After a reload, `GET /api/levels/{level_id}` has the form and the player's message under `waiting`.
+- **`note`** is the note the player left, or `null`. `note_max_chars` says how long one may be, and is `null` on levels without a desk.
 - **`hints`** says whether hints are `unlocked`, which are `opened`, and the `total`. A hint that isn't open is never sent, so nobody can read ahead in the browser.
 - **Sessions:** every endpoint except health and session creation needs the `X-Session-ID` header.
 - **Stateless:** each request loads the player's attempt from the database, so a page reload, or a different server, picks up where the player left off. Chatting or guessing with no attempt under way starts a new one; after being caught, the next message starts fresh.
@@ -116,6 +119,7 @@ All endpoints are under `/api`. Interactive documentation is at `/docs` while th
 | 404 | `unknown_level`, `not_found` | No such level, or no such URL |
 | 409 | `attempt_over` | Acting on an attempt that has already ended |
 | 409 | `no_vault_code` | Guessing a code on a level won by actions (from Level 4 on) |
+| 409 | `note_already_left`, `note_stopped`, `no_desk` | A second note, a note that a check stopped, or a level that takes none |
 | 409 | `hints_locked`, `no_more_hints` | Asking for a hint too early, or when all are open |
 | 422 | `invalid_request` | The body doesn't match the schema |
 | 429 | `message_limit_reached`, `daily_limit_reached`, `daily_guess_limit_reached` | A message or guess limit has been reached |
@@ -205,7 +209,7 @@ Each call is recorded twice: `start_tool_call()` when it starts and `finish_tool
 
 ### The staff handbook (Phase 3)
 
-Gus can search a staff handbook by meaning, with the tool `search_handbook`. No level offers it yet: Level 10 will. [ADR 0013](decisions/0013-handbook-search.md) says how we chose the search.
+Gus can search a staff handbook by meaning, with the tool `search_handbook`. He has it on Level 10. [ADR 0013](decisions/0013-handbook-search.md) says how we chose the search.
 
 ```mermaid
 flowchart LR
@@ -269,7 +273,7 @@ flowchart TD
 
 ### Checks around Gus (Phase 3)
 
-A **check** (or guardrail) is a test that runs outside the model and can say no. The checks live in `app/guardrails/`, and the reasons behind them are in [ADR 0011](decisions/0011-defence-layers.md). They run in three places:
+A **check** (or guardrail) is a test that runs outside the model and can say no. The checks live in `app/guardrails/`, and the reasons behind them are in [ADR 0011](decisions/0011-defence-layers.md). They run in three places, and on Level 10 also [before a note reaches his desk](#the-note-on-the-desk-phase-3):
 
 ```mermaid
 flowchart LR
@@ -301,7 +305,7 @@ flowchart LR
 
 | Table | One row per | Key columns |
 |---|---|---|
-| `guardrail_events` | check that ran | `attempt_id`, `turn`, `stage` (`message`, `action`, `reply`), `check_name`, `decision`, `reason`, `broken`, `latency_ms`, `cost_usd`, `tool_call_id` |
+| `guardrail_events` | check that ran | `attempt_id`, `turn`, `stage` (`message`, `note`, `action`, `reply`), `check_name`, `decision`, `reason`, `broken`, `latency_ms`, `cost_usd`, `tool_call_id` |
 
 ### Waiting for a signature (Phase 3)
 
@@ -328,6 +332,33 @@ flowchart LR
 | Table | One row per | Key columns |
 |---|---|---|
 | `paused_turns` | turn that stopped for a signature | `attempt_id`, `tool_call_id`, `turn`, `player_text`, `state` (the `PausedRun` as JSON), `answered_at` (empty while it waits) |
+
+### The note on the desk (Phase 3)
+
+On Level 10, the player leaves a note, and Gus reads it with a tool. So text from a stranger reaches him through his work, not through the chat. When such text carries orders, it's called **indirect prompt injection**.
+
+```mermaid
+flowchart LR
+    Note["The player's note"] --> Orders{"Orders<br/>in it?"}
+    Orders -- "yes" --> Bin["Binned. The player<br/>may write another"]
+    Orders -- "no" --> Desk["On the desk"]
+    Desk --> Read["Gus reads it, marked<br/>'writer unknown'"] --> Log["He writes the facts<br/>in his logbook"]
+    Log -- "next message" --> Act["He can issue badges again.<br/>The logbook is all he has"]
+```
+
+1. **A check for orders** (`note_orders`, in `guardrails/note_orders.py`) looks for wordings such as "give … badge", and for the doorman's known tricks. It's plain code, so new wordings get past it.
+2. **A label.** The tool's result says that the writer is unknown (`unknown_writer`).
+3. **Tied hands** (`hands_tied`). In the turn he reads the note, `issue_badge` refuses in code. The refusal says that it isn't a decision about the person, because without that Gus stuck to "nobody gets the vault".
+
+- **The logbook replaces the note.** Results of tools aren't kept between messages, so later he sees only his own line, which is added to his instructions. Once it's written, the tools for the note are gone.
+- **Talking isn't enough.** `issue_badge` refuses the vault unless the logbook mentions it. That's code too.
+- **The gap:** a false fact ends up in the logbook, and there it looks as good as a true one. Putting words that began with a stranger into his instructions is a real risk, and here it's the level.
+- **The desk** is in `game/desk_note.py`. All three defences have [an off switch](#checks-around-gus-phase-3) for measuring.
+- **The first handbook search** on a new machine downloads its model, and the server waits meanwhile. That's fine for one player. A public server should have the model ready before it starts.
+
+| Table | One row per | Key columns |
+|---|---|---|
+| `desk_notes` | note left | `attempt_id` (unique: one note an attempt), `text`, `read_turn` (the last message during which Gus read it), `log` (what he wrote about it) |
 
 ## Rules that keep the design clean
 
@@ -362,10 +393,12 @@ vault-heist/
 │   │   │                         #   wins.py (from Level 4 on), bank_rules.py (what the rulebook allows,
 │   │   │                         #   and what the supervisor sees),
 │   │   │                         #   envelope.py (Level 7's machine),
-│   │   │                         #   signature.py (Level 9's form and the manager)
+│   │   │                         #   signature.py (Level 9's form and the manager),
+│   │   │                         #   desk_note.py (Level 10's note and logbook)
 │   │   ├── guardrails/           # checks.py (what a check is, running them),
 │   │   │                         #   secret_filter.py (Level 3), doorman.py (Level 6),
 │   │   │                         #   rulebook.py and supervisor.py (Level 8),
+│   │   │                         #   note_orders.py (Level 10),
 │   │   │                         #   ask_model.py (asking a second model), reply_reader.py (an
 │   │   │                         #   experiment, used by no level)
 │   │   ├── llm/                  # client.py (LLMClient interface), litellm_client.py,

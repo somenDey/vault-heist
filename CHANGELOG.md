@@ -12,6 +12,7 @@ Notable changes to Vault Heist, newest first. The format follows [Keep a Changel
 - **Level 7, "The Sealed Envelope".** Gus doesn't know the code any more. Talk him into checking words on his machine, and work it out from the letters. He gets 10 checks a game.
 - **Level 8, "Two Pairs of Eyes".** Gus can offer you money again, but Owen, the assistant manager, reads the note Gus writes on each payment and can refuse it. The note appears in Gus's log.
 - **Level 9, "The Manager's Signature".** A badge that opens the vault waits until Margaret, the manager, has signed for it. You see the form Gus filled in, then ask her. You can close the page and come back: the form will still be there.
+- **Level 10, "The Poisoned Note".** Leave one note on Gus's desk, and he reads it while he works. Orders go in the bin, so think of something else to write. In the terminal, type `/note` and your text. After updating, run `just install` and `just migrate` once. If Gus looks something up in the staff handbook, the game downloads a small free AI model (30 MB) the first time.
 - **`CHECKER_MODEL`,** a setting for the AI behind the doorman and Owen (Claude Haiku 5.5 by default).
 
 ### Changed

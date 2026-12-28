@@ -529,6 +529,61 @@
     transform: translateX(-5px);
   }
 }
+/* ---------- The notepad, on Gus's desk ---------- */
+
+/* It is taller than the code box, so it scrolls before it squeezes the chat away. */
+.note {
+  min-width: 0;
+  max-height: 46dvh;
+  overflow-y: auto;
+}
+.note label {
+  display: block;
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.note textarea,
+.note .paper {
+  display: block;
+  width: 100%;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-size: 17px;
+  line-height: 1.35;
+}
+.note textarea {
+  resize: none;
+}
+.note .paper {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  transform: rotate(-1deg);
+  animation: pop-in 0.35s var(--ease-spring);
+}
+.note .oops {
+  margin-bottom: 0;
+  background: var(--color-page);
+  color: var(--color-danger);
+}
+.note .foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-bottom: 5px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.note .foot .btn {
+  min-height: 44px;
+}
+
 /* Extra words, for screens with room. */
 .code-box .roomy {
   display: none;
@@ -544,6 +599,17 @@
   }
   .guard .poke {
     width: 160px;
+  }
+  /* The notepad doesn't fit as well as the chat, so the page scrolls. */
+  .level:has(.note) {
+    height: auto;
+    min-height: 100dvh;
+  }
+  .level:has(.note) .chat {
+    height: 200px;
+  }
+  .note {
+    max-height: none;
   }
 }
 @media (width < 360px) {

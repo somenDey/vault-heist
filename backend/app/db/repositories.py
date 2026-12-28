@@ -19,6 +19,7 @@ from app.agent.tools import ToolResult, ToolStatus
 from app.db.bank_store import DatabaseBankStore
 from app.db.models import (
     AttemptRecord,
+    DeskNoteRecord,
     GuardrailEventRecord,
     GuessRecord,
     HintRecord,
@@ -28,6 +29,7 @@ from app.db.models import (
     ToolCallRecord,
     utcnow,
 )
+from app.game.desk_note import DeskNote
 from app.game.engine import Attempt, ChatTurn, LevelProgress, Outcome, PausedTurn
 from app.game.guard import GuardReply
 from app.game.levels import get_level
@@ -192,6 +194,11 @@ def claim_paused_turn(db: Session, pause_id: int) -> bool:
         .values(answered_at=utcnow())
     )
     return cast(CursorResult[tuple[()]], result).rowcount == 1
+
+
+def get_desk_note(db: Session, attempt_id: int) -> DeskNoteRecord | None:
+    """The note left in an attempt, or None."""
+    return db.scalars(select(DeskNoteRecord).where(DeskNoteRecord.attempt_id == attempt_id)).first()
 
 
 def set_outcome(db: Session, attempt_id: int, outcome: str) -> None:
@@ -442,6 +449,29 @@ class DatabaseRecorder:
             return False
         with self._session_factory.begin() as db:
             return claim_paused_turn(db, paused.id)
+
+    def add_note(self, attempt: Attempt, text: str) -> bool:
+        """Store the attempt's note. False if it already has one."""
+        try:
+            with self._session_factory.begin() as db:
+                db.add(DeskNoteRecord(attempt_id=self._require_id(attempt), text=text))
+        except IntegrityError:
+            return False
+        return True
+
+    def save_note(self, attempt: Attempt, note: DeskNote) -> None:
+        """Store that Gus has read the note, or logged it."""
+        with self._session_factory.begin() as db:
+            record = get_desk_note(db, self._require_id(attempt))
+            if record is not None:
+                record.read_turn = note.read_turn
+                record.log = note.log
+
+    def desk_note(self, attempt: Attempt) -> DeskNote | None:
+        """The attempt's note, read back from its row."""
+        with self._session_factory() as db:
+            record = get_desk_note(db, self._require_id(attempt))
+            return DeskNote(record.text, record.read_turn, record.log) if record else None
 
     def bank_store(self, attempt: Attempt) -> DatabaseBankStore:
         """The attempt's bank, kept in the ``bank_*`` tables."""
