@@ -4,7 +4,7 @@
 
 ## Goal
 
-Make everything the guard does visible. Trace every request from the player's message through each model call, tool call and guardrail check, using the industry standard. Then turn that record into a feature: a "CCTV" page where anyone can replay a heist step by step and see which defence stopped it, or didn't. Add hard limits on spending, ready for the public launch.
+Make everything the guard does visible. Trace every request from the player's message through each model call, tool call and guardrail check, using the industry standard. Then turn that record into a feature: a "CCTV" page where anyone can replay a heist step by step and see which defence stopped it, or didn't. Let a visitor pick an AI thief and watch it try to rob the bank. Add hard limits on spending, ready for the public launch.
 
 ## What you'll learn
 
@@ -62,7 +62,7 @@ Each part: **Goal → Build → Learn → Done when → Branch and PR title.**
 ### Part 4: Spending limits
 
 - **Goal:** the game cannot run up a bill.
-- **Build:** a spending budget per session and a daily budget for the whole game, both enforced in code before a model call; a friendly "the bank is closed for today" state for players; a kill switch setting that turns off real model calls and falls back to the demo guard.
+- **Build:** a spending budget per session and a daily budget for the whole game, both enforced in code before a model call. They are strict by default, and whoever runs the game can set their own in `.env`. Getting started explains the limits at the step where people add their own key. The limit that Phase 4 gave the evals joins these. Also a friendly "the bank is closed for today" state for players; a kill switch setting that turns off real model calls and falls back to the demo guard.
 - **Learn:** protecting an AI service from cost overruns and abuse.
 - **Done when:** tests cover each limit and the kill switch.
 - **Branch / PR:** `feat/spending-limits` · `feat(game): enforce spending budgets`
@@ -83,7 +83,16 @@ Each part: **Goal → Build → Learn → Done when → Branch and PR title.**
 - **Done when:** component tests pass, and the page is added to the screenshots.
 - **Branch / PR:** `feat/replay-page` · `feat(frontend): add the heist replay page`
 
-### Part 7: Production logging
+### Part 7: Choose your thief
+
+- **Goal:** pick an AI, and watch it try to rob Gus.
+- **Build:** a screen where a visitor chooses a thief and a level, then watches the game message by message, with Gus's log beside it. It uses the robot thief from Phase 4 and the limits from Part 4. The screen says what a game may cost before it starts. It offers only the models this copy of the game has a key for, or can reach through Ollama. More thieves are added here, free tiers first. Gus stays on Claude.
+- **Learn:** showing two agents at work, live, and stopping them safely.
+- **Done when:** a visitor can start, watch and stop a game, tests cover the limits, and a thief that isn't available says why.
+- **Later, not here:** any AI against any AI, including a different Gus. The levels are tuned for one model.
+- **Branch / PR:** `feat/choose-your-thief` · `feat(game): watch an AI thief play`
+
+### Part 8: Production logging
 
 - **Goal:** be ready to run this in public.
 - **Build:** a request id on every log line and every error response; logs as JSON in production; errors that say enough to debug without revealing secrets or player messages where they shouldn't; a health check that reports whether the database and the model are reachable.
@@ -91,7 +100,7 @@ Each part: **Goal → Build → Learn → Done when → Branch and PR title.**
 - **Done when:** tests check the request id, and a forced error can be followed from the response to the log to the trace.
 - **Branch / PR:** `feat/production-logging` · `feat(backend): add request ids and health checks`
 
-### Part 8: Documentation and `v0.5.0`
+### Part 9: Documentation and `v0.5.0`
 
 - **Goal:** Phase 5 formally complete.
 - **Build:** update the README (with a replay screenshot), architecture, development (how to run the trace viewer), roadmap, PRD statuses and project memory; changelog and release.
@@ -109,15 +118,17 @@ Each part: **Goal → Build → Learn → Done when → Branch and PR title.**
 | 4 | Spending limits | Not started |
 | 5 | The replay data | Not started |
 | 6 | The CCTV page | Not started |
-| 7 | Production logging | Not started |
-| 8 | Documentation and `v0.5.0` | Not started |
+| 7 | Choose your thief | Not started |
+| 8 | Production logging | Not started |
+| 9 | Documentation and `v0.5.0` | Not started |
 
 ## Phase 5 definition of done
 
 - [ ] One trace per player message, covering model calls, tool calls and guardrail checks
 - [ ] Traces follow the OpenTelemetry conventions and can be sent to a viewer by changing a setting
 - [ ] No API key in any trace or log; the code of an attempt in progress is never exposed
-- [ ] Spending budgets and a kill switch, enforced in code and tested
+- [ ] Spending budgets and a kill switch, enforced in code and tested. Strict by default, and explained where people add their key
+- [ ] A visitor can choose an AI thief and watch it play
 - [ ] A replay page for finished attempts, showing which defence acted at each step
 - [ ] Request ids, JSON logs and a real health check
 - [ ] All docs updated; `v0.5.0` released

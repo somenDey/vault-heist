@@ -28,6 +28,7 @@ Put Vault Heist on the internet for anyone to play, safely and at a cost that st
 ## Carried in from earlier phases
 
 - Daily limits count per anonymous session, and new sessions are free, so a script can still brute-force a code by switching sessions (found in the Phase 1 playtest). Part 4 closes this.
+- **Open question for Part 0:** who pays for a visitor's game on the public website. A visitor can't edit `.env`. If they bring their own key, the site has to handle a secret that belongs to someone else, and must say plainly what it does with it. The other choices are a small free allowance from the site's own budget, or demo Gus only.
 
 ## Parts
 
