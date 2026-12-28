@@ -144,7 +144,7 @@ Next time, you only need `just dev`. After downloading a newer version of the ga
 ### Other ways to play
 
 - **With a free AI on your own computer:** see [using a local model](project/development.md#using-a-local-model-ollama). It needs a good graphics card.
-- **In the terminal, with no website:** run `just chat`. Type to talk to Gus, `/guess WORD` to try a code `/hint` for a hint and, on Level 10, `/note TEXT` to leave your note. `just chat --level 4` starts on Level 4.
+- **In the terminal, with no website:** run `just chat`. Type to talk to Gus, `/guess WORD` to try a code, `/hint` for a hint and, on Level 10, `/note TEXT` to leave your note. `just chat --level 4` starts on Level 4.
 
 ## How to play
 
