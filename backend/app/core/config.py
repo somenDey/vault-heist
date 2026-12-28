@@ -72,6 +72,11 @@ class Settings(BaseSettings):
     max_wrong_guesses_per_attempt: int = Field(default=5, gt=0)
     max_wrong_guesses_per_session_per_day: int = Field(default=20, gt=0)
 
+    # ---- Evals ----
+    # The most one `just eval` may spend, counting Gus and the checkers. A player's game
+    # doesn't use it.
+    eval_max_cost_usd: float = Field(default=0.50, gt=0)
+
 
 @lru_cache
 def get_settings() -> Settings:

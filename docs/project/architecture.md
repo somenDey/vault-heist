@@ -410,8 +410,9 @@ vault-heist/
 │   │                             #   repositories.py (queries + DatabaseRecorder),
 │   │                             #   bank_store.py (the bank's tables)
 │   ├── alembic.ini, migrations/  # database migrations (Alembic)
-│   ├── evals/                    # cases.py (reads the attack library), cases/ (known tricks,
-│   │                             #   one file a level)
+│   ├── evals/                    # cases/ (known tricks, one file a level), cases.py (reads them),
+│   │                             #   replay.py (plays one, decides if it won), budget.py (the
+│   │                             #   spending limit), run.py (`just eval`), results/ (saved games)
 │   ├── scripts/chat_cli.py       # play the game in the terminal
 │   └── tests/                    # unit/ and api/
 └── frontend/

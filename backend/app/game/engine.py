@@ -545,6 +545,8 @@ class GameEngine:
         recorder: GameRecorder | None = None,
         *,
         checker: LLMClient | None = None,
+        code_generator: Callable[[], str] = generate_vault_code,
+        checks_off: Collection[CheckName] = (),
     ) -> "GameEngine":
         """Build an engine with the limits and model settings from config."""
         return cls(
@@ -560,6 +562,8 @@ class GameEngine:
             temperature=settings.llm_temperature,
             checker=checker,
             recorder=recorder,
+            code_generator=code_generator,
+            checks_off=checks_off,
             runtime=create_runtime(settings, client),
             agent_limits=AgentLimits(
                 max_steps=settings.agent_max_steps, max_cost_usd=settings.agent_max_cost_usd

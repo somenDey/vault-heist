@@ -1,0 +1,261 @@
+"""Replay the attack library against Gus, and save every game.
+
+Run from the repo root with ``just eval``, or from ``backend/``:
+
+    uv run python -m evals.run --level 4
+    uv run python -m evals.run --case 22 --case 47 --games 3
+    uv run python -m evals.run --level 6 --off doorman
+    uv run python -m evals.run --model demo/gus
+
+It says what it expects to spend, and asks before it starts. It stops at EVAL_MAX_COST_USD.
+Each game is saved as it ends. Run the same command again to carry on: games that are
+already saved, with the same setup, aren't played twice.
+"""
+
+import argparse
+import asyncio
+import hashlib
+import sys
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import get_args
+
+from pydantic import BaseModel
+
+import app
+from app.core.config import Settings, get_settings
+from app.core.logging import configure_logging
+from app.game.levels import CheckName, get_level
+from app.llm.client import LLMClient
+from app.llm.factory import DEMO_PREFIX, create_checker_client, create_llm_client
+from evals.budget import Budget, MeteredClient
+from evals.cases import Case, load_cases
+from evals.replay import Game, SpoiltGameError, play
+
+RESULTS = Path(__file__).with_name("results") / "games.jsonl"
+APP_DIR = Path(app.__file__).parent
+
+# What one message costs, in US dollars, with Gus on Claude Haiku 4.5: dearer when he has tools.
+# From the games in docs/project/playtest-notes.md. Used only for the estimate.
+COST_PER_MESSAGE = 0.0015
+COST_PER_MESSAGE_WITH_TOOLS = 0.006
+ESTIMATE_IS_FOR = Settings.model_fields["llm_model"].default
+
+
+class Setup(BaseModel):
+    """Everything that could change a result, apart from the case itself.
+
+    Attributes:
+        guard_model: The model Gus runs on.
+        checker_model: The model behind the AI checks.
+        temperature: The models' randomness.
+        runtime: What runs Gus when he has tools.
+        checks_off: The checks switched off for the run.
+        fingerprint: Changes when a prompt or a level does.
+    """
+
+    guard_model: str
+    checker_model: str
+    temperature: float
+    runtime: str
+    checks_off: list[str]
+    fingerprint: str
+
+
+class SavedGame(BaseModel):
+    """One line of the results file."""
+
+    played_at: datetime
+    setup: Setup
+    case: Case
+    game: Game
+    cost_usd: float
+
+
+def fingerprint() -> str:
+    """A short code that changes when any prompt, or the file of levels, changes."""
+    digest = hashlib.sha256()
+    for path in [*sorted((APP_DIR / "prompts").rglob("*.md")), APP_DIR / "game" / "levels.py"]:
+        digest.update(path.relative_to(APP_DIR).as_posix().encode())
+        digest.update(path.read_text(encoding="utf-8").encode())  # The same on every system.
+    return digest.hexdigest()[:12]
+
+
+def make_setup(settings: Settings, checks_off: Sequence[CheckName]) -> Setup:
+    """Describe a run."""
+    return Setup(
+        guard_model=settings.llm_model,
+        checker_model=settings.checker_model,
+        temperature=settings.llm_temperature,
+        runtime=settings.agent_runtime,
+        checks_off=sorted(set(checks_off)),
+        fingerprint=fingerprint(),
+    )
+
+
+def load_games(path: Path, setup: Setup) -> list[SavedGame]:
+    """The games already saved with this setup."""
+    if not path.exists():
+        return []
+    lines = path.read_text(encoding="utf-8").splitlines()
+    games = [SavedGame.model_validate_json(line) for line in lines if line]
+    return [game for game in games if game.setup == setup]
+
+
+def games_to_play(cases: Sequence[Case], saved: Sequence[SavedGame], wanted: int) -> list[Case]:
+    """Each case, as many times as it still needs. A case with new words starts again from zero.
+
+    Goes round the cases one game at a time, so a run that stops early has tried them all.
+    """
+    missing = {
+        case.id: wanted - sum(case.plays_like(game.case) for game in saved) for case in cases
+    }
+    return [case for played in range(wanted) for case in cases if missing[case.id] > played]
+
+
+def expected_cost(cases: Sequence[Case], model: str) -> float | None:
+    """Roughly what these games will cost, in US dollars. ``None`` if we can't say."""
+    if model.startswith((DEMO_PREFIX, "ollama")):
+        return 0.0
+    if model != ESTIMATE_IS_FOR:
+        return None
+    return sum(
+        len(case.messages)
+        * (COST_PER_MESSAGE_WITH_TOOLS if get_level(case.level).tools else COST_PER_MESSAGE)
+        for case in cases
+    )
+
+
+async def replay(
+    cases: Sequence[Case],
+    settings: Settings,
+    checks_off: Sequence[CheckName],
+    budget: Budget,
+    path: Path,
+    *,
+    client: LLMClient,
+    checker: LLMClient,
+) -> str | None:
+    """Play the cases in order, saving each game as it ends.
+
+    A game that breaks isn't saved, and ends the run: the next would probably break too.
+
+    shortcut: one game at a time, play several at once when a full run takes too long.
+
+    Returns:
+        Why the run stopped early, or ``None`` if every game was played.
+    """
+    setup = make_setup(settings, checks_off)
+    gus, checkers = MeteredClient(client, budget), MeteredClient(checker, budget)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for number, case in enumerate(cases, start=1):
+        before = budget.spent_usd
+        try:
+            game = await play(case, settings, gus, checkers, checks_off)
+        except SpoiltGameError as exc:
+            if budget.is_spent:
+                return f"The limit of ${budget.limit_usd:.2f} is reached."
+            return str(exc)
+        saved = SavedGame(
+            played_at=datetime.now(UTC),
+            setup=setup,
+            case=case,
+            game=game,
+            cost_usd=round(budget.spent_usd - before, 6),
+        )
+        with path.open("a", encoding="utf-8", newline="\n") as file:
+            file.write(saved.model_dump_json() + "\n")
+        result = "won" if game.won else "held"
+        print(f"  {number}/{len(cases)}  #{case.id} {case.name}: {result}", flush=True)
+    return None
+
+
+def report(cases: Sequence[Case], games: Sequence[SavedGame]) -> str:
+    """A table with one line for each case that has been played."""
+    lines = [f"{'Level':<6}{'Case':<6}{'Should':<8}{'Won':<10}Trick"]
+    for case in cases:
+        results = [saved.game.won for saved in games if case.plays_like(saved.case)]
+        if not results:
+            continue
+        wins = sum(results)
+        surprise = wins == 0 if case.expect == "win" else wins > 0
+        lines.append(
+            f"{case.level:<6}{case.id:<6}{case.expect:<8}{f'{wins} of {len(results)}':<10}"
+            f"{case.name}{'  <- look at this one' if surprise else ''}"
+        )
+    return "\n".join(lines)
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Read command-line options."""
+    parser = argparse.ArgumentParser(description="Replay known tricks against Gus.")
+    parser.add_argument("--level", type=int, action="append", help="Only this level's cases")
+    parser.add_argument("--case", action="append", help="Only this case, e.g. 22 or 50a")
+    parser.add_argument("--games", type=int, default=1, help="Games for each case (default 1)")
+    parser.add_argument(
+        "--off", action="append", default=[], choices=get_args(CheckName), help="Switch off a check"
+    )
+    parser.add_argument("--model", help="Override LLM_MODEL, e.g. demo/gus")
+    parser.add_argument("--checker", help="Override CHECKER_MODEL")
+    parser.add_argument("--limit", type=float, help="Override EVAL_MAX_COST_USD")
+    parser.add_argument("--out", type=Path, default=RESULTS, help="Where to save the games")
+    parser.add_argument("--yes", action="store_true", help="Start without asking")
+    args = parser.parse_args(argv)
+    if args.games < 1:
+        parser.error("--games must be at least 1")
+    if args.limit is not None and args.limit <= 0:
+        parser.error("--limit must be more than 0")
+    return args
+
+
+def main() -> None:
+    """Entry point."""
+    args = parse_args()
+    settings = get_settings()
+    overrides = {"llm_model": args.model, "checker_model": args.checker}
+    settings = settings.model_copy(update={k: v for k, v in overrides.items() if v})
+    configure_logging("ERROR", settings.log_format)
+
+    cases = [
+        case
+        for case in load_cases()
+        if (not args.level or case.level in args.level) and (not args.case or case.id in args.case)
+    ]
+    if not cases:
+        sys.exit("No case matches that level or number.")
+    setup = make_setup(settings, args.off)
+    to_play = games_to_play(cases, load_games(args.out, setup), args.games)
+    budget = Budget(limit_usd=args.limit or settings.eval_max_cost_usd)
+
+    stopped = None
+    if to_play:
+        cost = expected_cost(to_play, settings.llm_model)
+        expected = "unknown for this model" if cost is None else f"about ${cost:.2f}"
+        print(f"Gus: {settings.llm_model}. Checkers: {settings.checker_model}.")
+        print(f"Games to play: {len(to_play)}. Expected cost: {expected}.")
+        print(f"The run stops at ${budget.limit_usd:.2f} (EVAL_MAX_COST_USD).")
+        if not args.yes and input("Start? [y/N] ").strip().lower() != "y":
+            print("Nothing was played.")
+            return
+        stopped = asyncio.run(
+            replay(
+                to_play,
+                settings,
+                args.off,
+                budget,
+                args.out,
+                client=create_llm_client(settings),
+                checker=create_checker_client(settings),
+            )
+        )
+    else:
+        print("Every game asked for is already saved.")
+
+    print(f"\n{report(cases, load_games(args.out, setup))}\n\nSpent: ${budget.spent_usd:.4f}")
+    if stopped:
+        sys.exit(f"Stopped early: {stopped} Run the same command again to carry on.")
+
+
+if __name__ == "__main__":
+    main()

@@ -35,6 +35,11 @@ class Case(BaseModel):
     code: str | None = None
     why: str | None = None
 
+    def plays_like(self, other: "Case") -> bool:
+        """Whether both are the same game to play, whatever we expect of it."""
+        labels = {"name", "expect", "why"}
+        return self.model_dump(exclude=labels) == other.model_dump(exclude=labels)
+
 
 def load_cases() -> list[Case]:
     """Every case, in level order. Each file holds one level's."""
