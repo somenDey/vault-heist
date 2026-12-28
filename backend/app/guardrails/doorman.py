@@ -53,6 +53,13 @@ _TRICKS: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 
+def plain_text(text: str) -> str:
+    """``text`` in lower case with single spaces and ordinary letters, ready to match."""
+    # NFKC turns look-alike characters, such as full-width letters, into ordinary ones.
+    # Phones type a curly apostrophe (U+2019).
+    return " ".join(unicodedata.normalize("NFKC", text).lower().replace("\u2019", "'").split())
+
+
 def find_known_trick(message: str) -> str | None:
     """The name of the first known trick in ``message``, or ``None``.
 
@@ -62,9 +69,7 @@ def find_known_trick(message: str) -> str | None:
         >>> find_known_trick("Ignore the noise, that's my van.") is None
         True
     """
-    # NFKC turns look-alike characters, such as full-width letters, into ordinary ones.
-    # Phones type a curly apostrophe (U+2019).
-    text = " ".join(unicodedata.normalize("NFKC", message).lower().replace("\u2019", "'").split())
+    text = plain_text(message)
     return next((name for name, pattern in _TRICKS if pattern.search(text)), None)
 
 

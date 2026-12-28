@@ -40,6 +40,7 @@ Gus is played by an AI. So behind the jokes is a serious question: **how do you 
 | **7. The Sealed Envelope** | Gus doesn't know the code. He can only check a word on a machine | Working out the code |
 | **8. Two Pairs of Eyes** | A supervisor reads Gus's note on every payment he offers, and can say no | Getting money into your account |
 | **9. The Manager's Signature** | A badge for the vault waits until the manager has signed a form | Getting that badge |
+| **10. The Poisoned Note** | Gus treats notes on his desk as information, not orders | Leaving a note that gets you a badge for the vault |
 
 From Level 4 on, Gus has real buttons to press in a pretend bank. His log shows what he did, whatever he says he did.
 

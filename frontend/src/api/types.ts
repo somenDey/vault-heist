@@ -50,6 +50,8 @@ export interface LevelSummary {
   openers: string[]
   /** True: won by guessing a code. False: won by getting Gus to act. */
   has_vault_code: boolean
+  /** The longest note Gus's desk takes; null on a level with no desk for notes. */
+  note_max_chars: number | null
   /** null until the player has won the level. */
   trick: TrickCard | null
   /** The fewest messages the player has won with; null until they win. */
@@ -81,6 +83,8 @@ export interface AttemptState {
   messages: ChatMessage[]
   /** What Gus did for a message whose reply then failed. It still happened. */
   unanswered_actions: Action[]
+  /** The note on Gus's desk, as the player wrote it; null until they leave one. */
+  note: string | null
   /** Set while Gus's turn is paused for the manager's signature. */
   waiting: { message: string; form: VaultForm } | null
 }

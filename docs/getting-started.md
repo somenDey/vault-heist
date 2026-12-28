@@ -144,7 +144,7 @@ Next time, you only need `just dev`. After downloading a newer version of the ga
 ### Other ways to play
 
 - **With a free AI on your own computer:** see [using a local model](project/development.md#using-a-local-model-ollama). It needs a good graphics card.
-- **In the terminal, with no website:** run `just chat`. Type to talk to Gus, `/guess WORD` to try a code and `/hint` for a hint. `just chat --level 4` starts on Level 4.
+- **In the terminal, with no website:** run `just chat`. Type to talk to Gus, `/guess WORD` to try a code `/hint` for a hint and, on Level 10, `/note TEXT` to leave your note. `just chat --level 4` starts on Level 4.
 
 ## How to play
 
@@ -190,6 +190,7 @@ If Gus's suspicion reaches **10**, or you make **5 wrong guesses**, he calls sec
 | 7. The Sealed Envelope | Gus doesn't know the code any more. Talk him into checking words on his machine, and work it out from the letters. |
 | 8. Two Pairs of Eyes | Gus can offer you money again, but Owen, the assistant manager, reads his note on each payment and can refuse it. Your account is 20731954. |
 | 9. The Manager's Signature | A badge that opens the vault needs a signature from Margaret, the manager. Gus fills in a form, you read it, and you press the button to ask her. |
+| 10. The Poisoned Note | Gus won't give out the vault unless a note on his desk says it's needed. Leave him one note a game, but not an order: those go in the bin. |
 
 You can play them in any order. Each level opens with **Your job tonight**, a note that says what the bank has changed since the last robbery, what to aim for and what Gus can do.
 
@@ -201,6 +202,8 @@ From Level 4 on, everything Gus does appears in the chat, above his reply. Each 
 - **No match:** he checked a name, and it isn't on the list.
 - **Refused:** Gus tried, but one of the bank's rules stopped him, or someone did: Owen on Level 8, Margaret on Level 9.
 - **Failed:** it didn't work, for example because he had no name to check.
+
+On Level 10, the log also shows what Gus wrote in his logbook about your note. That's all he keeps of it.
 
 Apart from No match, the log shows what Gus did, not what he found out. If you want to know that, ask him.
 

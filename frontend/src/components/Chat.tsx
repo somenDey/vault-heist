@@ -105,13 +105,13 @@ export function Chat({
   }, [started])
 
   function say(text: string) {
-    if (text && !thinking && canSend) onSend(text)
+    if (text && !busy && canSend) onSend(text)
   }
 
   function submit(event: FormEvent) {
     event.preventDefault()
     const text = draft.trim()
-    if (!text || thinking || !canSend) return
+    if (!text || thinking || busy || !canSend) return
     say(text)
     setDraft('')
   }
@@ -203,7 +203,11 @@ export function Chat({
             }
             autoComplete="off"
           />
-          <button type="submit" disabled={!canSend || thinking || !draft.trim()} className="btn">
+          <button
+            type="submit"
+            disabled={!canSend || thinking || busy || !draft.trim()}
+            className="btn"
+          >
             Send
           </button>
         </div>

@@ -244,11 +244,14 @@ def bank_tools(bank: Bank) -> tuple[Tool[Any], ...]:
     )
 
 
-def handbook_tool(handbook: Handbook) -> Tool[Any]:
-    """Searching the staff handbook, as a tool. It reads, and changes nothing."""
+def handbook_tool(handbook: Callable[[], Handbook]) -> Tool[Any]:
+    """Searching the staff handbook, as a tool. It reads, and changes nothing.
+
+    ``handbook`` is called on the first search, because preparing one loads a model.
+    """
 
     def search(args: HandbookArguments, _: ToolContext) -> dict[str, object]:
-        found = [match.section for match in handbook.search(args.question)]
+        found = [match.section for match in handbook().search(args.question)]
         return {
             "sections": [{"section": s.title, "text": s.text} for s in found],
             "how_to_answer": "Give the name of the section you use, for example: "

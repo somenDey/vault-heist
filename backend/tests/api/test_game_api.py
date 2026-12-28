@@ -300,6 +300,7 @@ def test_reset_starts_a_new_attempt_and_ends_the_old_one(
         "guesses_left": 5,
         "messages": [],
         "unanswered_actions": [],
+        "note": None,
         "waiting": None,
     }
     with session_factory() as db:

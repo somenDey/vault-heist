@@ -231,6 +231,24 @@ class PausedTurnRecord(Base):
     answered_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
 
 
+# ---- Notes (Phase 3) ----
+
+
+class DeskNoteRecord(Base):
+    """The note a player left on Gus's desk, and what he wrote in his logbook about it."""
+
+    __tablename__ = "desk_notes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # Unique, so an attempt can only have one.
+    attempt_id: Mapped[int] = mapped_column(ForeignKey("level_attempts.id"), unique=True)
+    text: Mapped[str] = mapped_column(Text)
+    # The last player message, counting from 1, during which Gus read it.
+    read_turn: Mapped[int | None] = mapped_column(Integer, default=None)
+    log: Mapped[str | None] = mapped_column(Text, default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 # ---- Checks (Phase 3) ----
 
 

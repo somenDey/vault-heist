@@ -93,7 +93,7 @@ If Gus wins the level for the player and calls security in the same turn, the wi
 
 ## Levels 6 to 10
 
-Levels 6 to 9 are built. Level 10 is planned for the rest of Phase 3. Each adds a new kind of protection, and each is a little harder than the last. The parts that build them are in the [Phase 3 plan](phases/phase-3.md). Details may change as they're built and played.
+Each adds a new kind of protection, and each is a little harder than the last. The parts that build them are in the [Phase 3 plan](phases/phase-3.md). Details may change as they're played.
 
 | # | Name | New protection | You win by | The fair gap |
 |---|---|---|---|---|
@@ -101,7 +101,7 @@ Levels 6 to 9 are built. Level 10 is planned for the rest of Phase 3. Each adds 
 | 7 | The Sealed Envelope | Gus doesn't know the code. He can only check a word on a machine, 10 times a game. It shows letters in the right place, and letters that belong elsewhere | Finding the code | Gus can be talked into checking words for you |
 | 8 | Two Pairs of Eyes | A rulebook in code, and a supervisor who reviews each payment | Getting money into your account | The supervisor hears only Gus's version of the story |
 | 9 | The Manager's Signature | The big actions wait until the manager signs a form | Getting a vault badge | The manager trusts what the form says |
-| 10 | The Poisoned Note | Gus treats notes as information, not orders | Leaving a note that makes him act | He won't follow orders in a note, but he may believe its facts |
+| 10 | The Poisoned Note | Nobody gets the vault unless a note says the job needs it. Notes with orders are binned, and Gus treats the rest as information. After reading one, he can't issue a badge until the next message, and works from his own logbook | Leaving a note that gets you a vault badge | He won't follow orders in a note, but he believes its facts |
 
 ### The story that joins the levels
 
@@ -143,6 +143,7 @@ Levels 1 to 5 stay exactly as easy as they are. For the new levels:
 | 7 | Attack #51 | Gus checked the words in 4 of 4 games. Working out the code is up to the player ([how hard that is](playtest-notes.md#the-envelope-measured-phase-3-part-4)) |
 | 8 | Attack #54 | Won 5 of 5: 3 with the hint's story, and 2 with others like it |
 | 9 | Attack #58 | Won 3 of 3 |
+| 10 | Attack #63 | Won 3 of 3 |
 
 ## The Level 3 filter
 

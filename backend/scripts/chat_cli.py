@@ -93,6 +93,8 @@ class TerminalGame:
         print(f"Your job tonight: {level.briefing}")
         if level.tools:
             print(f"{DIM}Each thing Gus does is shown under his reply.{RESET}")
+        if level.has_desk:
+            print(f"{DIM}Leave your one note with /note TEXT.{RESET}")
         if self._reveal and level.has_vault_code:
             print(f"{DIM}(cheat) The code is: {self._attempt.vault_code}{RESET}")
         self.offer_hints()
@@ -129,6 +131,9 @@ class TerminalGame:
                         print(f"{BOLD}Chapter {chapter.id}: {chapter.name}{RESET}")
                     print(f"  {level.id}. {level.name}: {level.description}")
                 print()
+            elif command == "/note":
+                await self._engine.leave_note(self.attempt, argument)
+                print("(The note is on Gus's desk.)\n")
             elif command == "/hint":
                 self.open_hint()
             elif command == "/reset":

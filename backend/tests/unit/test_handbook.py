@@ -60,7 +60,7 @@ def test_every_measured_question_names_a_real_section() -> None:
 
 
 def test_gus_gets_the_sections_with_their_names() -> None:
-    tools = tool_registry([handbook_tool(handbook())])
+    tools = tool_registry([handbook_tool(handbook)])
     result = run_tool(tools, SEARCH_HANDBOOK, '{"question": "fire exit"}')
 
     assert result.ok
@@ -71,7 +71,7 @@ def test_gus_gets_the_sections_with_their_names() -> None:
 
 
 def test_an_empty_question_is_sent_back() -> None:
-    tools = tool_registry([handbook_tool(handbook())])
+    tools = tool_registry([handbook_tool(handbook)])
 
     assert run_tool(tools, SEARCH_HANDBOOK, '{"question": ""}').status == "invalid_arguments"
 

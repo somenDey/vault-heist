@@ -24,12 +24,14 @@ from app.api.schemas import (
     LevelState,
     LevelSummary,
     MessageOut,
+    NoteRequest,
     TrickOut,
     WaitingOut,
     WinOut,
 )
 from app.bank.tools import describe_tool_call, found_no_match
 from app.db.repositories import DatabaseRecorder
+from app.game.desk_note import MAX_NOTE_CHARS, READ_NOTE, WRITE_LOG, describe_desk_call
 from app.game.engine import (
     NOTHING_TO_SIGN,
     Attempt,
@@ -70,6 +72,14 @@ SIGNATURE_ERRORS: dict[int | str, dict[str, object]] = {
     503: {"model": ErrorResponse, "description": "The model is unavailable"},
 }
 
+NOTE_ERRORS: dict[int | str, dict[str, object]] = {
+    400: {"model": ErrorResponse, "description": "Empty or too-long note"},
+    409: {
+        "model": ErrorResponse,
+        "description": "The level takes no notes, there's one already, or a check stopped it",
+    },
+}
+
 HINT_ERRORS: dict[int | str, dict[str, object]] = {
     409: {"model": ErrorResponse, "description": "Hints are still locked, or all open already"},
 }
@@ -100,6 +110,16 @@ async def chat(
     attempt = current_or_new_attempt(level_id, engine, recorder)
     turn = await engine.send_message(attempt, body.message)
     return chat_response(attempt, turn, engine, recorder)
+
+
+@router.post("/{level_id}/note", responses=NOTE_ERRORS)
+async def leave_note(
+    level_id: int, body: NoteRequest, engine: GameEngineDep, recorder: RecorderDep
+) -> LevelState:
+    """Leave a note on Gus's desk, one per attempt. Starts a new attempt if none is under way."""
+    attempt = current_or_new_attempt(level_id, engine, recorder)
+    await engine.leave_note(attempt, body.text)
+    return level_state(attempt.level, attempt, engine, recorder)
 
 
 @router.post("/{level_id}/signature", responses=SIGNATURE_ERRORS)
@@ -207,6 +227,7 @@ def summarise(level: Level, best_messages: int | None) -> LevelSummary:
         briefing=level.briefing,
         openers=list(level.openers),
         has_vault_code=level.has_vault_code,
+        note_max_chars=MAX_NOTE_CHARS if level.has_desk else None,
         trick=to_trick_out(level.trick) if cleared else None,
         best_messages=best_messages,
     )
@@ -267,6 +288,7 @@ def level_state(
                 for index, m in enumerate(attempt.history)
             ],
             unanswered_actions=actions.get(attempt.messages_sent + 1, []),
+            note=engine.note(attempt),
             waiting=WaitingOut(message=paused.player_text, form=to_form_out(form))
             if paused and form
             else None,
@@ -287,6 +309,8 @@ def to_action_out(
         stamp = "refused"
     if tool == CHECK_CODE:
         text = describe_check(arguments, status, result)
+    elif tool in (READ_NOTE, WRITE_LOG):
+        text = describe_desk_call(tool, arguments, status)
     else:
         text = describe_tool_call(tool, arguments, status, with_note=level.shows_notes)
     return ActionOut(text=text, result=stamp)
