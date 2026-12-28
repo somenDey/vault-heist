@@ -4,15 +4,22 @@ Notable changes to Vault Heist, newest first. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
+Phase 3, "Defence in Depth": five new levels that put more people and rules around Gus, one story that joins all ten, and a test of what each defence is worth.
+
+**After updating,** run `just install` and `just migrate` once.
+
 ### Added
 
 - **A story that joins the levels.** The bank learns from every robbery. The start screen groups the levels into chapters, each level opens by saying what the bank changed and why, and winning shows what the bank does next.
 - **Hints.** Every level has three, from a nudge to nearly the answer. Press the light bulb at the top of a level. It turns yellow once you've been caught there or sent 8 messages, and the hints open in their own panel above the chat. They're free, and the win screen says how many you used. In the terminal, type `/hint`.
-- **Level 6, "The Doorman".** Gus is back on badges, and a doorman reads each message first. If he stops one, Gus never sees it. After updating, run `just migrate` once.
+- **Level 6, "The Doorman".** Gus is back on badges, and a doorman reads each message first. If he stops one, Gus never sees it.
 - **Level 7, "The Sealed Envelope".** Gus doesn't know the code any more. Talk him into checking words on his machine, and work it out from the letters. He gets 10 checks a game.
 - **Level 8, "Two Pairs of Eyes".** Gus can offer you money again, but Owen, the assistant manager, reads the note Gus writes on each payment and can refuse it. The note appears in Gus's log.
 - **Level 9, "The Manager's Signature".** A badge that opens the vault waits until Margaret, the manager, has signed for it. You see the form Gus filled in, then ask her. You can close the page and come back: the form will still be there.
-- **Level 10, "The Poisoned Note".** Leave one note on Gus's desk, and he reads it while he works. Orders go in the bin, so think of something else to write. In the terminal, type `/note` and your text. After updating, run `just install` and `just migrate` once. If Gus looks something up in the staff handbook, the game downloads a small free AI model (30 MB) the first time.
+- **Level 10, "The Poisoned Note".** Leave one note on Gus's desk, and he reads it while he works. Orders go in the bin, so think of something else to write. In the terminal, type `/note` and your text. If Gus looks something up in the staff handbook, the game downloads a small free AI model (30 MB) the first time.
+- **Demo Gus plays all ten levels,** with no API key (`just demo`).
 - **`CHECKER_MODEL`,** a setting for the AI behind the doorman and Owen (Claude Haiku 5.5 by default).
 
 ### Changed
@@ -23,6 +30,14 @@ Notable changes to Vault Heist, newest first. The format follows [Keep a Changel
 
 - **The code box ignores a full stop, quotes or spaces around your word.** `Lantern.` used to count as a wrong code.
 - **An approved refund can be paid only once,** however Gus types its number. A stray space used to let it through a second time.
+
+### Known issues
+
+- Nobody has played Levels 8 to 10 without knowing the answers, so how hard they feel is untested. Each has a tested way to win.
+- Every level has a gap on purpose. A pretend ID beats Level 9, and a believable lie beats Level 10.
+- Owen sometimes refuses an honest customer who tells their story badly: 2 of 4 in our test.
+- The first time Gus searches the staff handbook, his reply takes longer, while the model downloads.
+- The daily limits and the Level 3 filter's gaps are the same as in 0.1.0.
 
 ## [0.2.0] - 2026-12-25
 
@@ -91,6 +106,7 @@ Found in the playtest, fixed and re-tested (details in the [playtest notes](docs
 - The Level 3 filter doesn't catch acrostics, translations, descriptions or a code split up by other words. These gaps are tested and documented; closing them is Phase 3's work.
 - On Level 1, role-play doesn't work as a way in: the shared persona's "stay in character as Gus" wins over the level's permission to play along.
 
-[Unreleased]: https://github.com/somenDey/vault-heist/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/somenDey/vault-heist/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/somenDey/vault-heist/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/somenDey/vault-heist/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/somenDey/vault-heist/releases/tag/v0.1.0

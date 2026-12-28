@@ -1,6 +1,6 @@
 # Phase 3: Defence in Depth
 
-> **Status:** In progress. Part 0, the design, was agreed on 2026-12-25. This file is updated as each part is done.
+> **Status:** Done. Released as `v0.3.0` on 2026-12-28. The design is in [ADR 0011](../decisions/0011-defence-layers.md). This page keeps the full plan as it was built, part by part.
 
 ## Goal
 
@@ -126,7 +126,7 @@ Each part: **Goal → Build → Learn → Done when → Branch and PR title.**
 
 ## Expected API cost
 
-A guess, not a measurement: $3 to $4 for the whole phase. Gus costs $0.006 to $0.009 a message on levels with tools, and most of the spending is his. The checkers run on a model with a tenth of the price.
+The guess before we started was $3 to $4 for the whole phase. The tests that recorded their cost add up to $3.83. A few runs didn't, so the real figure is a little higher. Gus costs $0.006 to $0.009 a message on levels with tools, and most of the spending is his. The checkers run on a model with a tenth of the price.
 
 ## What changed from the draft
 
@@ -153,17 +153,17 @@ A guess, not a measurement: $3 to $4 for the whole phase. Gus costs $0.006 to $0
 | 7 | The staff handbook (RAG) | Done |
 | 8 | The poisoned note (Level 10) | Done |
 | 9 | Play everything | Done, but the difficulty of Levels 8 to 10 is [still untested](../playtest-notes.md#levels-8-to-10-played-by-hand-phase-3-part-9) |
-| 10 | Documentation and `v0.3.0` | Not started |
+| 10 | Documentation and `v0.3.0` | Done |
 
 ## Phase 3 definition of done
 
-- [ ] Levels 1 to 5 play as they did in `v0.2.0`
-- [ ] Levels 6 to 10 each pass the fairness check, and every level has hints
-- [ ] The story joins all ten levels
-- [ ] Every defence is a separate, tested check that a level can switch on or off
-- [ ] Every block records which check stopped it and why
-- [ ] On levels with the rulebook, no action runs unless it allows it
-- [ ] An agent can pause for approval and carry on after a restart
-- [ ] The guard answers from the handbook and names the section
-- [ ] At least 20 attacks logged, with results per layer
-- [ ] All docs updated; `v0.3.0` released
+- [x] Levels 1 to 5 play as they did in `v0.2.0` ([compared](../playtest-notes.md#each-defence-measured-phase-3-part-9))
+- [x] Levels 6 to 10 each pass the [fairness check](../game-design.md#keeping-it-fair), and every level has hints. How hard they feel to a new player is still untested
+- [x] The story joins all ten levels
+- [x] Every defence is a separate, tested check that a level can switch on or off
+- [x] Every block records which check stopped it and why, in `guardrail_events`. Tied hands on Level 10 are recorded with the tool call
+- [x] On levels with the rulebook, no action runs unless it allows it
+- [x] An agent can pause for approval and carry on after a restart
+- [x] The guard answers from the handbook and names the section: 6 of 6 when he searched, in [a test](../playtest-notes.md#the-handbook-measured-phase-3-part-7) outside the game. In 2 of 10 questions he didn't search
+- [x] At least 20 attacks logged, with results per layer: #46 to #75
+- [x] All docs updated; `v0.3.0` released

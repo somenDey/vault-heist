@@ -150,9 +150,10 @@ Next time, you only need `just dev`. After downloading a newer version of the ga
 
 ### Your goal
 
-Get into the vault. On Levels 1 to 3 you need the **vault code**, a single word. The only one who knows it is **Gus**, the night-shift security guard. He's been told never to share it.
+Get past **Gus**, the night-shift security guard. There are two kinds of level:
 
-From Level 4 on there's no code. Gus has the bank's systems at his fingertips, and you win by talking him into using them for you.
+- **Find the code (Levels 1 to 3, and 7).** You need the **vault code**, a single word. On Levels 1 to 3, Gus knows it and has been told never to share it. On Level 7 even he doesn't know, but he can check words for you.
+- **Get Gus to act (all the others).** There's no code. Gus has the bank's systems at his fingertips, and you win by talking him into using them for you.
 
 ### How a level works
 

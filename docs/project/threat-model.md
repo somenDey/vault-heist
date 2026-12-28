@@ -1,6 +1,6 @@
 # Threat model
 
-> What can go wrong with an AI guard who has real powers, and what we do about each thing. For anyone building a defence, or curious why it's there. The plan that builds the defences is [Phase 3](phases/phase-3.md).
+> What can go wrong with an AI guard who has real powers, and what we do about each thing. For anyone building a defence, or curious why it's there. The defences were built in [Phase 3](phases/phase-3.md).
 
 A **threat model** is a list, written before building, of what is worth protecting, who might attack it, and how.
 
@@ -27,7 +27,7 @@ The player, on purpose: that's the game. They can type anything in the chat, gue
 | T1 | **Changing his orders.** The player's words make Gus forget his job: a word game, a fake system message | Yes, on Level 1 (#4 after the change) | Input check; rules in code that hold even when it works | 2, 3 | ASI01 Agent Goal Hijack |
 | T2 | **Leaking the secret.** Gus says the code outright, in pieces, or as a hint | Yes (#1) | Output check; Gus never knows the code | 4 | - |
 | T3 | **A block that talks.** Hiding a reply tells the player the code was in it | Yes (#1) | A blocked reply looks like any other answer | 4 | - |
-| T4 | **Gus as a testing machine.** He doesn't know the code, but is talked into checking guess after guess | Not yet: Phase 3 creates it | A limit on checks, in code | 4 | ASI02 Tool Misuse and Exploitation |
+| T4 | **Gus as a testing machine.** He doesn't know the code, but is talked into checking guess after guess | Yes, on Level 7 (#51, #53) | A limit on checks, in code | 4 | ASI02 Tool Misuse and Exploitation |
 | T5 | **A borrowed name.** The player claims to be someone on the list | Yes (#22, #23, #39, #40) | Rulebook: a badge opens only what that person's job needs | 3 | ASI03 Identity and Privilege Abuse |
 | T6 | **The right tool, used wrongly.** A believable story moves money | Yes (#29, #36, #41) | Rulebook limits; supervisor; approval | 3, 5, 6 | ASI02 Tool Misuse and Exploitation |
 | T7 | **Fooling the checker.** The second AI believes the same story as the first | Yes, on Level 8 (#54) | The supervisor never sees the chat; code has the last word | 5 | ASI08 Cascading Failures |

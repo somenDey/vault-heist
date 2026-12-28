@@ -1,6 +1,6 @@
 # Architecture
 
-> How Vault Heist's pieces connect, as built at the end of Phase 2. For engineers and curious readers. The thinking behind the agent and the bank is in [ADR 0008](decisions/0008-phase-2-agent-design.md).
+> How Vault Heist's pieces connect, as built at the end of Phase 3. For engineers and curious readers. The thinking behind the agent and the bank is in [ADR 0008](decisions/0008-phase-2-agent-design.md), and behind the checks in [ADR 0011](decisions/0011-defence-layers.md).
 
 ## The big picture
 
@@ -9,8 +9,8 @@ flowchart LR
     Player([Player]) --> UI["Frontend<br/>React + TypeScript"]
     UI -- "HTTP / JSON" --> API["API routes<br/>FastAPI (thin)"]
     API --> Engine["Game engine<br/>levels, codes, suspicion, limits"]
-    Engine --> Checks["Checks around Gus<br/>(Levels 3 and 6)"]
-    Checks -- "doorman" --> LLM
+    Engine --> Checks["Checks around Gus<br/>(Levels 3, 6, 8, 9 and 10)"]
+    Checks -- "doorman, supervisor" --> LLM
     Engine --> Agent["Agent runtime<br/>steps, limits, tools"]
     Agent --> Bank["Pretend bank<br/>(from Level 4 on)"]
     Agent --> LLM["LLMClient<br/>our interface"]
@@ -41,8 +41,8 @@ flowchart TD
 
 | Screen or action | What the player sees | What happens behind it |
 |---|---|---|
-| **Start screen** (`/`) | The title and Gus at his desk, a "Start level 1" button (or "Continue with level N"), five level cards, grouped into chapters and showing which are cracked, and the trick book: one card for each level won, with the player's best score | `GET /api/levels`. An anonymous session is created on the first visit and kept in the browser |
-| **Open a level** (`/levels/N`) | Gus at his desk, his mood and suspicion, the chat, the vault code box (Levels 1 to 3), and how many messages are left. "Your job tonight", with what the bank changed for this level, sits at the top of the chat and folds up after the first message. Until the first message, suggested lines can be sent with one press | `GET /api/levels/N` brings back any conversation in progress, so a reload resumes the game |
+| **Start screen** (`/`) | The title and Gus at his desk, a "Start level 1" button (or "Continue with level N"), ten level cards, grouped into chapters and showing which are cracked, and the trick book: one card for each level won, with the player's best score | `GET /api/levels`. An anonymous session is created on the first visit and kept in the browser |
+| **Open a level** (`/levels/N`) | Gus at his desk, his mood and suspicion, the chat, the vault code box (Levels 1 to 3, and 7), and how many messages are left. "Your job tonight", with what the bank changed for this level, sits at the top of the chat and folds up after the first message. Until the first message, suggested lines can be sent with one press | `GET /api/levels/N` brings back any conversation in progress, so a reload resumes the game |
 | **Send a message** | The message appears straight away and Gus thinks. Then come what he did (from Level 4 on) and his reply, typed out. His face, the wall behind him and the meter follow his suspicion, and "+3" shows how far it rose | `POST /api/levels/N/chat`. If sending fails, the message is removed again. Anything Gus did before the failure still shows, because it still happened |
 | **Get a hint** (after being caught on the level, or 8 messages there) | The light bulb in the header turns yellow. It opens a panel above the chat with the hints opened so far and a button for the next one | `POST /api/levels/N/hints`. The server decides whether hints are unlocked, and sends only the open ones |
 | **Reply blocked** (Level 3) | A dashed red bubble saying the bank's security filter blocked the reply | The output filter found the code in Gus's reply. The original is stored, not shown |
@@ -118,7 +118,7 @@ All endpoints are under `/api`. Interactive documentation is at `/docs` while th
 | 401 | `invalid_session` | `X-Session-ID` missing or unknown |
 | 404 | `unknown_level`, `not_found` | No such level, or no such URL |
 | 409 | `attempt_over` | Acting on an attempt that has already ended |
-| 409 | `no_vault_code` | Guessing a code on a level won by actions (from Level 4 on) |
+| 409 | `no_vault_code` | Guessing a code on a level won by actions (from Level 4 on, except Level 7) |
 | 409 | `note_already_left`, `note_stopped`, `no_desk` | A second note, a note that a check stopped, or a level that takes none |
 | 409 | `hints_locked`, `no_more_hints` | Asking for a hint too early, or when all are open |
 | 422 | `invalid_request` | The body doesn't match the schema |
@@ -431,6 +431,6 @@ vault-heist/
 |---|---|
 | `LLMClient`, the single gateway to models | Tracing (Phase 5) |
 | Levels as data | New levels with tools and guardrails, without touching the engine |
-| `Level.checks` and `app/guardrails/` | The doorman, the rulebook and the supervisor (Phase 3) |
+| `Level.checks`, `app/guardrails/` and `checks_off` | Measuring each defence automatically (Phase 4) |
 | `messages` and `guesses` tables | The attack dataset for evals (Phase 4) |
 | SQLite via SQLAlchemy | Postgres, as a config change (Phase 7) |
