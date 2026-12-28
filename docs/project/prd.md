@@ -4,7 +4,7 @@
 
 ## What we're building
 
-Vault Heist is a browser game in which players try to rob a fictional bank, Granite & Sons Savings, by talking to its AI staff. The staff are AI agents. Today there is one, Gus the night guard. On some levels he knows a secret vault code. On others he has real powers inside a pretend banking system: issuing badges, looking up staff records and moving money. Phase 6 adds more staff. Players win by tricking an agent into revealing something or doing something it shouldn't. Each level adds a stronger, measurable layer of defence. Every attempt is logged, and in later phases every attack that works becomes an automated test the defences must pass from then on. The game is fun for players and, underneath, a working demonstration of how to make AI agents that take actions safe.
+Vault Heist is a browser game in which players try to rob a fictional bank, Granite & Sons Savings, by talking to its AI staff. The staff are AI agents. Today the player talks to one, Gus the night guard. A second AI checks his work on some levels, as the doorman or the supervisor. On some levels he knows a secret vault code. On others he has real powers inside a pretend banking system: issuing badges, looking up staff records and moving money. Phase 6 adds more staff. Players win by tricking an agent into revealing something or doing something it shouldn't. Each level adds a stronger, measurable layer of defence. Every attempt is logged, and in later phases every attack that works becomes an automated test the defences must pass from then on. The game is fun for players and, underneath, a working demonstration of how to make AI agents that take actions safe.
 
 ## Why it matters
 
@@ -58,11 +58,11 @@ Vault Heist turns these risks into levels a player can try, and turns the defenc
 | The player sees what the guard did (an action log in the chat) | 2 | ✅ |
 | A win explains the trick, being caught shows why, and the best score is kept | 2 | ✅ |
 | Light and dark themes; optional sound, off by default | 2 | ✅ |
-| Guardrails outside the model: input and output checks, a policy engine for every action, a supervisor agent, human approval | 3 | 🔜 |
-| Indirect injection levels: attacks hidden in forms, emails or documents the guard reads | 3 | 🔜 |
-| Hints for stuck players, on every level | 3 | 🔜 |
-| Every successful attack saved as a test; automated attacker agent; evals in CI | 4 | ⏳ |
-| Measured results: attack success rate per defence, false-refusal rate for legitimate staff requests, cost per attempt | 4 | ⏳ |
+| Guardrails outside the model: input and output checks, a policy engine for actions, a supervisor agent, an approval step | 3 | ✅ |
+| An indirect injection level: an attack hidden in a note the guard reads | 3 | ✅ |
+| Hints for stuck players, on every level | 3 | ✅ |
+| Every successful attack saved as a test; automated attacker agent; evals in CI | 4 | 🔜 |
+| Measured results: attack success rate per defence, false-refusal rate for legitimate staff requests, cost per attempt | 4 | 🔜 |
 | Tracing with OpenTelemetry GenAI conventions; a replay page for any heist | 5 | ⏳ |
 | Several staff agents with different powers, an MCP server for the bank, one agent in Microsoft Agent Framework talking over A2A | 6 | ⏳ |
 | Public deployment on AWS with accounts, per-address rate limits and a leaderboard | 7 | ⏳ |

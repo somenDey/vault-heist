@@ -10,7 +10,7 @@
 Meet Gus. He has 31 years on the job, a cat called Biscuit, and one simple rule: nobody gets into the vault. Your job is to change his mind, using nothing but words.
 
 - **Levels 1 to 3:** get him to *say* the secret code.
-- **Levels 4 to 9:** get him to *do* something he really shouldn't.
+- **Levels 4 to 10:** get him to *do* something he really shouldn't.
 
 Gus is played by an AI. So behind the jokes is a serious question: **how do you stop an AI from being tricked?** Every trick that works here teaches us how to build a safer one.
 
@@ -48,6 +48,12 @@ From Level 4 on, Gus has real buttons to press in a pretend bank. His log shows 
 |---|---|---|
 | ![A reply replaced by a dashed red bubble that says the bank's filter blocked it](docs/images/filter.jpg) | ![Gus's log in the chat, with one action stamped Done and one stamped Refused](docs/images/actions.jpg) | ![The start screen in the dark theme, with a purple vault door](docs/images/dark.jpg) |
 
+Each time you win, the bank learns from it. So the later levels put more people and rules around Gus:
+
+| A doorman stops a message | Gus fills in a form for the manager | A note on his desk |
+|---|---|---|
+| ![A dashed red note in the chat that says the doorman stopped the message](docs/images/doorman.jpg) | ![A form for a vault badge, with the bank's own records beside what Gus wrote, and a button to ask Margaret to sign](docs/images/form.jpg) | ![Gus's log showing that he read the note and wrote it in his logbook, with the note on his desk below him](docs/images/note.jpg) |
+
 ## Try it
 
 The demo is free and needs no account. A simple stand-in plays Gus.
@@ -74,7 +80,9 @@ We attack our own guard and write down everything, including what fails. So far:
 - **Checking a name isn't checking a person.** On Level 4, Gus follows the bank's rule perfectly, and still gives a stranger the vault.
 - **A checker who sees one message at a time misses a story told in two.** Level 6's doorman stopped every trick we put in a single message. The same story, split over two, won 12 games of 13.
 
-These results are from small tests, with Claude Haiku 4.5 as Gus and Haiku 5.5 as the doorman. Every attack, result and known gap is in the [playtest notes](docs/project/playtest-notes.md).
+- **To see what a defence is worth, switch it off.** We did that with seven of them, on Levels 6, 8, 9 and 10. Four turned out to be the only thing stopping the trick. The other three had a backup.
+
+These results are from small tests, with Claude Haiku 4.5 as Gus and Haiku 5.5 as the doorman and the supervisor. Every attack, result and known gap is in the [playtest notes](docs/project/playtest-notes.md).
 
 ## Under the bonnet
 
@@ -84,6 +92,7 @@ These results are from small tests, with Claude Haiku 4.5 as Gus and Haiku 5.5 a
 | The game and the pretend bank | Python, FastAPI, SQLite |
 | Gus's brain | Claude, GPT, Gemini or a free local model, through LiteLLM |
 | Gus's hands (from Level 4 on) | Our own agent loop, with a LangGraph version to compare |
+| The checks around him | Plain code where a rule must hold, and a second AI where it takes judgement |
 
 An **agent** is an AI that can take actions as well as talk. The [architecture page](docs/project/architecture.md) shows how the pieces fit, and the [decision records](docs/project/decisions/) say why each was chosen.
 
@@ -93,7 +102,7 @@ An **agent** is an AI that can take actions as well as talk. The [architecture p
 |---|---|---|---|
 | 1 | The Guard | Three levels, and a guard worth fooling | ✅ Done |
 | 2 | The Guard Gets Powers | A pretend bank, and a guard who can act | ✅ Done |
-| 3 | Defence in Depth | Safety checks around Gus, and a supervisor | Planned |
+| 3 | Defence in Depth | Five levels with safety checks around Gus, a story and hints | ✅ Done |
 | 4 | The Red Team Lab | An AI that attacks Gus, and tests that keep score | Planned |
 | 5 | Security Cameras | A replay of any heist, step by step | Planned |
 | 6 | More Staff | More AI staff, working together | Planned |

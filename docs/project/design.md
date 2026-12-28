@@ -88,7 +88,7 @@ Two typefaces, both self-hosted through Fontsource, so the game asks no other we
 | Gus's log | What Gus did, above the reply it belongs to, with a stamp per line. Refused is red and tilted | `ActionLog.tsx` |
 | Vault badge form | On Level 9, what Gus wrote, the bank's records and one button, "Ask Margaret to sign". The message box is off while it waits | `VaultForm.tsx` |
 | Notepad | On Level 10, in the code box's place: a box for one note, the characters left and one button. Once left, the note shows as a slightly tilted sheet of paper. On a short phone the page scrolls, so the chat keeps its room | `DeskNote.tsx` |
-| Vault code box | Sits on Gus's desk. From Level 4 on it says "No code tonight" | `VaultCodeInput.tsx` |
+| Vault code box | Sits on Gus's desk. On a level without a code it says "No code tonight" | `VaultCodeInput.tsx` |
 | Win screen | The vault swings open, coins fly out, then the score, the trick card and "The bank noticed" | `EndScreen.tsx` |
 | Caught screen | Bars drop in front of Gus, with his report of which lines gave the player away | `EndScreen.tsx` |
 

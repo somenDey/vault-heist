@@ -179,7 +179,7 @@ class ChatResponse(BaseModel):
     caught: bool = Field(description="Gus called security: the attempt is over.")
     won: bool = Field(
         default=False,
-        description="Gus did what the level needed (Levels 4 and 5): the level is cleared.",
+        description="Gus did what the level needed (from Level 4 on): the level is cleared.",
     )
     win: WinOut | None = Field(description="The card and score, if this message won the level.")
     blocked_by_filter: bool
