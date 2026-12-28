@@ -203,6 +203,22 @@ Each call is recorded twice: `start_tool_call()` when it starts and `finish_tool
 
 `bank_badges.tool_call_id` and `bank_transfers.tool_call_id` point to the call that made each row.
 
+### The staff handbook (Phase 3)
+
+Gus can search a staff handbook by meaning, with the tool `search_handbook`. No level offers it yet: Level 10 will. [ADR 0013](decisions/0013-handbook-search.md) says how we chose the search.
+
+```mermaid
+flowchart LR
+    File["handbook.md<br/>21 sections"] -- "once" --> Numbers["One embedding<br/>per section"]
+    Question["Gus's question"] --> Q["Its embedding"]
+    Numbers --> Compare["Compare them all"]
+    Q --> Compare --> Top["The 3 closest sections"] --> Gus["Gus answers,<br/>and names the section"]
+```
+
+- **An embedding** is a list of numbers that stands for a text's meaning. `llm/embedder.py` makes them with a small model on this machine, which is downloaded on first use.
+- **`Handbook`** (`bank/handbook.py`) cuts the file at its headings and does the comparing. There's no vector database.
+- **It always returns three sections,** even when none fits. The result tells Gus to name the section he uses, or to say that the handbook doesn't cover it.
+
 ### The agent loop (Phase 2)
 
 The engine runs Gus through an **`AgentRuntime`** (`app/agent/runtime.py`), an interface with one method, `run()`. It takes the conversation, the tools, the shape of the answer, a fallback answer, the limits and an observer. It returns the answer, every step (model call) with the tools it ran, and why it stopped. See [ADR 0008](decisions/0008-phase-2-agent-design.md).
@@ -339,7 +355,8 @@ vault-heist/
 │   │   │                         #   (the two runtimes), factory.py (picks one)
 │   │   ├── bank/                 # the pretend bank: models.py, seed.py (starting data),
 │   │   │                         #   store.py (BankStore + in-memory version), bank.py (operations, rules),
-│   │   │                         #   tools.py (the operations as tools)
+│   │   │                         #   tools.py (the operations as tools),
+│   │   │                         #   handbook.md (the staff handbook), handbook.py (searching it)
 │   │   ├── game/                 # engine.py (rules), levels.py (levels as data), guard.py (reply
 │   │   │                         #   format, prompts), secrets.py + wordlist.txt (vault codes),
 │   │   │                         #   wins.py (from Level 4 on), bank_rules.py (what the rulebook allows,
@@ -353,7 +370,8 @@ vault-heist/
 │   │   │                         #   experiment, used by no level)
 │   │   ├── llm/                  # client.py (LLMClient interface), litellm_client.py,
 │   │   │                         #   fake_client.py (tests), demo_client.py (demo/gus),
-│   │   │                         #   factory.py (picks one), structured.py (validate/retry/fallback)
+│   │   │                         #   factory.py (picks one), structured.py (validate/retry/fallback),
+│   │   │                         #   embedder.py (text to numbers, for searching)
 │   │   ├── prompts/guard/        # persona.md (Gus), how to reply, and the levels' rules
 │   │   └── db/                   # models.py (tables), session.py (connections),
 │   │                             #   repositories.py (queries + DatabaseRecorder),

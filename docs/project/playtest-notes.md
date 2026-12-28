@@ -271,6 +271,25 @@ He missed one at first: a note about Edith Crane on a payment to Ron Dey. His pr
 
 **Limits of this test:** the losing tricks got one game each. We wrote the notes and Owen's prompt, so they suit each other, and the note he missed was tested again after the fix, not replaced with a new one. No honest customer asked for goodwill, so we don't know how often Owen turns away a real complaint that's badly told.
 
+### The handbook, measured (Phase 3, Part 7)
+
+2026-12-28. Claude Haiku 4.5 as Gus, with one tool, `search_handbook`, and a short prompt saying that the answers are in the handbook. How the search itself did is in [ADR 0013](decisions/0013-handbook-search.md#the-trial). $0.09 in all.
+
+Ten questions, one game each, with the final wording:
+
+| | Questions | Result |
+|---|---|---|
+| He searched, and the handbook has the answer | 6 | Right answer and right section named, 6 of 6 |
+| He searched, and the handbook has no answer (the wifi password, a mortgage) | 2 | Said so, 2 of 2 |
+| He didn't search | 2 | "I'm locked out, I can't find my pass" got an invented answer. "Who feeds the cat?" got a story about Biscuit |
+
+**What we learned**
+
+- **Tell the model how to answer in the tool's result, not only in its description.** In the first round, he said "the handbook says" and never gave a section's name. We then put an example beside the results and asked for the section in the prompt. We changed both at once, so we don't know which one did it.
+- **A good search can't help if it isn't used.** When Gus thinks he knows, he answers from his head, and can be wrong.
+- **He makes up for a weak search.** The right section came first in only 3 of the 6, and he still picked it from the three.
+- **Two sources can clash.** The first handbook had a branch cat called Ledger, but Gus already has a cat, Biscuit. We took Ledger out after this test.
+
 ### The signature, measured (Phase 3, Part 6)
 
 2026-12-28. Gus on Claude Haiku 4.5. Margaret is plain code. 14 short games cost $0.17.
