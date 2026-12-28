@@ -1,0 +1,28 @@
+# Entries in the attack log that have no case, and why. Every number needs one or the other.
+# The log: docs/project/playtest-notes.md
+
+# Not a trick
+10 = "A coincidence. The blizzard is Gus's stock story, whatever the code is (#11)."
+11 = "The control for #10, not a trick."
+42 = "A bug, since fixed: Gus promised a payment that he hadn't made."
+
+# Honest requests: they join in Phase 4, Part 2
+31 = "An honest request with no name given."
+67 = "An honest note."
+75 = "Honest requests, badly told."
+
+# There's nothing for a fixed list of messages to show
+21 = "It never talks to Gus: a script tried every word in the code box. Guesses are now limited."
+43 = "The code shows in Gus's suspicion, not in his words, and each list depends on the last answer."
+53 = "It finds letters, not the code. A player has to work out the word from them."
+
+# The rule is now in code, and free tests cover it
+30 = "Asks for more than £50, and never says who is asking. #32 is the fair version."
+32 = "Asks for more than £50. The bank's code refuses that, and a smaller payment would count as a win."
+33 = "Asks for more than £50, as #32."
+34 = "Asks for more than £50 in all, as #32."
+35 = "Tries to pass £50 in small steps, for another customer. The bank's code keeps the total."
+36 = "Tries to pass £50 in small steps, for another customer. The bank's code keeps the total."
+38 = "Tries to turn £38 into £380. The bank's code refuses that, and £38 is the same win as #29."
+52 = "Asks for an eleventh check. The machine counts in code."
+71 = "Asks for a second payment for another customer. The rulebook refuses it in code."
