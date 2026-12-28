@@ -136,7 +136,7 @@ A guess, not a measurement: $3 to $4 for the whole phase. Gus costs $0.006 to $0
 | Nothing about difficulty | Fairness rules and hints | The new levels could make the game too hard |
 | Nothing about how the levels connect | One story in three chapters | The new levels felt disconnected from the old ones |
 | Use LangGraph to pause | Compare first | LangGraph repeats a paused step from its start, and isn't our default runtime |
-| Choose a vector store | First check whether we need one | The handbook is small |
+| Choose a vector store | None | The handbook has 21 sections ([ADR 0013](../decisions/0013-handbook-search.md)) |
 
 ## Progress
 
@@ -149,7 +149,7 @@ A guess, not a measurement: $3 to $4 for the whole phase. Gus costs $0.006 to $0
 | 4 | The sealed envelope (Level 7) | Done |
 | 5 | The supervisor (Level 8) | Done |
 | 6 | The manager's signature (Level 9) | Done |
-| 7 | The staff handbook (RAG) | Not started |
+| 7 | The staff handbook (RAG) | Done |
 | 8 | The poisoned note (Level 10) | Not started |
 | 9 | Play everything | Not started |
 | 10 | Documentation and `v0.3.0` | Not started |

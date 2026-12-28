@@ -339,6 +339,17 @@ uv run --directory backend python -m scripts.try_tools --model ollama_chat/grani
 
 `--required` forces a tool on the first call only. Each run costs about half a US cent on Claude Haiku 4.5 (measured 2026-12-24).
 
+### Searching the staff handbook
+
+`scripts/search_handbook.py` shows the three sections closest to a question. It's free. The first run downloads a 30 MB model. With no question, it measures the search on 46 questions with known answers.
+
+```powershell
+uv run --directory backend python -m scripts.search_handbook "I'm locked out"
+uv run --directory backend python -m scripts.search_handbook
+```
+
+Run the measurement again after changing the handbook or the embedding model.
+
 ### Using a local model (Ollama)
 
 Local models are free and private, and good for fast iteration. Install [Ollama](https://ollama.com/), download a model, and point `LLM_MODEL` at it with the `ollama_chat/` prefix:

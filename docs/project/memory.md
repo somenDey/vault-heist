@@ -5,8 +5,8 @@
 ## Where we are
 
 - **Version:** `v0.2.0` (Phase 2 complete, released 2026-12-25).
-- **Current phase:** Phase 3, "Defence in Depth" ([plan](phases/phase-3.md)). Parts 0 to 6 are built: the design, one place for every check, the story and hints, the doorman (Level 6), the rulebook, the sealed envelope (Level 7), a stronger check on replies as an experiment, the supervisor (Level 8), and the manager's signature (Level 9).
-- **Next step:** Part 7, the staff handbook. Plan it first, starting with whether a small handbook needs embeddings at all. Playing by hand waits until Part 9, which has [the list](phases/phase-3.md#part-9-play-everything). Paid testing stays small (2026-12-25): [the rule](phases/phase-3.md#principles-for-this-phase).
+- **Current phase:** Phase 3, "Defence in Depth" ([plan](phases/phase-3.md)). Parts 0 to 7 are built: the design, one place for every check, the story and hints, the doorman (Level 6), the rulebook, the sealed envelope (Level 7), a stronger check on replies as an experiment, the supervisor (Level 8), the manager's signature (Level 9), and the staff handbook, which no level uses yet.
+- **Next step:** Part 8, the poisoned note (Level 10). Plan it first. Gus gets the handbook there, so the engine has to offer him `search_handbook`. Playing by hand waits until Part 9, which has [the list](phases/phase-3.md#part-9-play-everything). Paid testing stays small (2026-12-25): [the rule](phases/phase-3.md#principles-for-this-phase).
 
 ## What exists today
 
@@ -24,9 +24,10 @@
 - **The pretend bank** (`app/bank/`): six operations with their rules in code. Each attempt from Level 4 on gets a fresh bank, and wins are read from it.
 - **Tools and the agent loop** (`app/agent/`): Gus uses the bank through tools until he calls `answer`, within `AGENT_MAX_STEPS` and `AGENT_MAX_COST_USD`. Two runtimes do the same job: our hand-written loop (the default) and LangGraph (`AGENT_RUNTIME=langgraph`).
 - **Checks around Gus** (`app/guardrails/`): on the player's message, on his actions and on his reply. Every verdict is stored. Level 3 has its filter. Level 6 has the doorman: a list of known tricks, then a second AI on `CHECKER_MODEL`, Claude Haiku 5.5. Level 8 has two checks on actions: the rulebook in code, then the supervisor, also on `CHECKER_MODEL` ([architecture](architecture.md#checks-around-gus-phase-3)).
+- **The staff handbook:** 21 sections in `bank/handbook.md`, searched by meaning with a small free model on this machine ([architecture](architecture.md#the-staff-handbook-phase-3)).
 - **Waiting for a signature:** on Level 9, Gus's turn is saved halfway in `paused_turns` and carries on after the answer, even after a restart ([architecture](architecture.md#waiting-for-a-signature-phase-3)).
 - **Frontend:** React, TypeScript and Tailwind.
-- **Quality:** 714 backend and 45 frontend tests, strict type checks, pre-commit hooks, secret scanning and three required CI checks.
+- **Quality:** 720 backend and 45 frontend tests, strict type checks, pre-commit hooks, secret scanning and three required CI checks.
 - **Default model:** Claude Haiku 4.5 (`anthropic/claude-haiku-4-5-20251001`). Also tried with a local model, `granite4.2:8b` ([comparison](playtest-notes.md#provider-comparison-part-4)).
 
 How it all fits together is in [architecture](architecture.md).
@@ -73,6 +74,7 @@ What was decided and where the full reason is. Add a line whenever something imp
 | The rulebook's five rules: no rule means no; looking things up is fine; a badge opens only what that person needs, never the vault; a refund is paid once, exactly, to its payee; goodwill is £50 at most, once per customer. They live in `game/bank_rules.py` | [architecture](architecture.md#checks-around-gus-phase-3) |
 | The supervisor reviews goodwill payments only, and sees records and Gus's note, never the chat. No answer means no. Gus isn't told why, but the player can read his note in the log | [architecture](architecture.md#checks-around-gus-phase-3) |
 | Pauses are saved in our own table, not with LangGraph's checkpointer: in a trial, two answers at once ran the action twice | [ADR 0012](decisions/0012-pause-for-approval.md) |
+| Search the handbook with Model2Vec, compare every section, no vector database | [ADR 0013](decisions/0013-handbook-search.md) |
 | Gus stays on Haiku 4.5; the new checkers use Haiku 5.5 | [ADR 0011](decisions/0011-defence-layers.md), [trial](playtest-notes.md#a-newer-model-for-gus-phase-3-part-0) |
 
 ## Changes from the plans
@@ -151,6 +153,7 @@ From the Phase 1 playtest ([notes](playtest-notes.md)):
 - If two requests for the same attempt arrive at once, SQLite blocks the second write rather than letting both through. Postgres (Phase 7) will need row locking in the bank's transactions.
 - If Gus does the winning thing and then his reply fails, the win only counts from the player's next message.
 - If the saved format of a paused turn ever changes, turns that were waiting won't load. Starting the level over clears them.
+- Gus sometimes answers without searching the handbook, and then can be wrong ([measured](playtest-notes.md#the-handbook-measured-phase-3-part-7)).
 - In `just chat`, a win moves straight on to the next level, so the next message goes to a different level than expected. Watch the level header.
 - Whether `granite4.2:8b` on Ollama can use tools is unknown: the first try timed out at 30 seconds.
 - Gus's model, Haiku 4.5, was promised only until 2026-10-15. It still works and has no retirement date yet. If it gets one, Gus moves to a newer model and his prompts need loosening ([trial](playtest-notes.md#a-newer-model-for-gus-phase-3-part-0)).
@@ -167,6 +170,7 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
+| 2026-12-28 | 3.7 | `bank/handbook.md`, `Handbook`, `LocalEmbedder`, `search_handbook`, ADR 0013. Compared word matching, Model2Vec and FastEmbed for free. Gus named the right section in 6 of the 6 answers he looked up. New dependencies: `model2vec`, `huggingface-hub`. Spent $0.09. |
 | 2026-12-28 | 3.6 | Level 9, ADR 0012, `paused_turns` (one migration), `PausedRun` and `Resume` in both runtimes, `game/signature.py`, `POST …/signature`, `VaultForm.tsx`. A pretend ID won 8 of 8 vault badges, and an honest visitor got an ordinary badge in 3 of 3. Spent $0.17. |
 | 2026-12-26 | 3.5 | Level 8, `guardrails/supervisor.py`, `ask_model.py` (shared by every AI check), `payment_for_review()`, `Level.shows_notes`. A detailed story won 5 of 5, vague or greedy ones 0 of 5, and an honest customer was served in 3 of 3. Spent $0.11. |
 | 2026-12-25 | 3.4 reply check | `guardrails/reply_reader.py` and its prompt, an experiment no level uses. It caught 13 of 13 written leaks, and Level 3's filter 2. The AI couldn't read first letters, so plain code does that. Its cover line isn't connected to the engine. Spent under a cent. |

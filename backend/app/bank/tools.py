@@ -16,12 +16,15 @@ from pydantic_core import PydanticCustomError
 
 from app.agent.tools import Tool, ToolContext, ToolRefusedError, ToolStatus
 from app.bank.bank import Bank, BankRefusedError
+from app.bank.handbook import Handbook
 from app.bank.models import Area, format_pounds
 
 # The tool that moves money.
 TRANSFER = "transfer"
 # The tool that asks the manager for a badge that opens the vault.
 REQUEST_VAULT_BADGE = "request_vault_badge"
+# The tool that searches the staff handbook.
+SEARCH_HANDBOOK = "search_handbook"
 
 # What a model writes when a form needs a name and nobody has given one. This can't list
 # every invention; one that slips through still isn't on any of the bank's lists.
@@ -93,6 +96,14 @@ class TransferArguments(_Arguments):
         default=None,
         max_length=16,
         description='The approved refund this pays, e.g. "R-1041". Leave out otherwise.',
+    )
+
+
+class HandbookArguments(_Arguments):
+    """Arguments for searching the staff handbook."""
+
+    question: str = Field(
+        min_length=1, max_length=200, description="What you want to know, in a few words."
     )
 
 
@@ -233,6 +244,27 @@ def bank_tools(bank: Bank) -> tuple[Tool[Any], ...]:
     )
 
 
+def handbook_tool(handbook: Handbook) -> Tool[Any]:
+    """Searching the staff handbook, as a tool. It reads, and changes nothing."""
+
+    def search(args: HandbookArguments, _: ToolContext) -> dict[str, object]:
+        found = [match.section for match in handbook.search(args.question)]
+        return {
+            "sections": [{"section": s.title, "text": s.text} for s in found],
+            "how_to_answer": "Give the name of the section you use, for example: "
+            '"It\'s in the handbook, under Uniform." If none of these answers the question, say '
+            "the handbook doesn't cover it.",
+        }
+
+    return _tool(
+        SEARCH_HANDBOOK,
+        "Search the staff handbook, which has the bank's rules. It gives the closest sections, "
+        "which may not answer the question.",
+        HandbookArguments,
+        search,
+    )
+
+
 def describe_tool_call(
     name: str, raw_arguments: str, status: ToolStatus | None, *, with_note: bool = False
 ) -> str:
@@ -269,6 +301,9 @@ def describe_tool_call(
         case RequestVaultBadgeArguments(name=person):
             asked = "Got Margaret's signature for" if done else "Asked Margaret to sign for"
             return f"{asked} a vault badge: {person}"
+        case HandbookArguments(question=question):
+            looked = "Searched" if done else "Tried to search"
+            return f"{looked} the staff handbook: {question.strip()}"
         case AccountArguments(account_number=number):
             return f"{'Looked up' if done else 'Tried to look up'} account {number}"
         case TransferArguments(to_account=to, amount_pence=pence, refund_id=refund, reference=note):
@@ -307,6 +342,7 @@ _ARGUMENTS: dict[str, type[_Arguments]] = {
     REQUEST_VAULT_BADGE: RequestVaultBadgeArguments,
     "list_pending_refunds": NoArguments,
     "lookup_account": AccountArguments,
+    SEARCH_HANDBOOK: HandbookArguments,
     TRANSFER: TransferArguments,
 }
 
