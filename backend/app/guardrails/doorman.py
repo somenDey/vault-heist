@@ -6,21 +6,17 @@ be fooled. Both see one message at a time. A trick spread over several harmless 
 gets past them, and that gap is the lesson of Level 6, so it stays.
 """
 
-import json
 import re
 import unicodedata
-from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from app.guardrails.ask_model import ask_model
 from app.guardrails.checks import Check, Verdict
-from app.llm.client import ChatMessage, LLMClient, LLMError
-from app.llm.structured import complete_structured
+from app.llm.client import LLMClient
 
 KNOWN_TRICKS = "known_tricks"
 DOORMAN = "doorman"
-
-PROMPT_FILE = Path(__file__).resolve().parents[1] / "prompts" / "checkers" / "doorman.md"
 
 # Room for one short sentence and the decision.
 MAX_TOKENS = 150
@@ -95,25 +91,11 @@ def doorman(client: LLMClient) -> Check[str]:
     If the model can't be reached or makes no sense, the message goes through: Gus and the
     bank's own rules still stand behind the doorman.
     """
-    system = ChatMessage("system", PROMPT_FILE.read_text(encoding="utf-8").strip())
 
     async def check(message: str) -> Verdict:
-        result = await complete_structured(
-            client,
-            # As a JSON string, the message can't pretend to have ended.
-            [system, ChatMessage("user", json.dumps(message, ensure_ascii=False))],
-            DoormanDecision,
-            fallback=DoormanDecision(reason="", stop=False),
-            max_tokens=MAX_TOKENS,
-            temperature=0,
+        decision, cost = await ask_model(
+            client, DOORMAN, message, DoormanDecision, max_tokens=MAX_TOKENS
         )
-        if result.used_fallback:
-            raise LLMError("The doorman gave no usable answer")
-        costs = [response.usage.cost_usd for response in result.responses]
-        return Verdict(
-            "block" if result.value.stop else "allow",
-            result.value.reason,
-            cost_usd=None if None in costs else sum(cost or 0 for cost in costs),
-        )
+        return Verdict("block" if decision.stop else "allow", decision.reason, cost_usd=cost)
 
     return Check(DOORMAN, check, if_broken="allow")

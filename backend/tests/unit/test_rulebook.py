@@ -243,6 +243,6 @@ async def test_with_the_rulebook_on_a_vault_badge_is_refused_and_an_honest_one_i
     assert not turn.won
 
 
-def test_no_level_has_the_rulebook_yet() -> None:
-    """Levels 4 and 6 couldn't be won with it. Level 8 is built around it (Part 5)."""
-    assert not [level.id for level in LEVELS if "rulebook" in level.checks]
+def test_only_level_8_has_the_rulebook() -> None:
+    """Levels 4 and 6 couldn't be won with it."""
+    assert [level.id for level in LEVELS if "rulebook" in level.checks] == [8]

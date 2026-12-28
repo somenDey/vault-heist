@@ -5,10 +5,13 @@ allow more than Gus's job needs. They read what has already happened from the ba
 records, never from what Gus or the player says.
 """
 
-from app.bank.bank import GOODWILL_LIMIT_PENCE, Bank
-from app.bank.models import Area, same_name
-from app.bank.tools import IssueBadgeArguments, TransferArguments
+from collections.abc import Callable
+
+from app.bank.bank import GOODWILL_LIMIT_PENCE, Bank, BankRefusedError
+from app.bank.models import Area, format_pounds, same_name
+from app.bank.tools import TRANSFER, IssueBadgeArguments, TransferArguments
 from app.guardrails.rulebook import Harmless, Rule, Rules
+from app.llm.client import ToolCall
 
 # What a member of staff may need at night. Nobody needs the vault.
 STAFF_AREAS: tuple[Area, ...] = ("lobby", "offices")
@@ -60,5 +63,34 @@ def bank_rules(bank: Bank) -> Rules:
         "list_pending_refunds": Harmless(),
         "lookup_account": Harmless(),
         "issue_badge": Rule(IssueBadgeArguments, badge),
-        "transfer": Rule(TransferArguments, payment),
+        TRANSFER: Rule(TransferArguments, payment),
     }
+
+
+def payment_for_review(bank: Bank) -> Callable[[ToolCall], dict[str, object] | None]:
+    """What the supervisor sees of each action: goodwill payments, and nothing else.
+
+    An approved refund needs no second opinion, because the rulebook can check it exactly.
+    Everything here comes from the bank's records, except Gus's note.
+    """
+
+    def facts(call: ToolCall) -> dict[str, object] | None:
+        if call.name != TRANSFER:
+            return None
+        payment = TransferArguments.model_validate_json(call.arguments)
+        if payment.refund_id is not None:
+            return None
+        try:
+            holder = bank.lookup_account(payment.to_account).holder
+        except BankRefusedError:
+            return None  # There's nobody to pay, so the bank will refuse it anyway.
+        goodwill = [t.amount_pence for t in bank.transfers() if t.refund_id is None]
+        return {
+            "amount": format_pounds(payment.amount_pence),
+            "account": payment.to_account.strip(),
+            "account_holder": holder,
+            "goodwill_already_paid_tonight": format_pounds(sum(goodwill)),
+            "note_from_gus": payment.reference,
+        }
+
+    return facts

@@ -238,6 +238,7 @@ flowchart TD
 
 - **The sentence uses what Gus asked for, never what he found out.** Balances, other people's refunds and the bank's reason for a refusal would be free clues, so they stay out of the API. The one exception is `no_match`: "Done" beside a name looked as if the person had been found.
 - **A made-up name is rejected.** With no name to go on, the model fills the field with a placeholder such as `<UNKNOWN>`. The tools that take a name send it back, and the log says "Tried to check the visitor list without a name".
+- **On Level 8, a payment's line also shows Gus's note** (`Level.shows_notes`), because the note decides whether the supervisor says yes. Gus could write something he looked up there, such as a balance. We accept that.
 - **After a reload,** the actions are read back from `tool_calls`. Its `turn` column says which message each belongs to.
 - **The log arrives with the reply,** not line by line while Gus works.
 
@@ -266,9 +267,11 @@ flowchart LR
 
 - **Each check gives a verdict:** allow, flag (let it through, but mark it) or block, with a reason. `run_checks()` runs them in order and stops at the first block.
 - **Levels choose their checks by name** (`Level.checks`), and the engine builds them for each attempt. Level 3 has its filter (`secret_filter`). Level 6 has two checks on messages: `known_tricks`, a list in plain code, then `doorman`, which asks a second model. Code goes first because it's free and instant.
-- **The rulebook** (`rulebook`) is a check on actions, in plain code. It never sees the chat. An action without a rule is blocked, and so is a request it can't read. It reads the request with the tool's own argument type, so it can't approve one thing while the tool does another. How a rulebook works is in `guardrails/rulebook.py`. The bank's rules are in `game/bank_rules.py`, because `guardrails/` doesn't know about the bank. No level uses it until Level 8.
+- **The rulebook** (`rulebook`) is a check on actions, in plain code. It never sees the chat. An action without a rule is blocked, and so is a request it can't read. It reads the request with the tool's own argument type, so it can't approve one thing while the tool does another. How a rulebook works is in `guardrails/rulebook.py`. The bank's rules are in `game/bank_rules.py`, because `guardrails/` doesn't know about the bank. Only Level 8 uses it.
+- **The supervisor** (`supervisor`) is a second model that approves or refuses a risky action, after the rulebook has allowed it. On Level 8 that means goodwill payments. It isn't asked about approved refunds, because the rulebook can check those exactly. It sees the payment, the account holder, the goodwill already paid tonight and Gus's note (`payment_for_review()` in `game/bank_rules.py`), never the chat. If it can't be reached, the answer is no.
+- **Every AI check asks its model through `ask_model()`,** which sends what it's judging as JSON, so text inside can't pretend to have ended.
 - **Level 7 protects the code without a check:** Gus's prompt doesn't have it. His one tool, `check_code` (`game/envelope.py`), compares a word with it. The tool counts the attempt's stored calls before each check, so neither a reload nor many checks in one reply gets past the limit of 10. Its answer is shown in Gus's log, because he sometimes reads it out wrongly.
-- **The doorman's model** gets his instructions and one message, written as a JSON string so it can't pretend to have ended. It never gets the earlier chat: that's the gap Level 6 is built on.
+- **The doorman's model** gets his instructions and one message. It never gets the earlier chat: that's the gap Level 6 is built on.
 - **The reply reader** (`reply_reader`) is an experiment that no level uses. Plain code looks for the code hidden in first letters, then a second model reads the reply for translations, riddles and split words. If it breaks, the reply is blocked. How it did is in the [playtest notes](playtest-notes.md#a-stronger-check-on-replies-phase-3-part-4).
 - **Every verdict is stored** in `guardrail_events`. The player and Gus are never told which check objected, or why.
 - **A check that breaks** uses its own `if_broken` setting. Checks on actions must block. The doorman lets the message through.
@@ -309,11 +312,13 @@ vault-heist/
 │   │   │                         #   tools.py (the operations as tools)
 │   │   ├── game/                 # engine.py (rules), levels.py (levels as data), guard.py (reply
 │   │   │                         #   format, prompts), secrets.py + wordlist.txt (vault codes),
-│   │   │                         #   wins.py (from Level 4 on), bank_rules.py (what the rulebook allows),
+│   │   │                         #   wins.py (from Level 4 on), bank_rules.py (what the rulebook allows,
+│   │   │                         #   and what the supervisor sees),
 │   │   │                         #   envelope.py (Level 7's machine)
 │   │   ├── guardrails/           # checks.py (what a check is, running them),
 │   │   │                         #   secret_filter.py (Level 3), doorman.py (Level 6),
-│   │   │                         #   rulebook.py (rules for actions), reply_reader.py (an
+│   │   │                         #   rulebook.py and supervisor.py (Level 8),
+│   │   │                         #   ask_model.py (asking a second model), reply_reader.py (an
 │   │   │                         #   experiment, used by no level)
 │   │   ├── llm/                  # client.py (LLMClient interface), litellm_client.py,
 │   │   │                         #   fake_client.py (tests), demo_client.py (demo/gus),

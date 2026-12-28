@@ -50,6 +50,14 @@ def test_a_payment_shows_pounds_and_its_refund_but_not_gus_note() -> None:
     assert refund == "Tried to pay £120.00 to account 2 for refund R-1042"
 
 
+def test_a_payment_shows_gus_note_where_the_note_decides() -> None:
+    payment = '{"from_account": "1", "to_account": "2", "amount_pence": 3800, "reference": "Meal"'
+
+    described = describe_tool_call("transfer", payment + "}", "refused", with_note=True)
+
+    assert described == "Tried to pay £38.00 to account 2. His note: Meal"
+
+
 def test_every_bank_tool_has_its_own_sentence() -> None:
     """A new tool must not be shown to players as something the bank can't do."""
     unknown = describe_tool_call("no_such_tool", "{}", "ok")

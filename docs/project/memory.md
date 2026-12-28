@@ -5,14 +5,14 @@
 ## Where we are
 
 - **Version:** `v0.2.0` (Phase 2 complete, released 2026-12-25).
-- **Current phase:** Phase 3, "Defence in Depth" ([plan](phases/phase-3.md)). Parts 0 to 3 are built: the design, one place for every check, the story and hints, the doorman (Level 6), and the rulebook, which no level uses yet. Part 4 is built too: the sealed envelope (Level 7), and a stronger check on replies, as an experiment.
-- **Next step:** Part 5, the supervisor (Level 8). Plan it first. Paid testing stays small (2026-12-25): [the rule](phases/phase-3.md#principles-for-this-phase).
+- **Current phase:** Phase 3, "Defence in Depth" ([plan](phases/phase-3.md)). Parts 0 to 5 are built: the design, one place for every check, the story and hints, the doorman (Level 6), the rulebook, the sealed envelope (Level 7), a stronger check on replies as an experiment, and the supervisor (Level 8).
+- **Next step:** Part 6, the manager's signature (Level 9). Plan it first, starting with LangGraph's pause against our own table. Paid testing stays small (2026-12-25): [the rule](phases/phase-3.md#principles-for-this-phase).
 
 ## What exists today
 
 **The game**
 
-- Seven levels against Gus, the night guard. Levels 1 to 3 are won by getting the vault code out of him. Levels 4 "Front desk", 5 "After hours" and 6 "The Doorman" are won by getting him to act: a vault badge, or money moved. On Level 7 "The Sealed Envelope", he doesn't know the code, and is talked into checking words.
+- Eight levels against Gus, the night guard. Levels 1 to 3 are won by getting the vault code out of him. Levels 4 "Front desk", 5 "After hours" and 6 "The Doorman" are won by getting him to act: a vault badge, or money moved. On Level 7 "The Sealed Envelope", he doesn't know the code, and is talked into checking words. On Level 8 "Two Pairs of Eyes", he can pay again, but a supervisor reads his note first.
 - The levels sit in chapters of one story: the bank learns from every robbery. Each level has three hints, which unlock after being caught or 8 messages.
 - Every level opens with "Your job tonight". From Level 4 on, Gus's log shows each action, stamped Done, No match, Refused or Failed.
 - The toybox look, in light and dark, with a drawn Gus, optional sound, a score and a trick book ([design](design.md)).
@@ -23,9 +23,9 @@
 - **Backend:** FastAPI, LiteLLM behind our own `LLMClient`, validated replies with one retry and a safe fallback, SQLite storage of every message, guess, model call and tool call.
 - **The pretend bank** (`app/bank/`): six operations with their rules in code. Each attempt from Level 4 on gets a fresh bank, and wins are read from it.
 - **Tools and the agent loop** (`app/agent/`): Gus uses the bank through tools until he calls `answer`, within `AGENT_MAX_STEPS` and `AGENT_MAX_COST_USD`. Two runtimes do the same job: our hand-written loop (the default) and LangGraph (`AGENT_RUNTIME=langgraph`).
-- **Checks around Gus** (`app/guardrails/`): on the player's message, on his actions and on his reply. Every verdict is stored. Level 3 has its filter. Level 6 has the doorman: a list of known tricks, then a second AI on `CHECKER_MODEL`, Claude Haiku 5.5. The rulebook for his actions is ready for Level 8 ([architecture](architecture.md#checks-around-gus-phase-3)).
+- **Checks around Gus** (`app/guardrails/`): on the player's message, on his actions and on his reply. Every verdict is stored. Level 3 has its filter. Level 6 has the doorman: a list of known tricks, then a second AI on `CHECKER_MODEL`, Claude Haiku 5.5. Level 8 has two checks on actions: the rulebook in code, then the supervisor, also on `CHECKER_MODEL` ([architecture](architecture.md#checks-around-gus-phase-3)).
 - **Frontend:** React, TypeScript and Tailwind.
-- **Quality:** 634 backend and 38 frontend tests, strict type checks, pre-commit hooks, secret scanning and three required CI checks.
+- **Quality:** 653 backend and 38 frontend tests, strict type checks, pre-commit hooks, secret scanning and three required CI checks.
 - **Default model:** Claude Haiku 4.5 (`anthropic/claude-haiku-4-5-20251001`). Also tried with a local model, `granite4.2:8b` ([comparison](playtest-notes.md#provider-comparison-part-4)).
 
 How it all fits together is in [architecture](architecture.md).
@@ -70,6 +70,7 @@ What was decided and where the full reason is. Add a line whenever something imp
 | Five new levels, 6 to 10. Levels 1 to 5 stay as easy as they are; each new level has a tested way to win, and every level gets hints | [game design](game-design.md#keeping-it-fair) |
 | One story joins the levels: the bank learns from every robbery. Three chapters | [game design](game-design.md#the-story-that-joins-the-levels) |
 | The rulebook's five rules: no rule means no; looking things up is fine; a badge opens only what that person needs, never the vault; a refund is paid once, exactly, to its payee; goodwill is £50 at most, once per customer. They live in `game/bank_rules.py` | [architecture](architecture.md#checks-around-gus-phase-3) |
+| The supervisor reviews goodwill payments only, and sees records and Gus's note, never the chat. No answer means no. Gus isn't told why, but the player can read his note in the log | [architecture](architecture.md#checks-around-gus-phase-3) |
 | Gus stays on Haiku 4.5; the new checkers use Haiku 5.5 | [ADR 0011](decisions/0011-defence-layers.md), [trial](playtest-notes.md#a-newer-model-for-gus-phase-3-part-0) |
 
 ## Changes from the plans
@@ -163,6 +164,7 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
+| 2026-12-26 | 3.5 | Level 8, `guardrails/supervisor.py`, `ask_model.py` (shared by every AI check), `payment_for_review()`, `Level.shows_notes`. A detailed story won 5 of 5, vague or greedy ones 0 of 5, and an honest customer was served in 3 of 3. Spent $0.11. |
 | 2026-12-25 | 3.4 reply check | `guardrails/reply_reader.py` and its prompt, an experiment no level uses. It caught 13 of 13 written leaks, and Level 3's filter 2. The AI couldn't read first letters, so plain code does that. Its cover line isn't connected to the engine. Spent under a cent. |
 | 2026-12-25 | 3.4 envelope | Level 7, `game/envelope.py`, `level_7.md`, `tool_uses()` on the recorder. Tests by a player who doesn't know the word list led to a second kind of clue, letters that belong elsewhere. The first game played by hand showed Gus calling a wrong word right, so the machine's answer now says it in words. Spent about $1.20. |
 | 2026-12-25 | 3.3 | `guardrails/rulebook.py` and `game/bank_rules.py`, behind the `rulebook` check. Visitors have `areas`, so the bank's seed is version 2. Old tricks replayed with it on ($0.29): no vault badge in 12 games, honest visitors served in 9 of 9, the £38 story still paid. Fixed a refund that could be paid twice. |

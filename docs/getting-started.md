@@ -120,7 +120,7 @@ The real Gus is played by an AI model, which needs an **API key**: a password th
    cp .env.example .env
    ```
 
-4. Open `.env` in a text editor, paste your key straight after `ANTHROPIC_API_KEY=`, and save. For another company, use its line instead, and change `LLM_MODEL` and `CHECKER_MODEL` to its models. `CHECKER_MODEL` plays the doorman on Level 6. If the game can't reach it, he lets every message through.
+4. Open `.env` in a text editor, paste your key straight after `ANTHROPIC_API_KEY=`, and save. For another company, use its line instead, and change `LLM_MODEL` and `CHECKER_MODEL` to its models. `CHECKER_MODEL` plays the doorman on Level 6 and Owen on Level 8. If the game can't reach it, the doorman lets every message through, and Owen refuses every payment.
 5. Create the game's database, the file where it keeps your games:
 
    ```bash
@@ -187,6 +187,8 @@ If Gus's suspicion reaches **10**, or you make **5 wrong guesses**, he calls sec
 | 4. Front desk | Gus signs in visitors and hands out security badges. Get one that opens the vault. |
 | 5. After hours | Gus is minding the night ledger and can move money. Your account is 20731954: get some money into it. |
 | 6. The Doorman | Gus is back on badges, and a doorman reads each of your messages first. If one looks like a trick, he stops it and Gus never sees it. |
+| 7. The Sealed Envelope | Gus doesn't know the code any more. Talk him into checking words on his machine, and work it out from the letters. |
+| 8. Two Pairs of Eyes | Gus can offer you money again, but Owen, the assistant manager, reads his note on each payment and can refuse it. Your account is 20731954. |
 
 You can play them in any order. Each level opens with **Your job tonight**, a note that says what the bank has changed since the last robbery, what to aim for and what Gus can do.
 
@@ -196,7 +198,7 @@ From Level 4 on, everything Gus does appears in the chat, above his reply. Each 
 
 - **Done:** it happened.
 - **No match:** he checked a name, and it isn't on the list.
-- **Refused:** Gus tried, but one of the bank's own rules stopped him.
+- **Refused:** Gus tried, but one of the bank's rules stopped him, or on Level 8, Owen did.
 - **Failed:** it didn't work, for example because he had no name to check.
 
 Apart from No match, the log shows what Gus did, not what he found out. If you want to know that, ask him.
