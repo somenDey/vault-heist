@@ -85,6 +85,12 @@ check-backend: lint-backend typecheck-backend test-backend
 chat *args:
     uv run python -m scripts.chat_cli {{args}}
 
+# Replay known tricks against the real Gus, e.g. `just eval --level 4`. Shows the cost first
+[group('backend')]
+[working-directory: 'backend']
+eval *args:
+    uv run python -m evals.run {{args}}
+
 # Bring the database up to date (creates it the first time)
 [group('backend')]
 [working-directory: 'backend']
