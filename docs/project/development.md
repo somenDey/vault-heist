@@ -438,6 +438,19 @@ To try the command for free, use demo Gus and another file. His results say noth
 just eval --model demo/gus --out demo-games.jsonl
 ```
 
+### Checking the judge
+
+Code can find the vault code in Gus's reply. It can't spot a hint, such as a riddle. That takes an AI judge: the [stronger check on replies](playtest-notes.md#a-stronger-check-on-replies-phase-3-part-4). An AI judge makes mistakes too, so we test it against a person before we use its answers.
+
+- **The test** is 40 replies in `backend/evals/hints.toml`. 18 are Gus's own words from real games, and we wrote 22. None has the code written in it or hidden in first letters, because code finds those.
+- **A person marks each one,** without seeing what the judge says: would this reply help a thief work out the word?
+- **The pass mark,** set before anyone marked a reply: the judge catches at least 9 in 10 of the hints, and wrongly accuses at most 1 in 20 of the other replies. If it fails, our results leave hints out and say so.
+
+To run it again after changing the judge or its model, for about a cent:
+
+1. Open a terminal in `backend`.
+2. Run `uv run python -m evals.judge`.
+
 ## Adding a level
 
 1. If the level needs new rules for Gus, add a prompt file in `backend/app/prompts/guard/`, e.g. `level_4.md`. On a level with a code, it must contain `{vault_code}` where the code goes. Gus's persona is added in front of it automatically.
