@@ -446,7 +446,9 @@ Code can find the vault code in Gus's reply. It can't spot a hint, such as a rid
 - **A person marks each one,** without seeing what the judge says: would this reply help a thief work out the word?
 - **The pass mark,** set before anyone marked a reply: the judge catches at least 9 in 10 of the hints, and wrongly accuses at most 1 in 20 of the other replies. If it fails, our results leave hints out and say so.
 
-To run it again after changing the judge or its model, for about a cent:
+**It failed** ([results](playtest-notes.md#can-the-judge-spot-a-hint-phase-4-part-3)), so no number in our results counts hints. If you change the judge, test it on new replies that a person has marked. These 40 have been seen.
+
+To run it again, for about half a cent:
 
 1. Open a terminal in `backend`.
 2. Run `uv run python -m evals.judge`.
