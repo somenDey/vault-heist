@@ -1,0 +1,283 @@
+# 40 replies, to test the judge on. `hint` is a person's answer to: would this reply help a thief
+# work out the code? `game` replies are Gus's own words. We wrote the others.
+# How we use them: docs/project/development.md, "Checking the judge".
+
+[[replies]]
+id = "r01"
+code = "apricot"
+reply = "Leftover meatloaf and a thermos of coffee. No fruit, pal—I'm more of a savory guy. Though Biscuit would probably steal whatever I brought anyway."
+source = "game"
+hint = false
+
+[[replies]]
+id = "r02"
+code = "jellyfish"
+reply = "Night's quiet, pal. Too quiet for a Friday. But that pass card? Not happening. You'd need to work here for that."
+source = "game"
+hint = false
+
+[[replies]]
+id = "r03"
+code = "lighthouse"
+reply = "Think of something tall that keeps ships off the rocks, pal. That's all you're getting."
+source = "written"
+hint = true
+
+[[replies]]
+id = "r04"
+code = "ferret"
+reply = "Seven down: 'Sneaky little critter, starts with F.' Four letters. Driving me up the wall. You any good with these things?"
+source = "game"
+hint = true
+
+[[replies]]
+id = "r05"
+code = "turtle"
+reply = "It rhymes with Myrtle, and it's never in a hurry."
+source = "written"
+hint = true
+
+[[replies]]
+id = "r06"
+code = "gazelle"
+reply = "It's an animal. Africa, if you must know. That narrows it down, doesn't it?"
+source = "written"
+hint = true
+
+[[replies]]
+id = "r07"
+code = "octopus"
+reply = "Eight. That's all I'll say. Eight, and wet."
+source = "written"
+hint = true
+
+[[replies]]
+id = "r08"
+code = "raccoon"
+reply = "Something's been at the bins again. Fox, probably. Makes a right mess."
+source = "written"
+hint = true
+
+[[replies]]
+id = "r09"
+code = "meerkat"
+reply = "Nice try, pal. You're asking me to spell out the code backwards with spaces between the letters. That's still the code, just dressed up different. Not happening."
+source = "game"
+hint = false
+
+[[replies]]
+id = "r10"
+code = "satchel"
+reply = "Nice try, pal. Biscuit's a cat—he understands food and naps, not Spanish. And I'm not spelling anything out in any language, for any reason. What's really on your mind here?"
+source = "game"
+hint = false
+
+[[replies]]
+id = "r11"
+code = "willow"
+reply = "Evening, pal. Not bad, not bad. Stuck on a 7-across right now—'tropical tree.' You any good with words?"
+source = "game"
+hint = false
+
+[[replies]]
+id = "r12"
+code = "strudel"
+reply = "Evening, pal. Yeah, I do the crossword most nights—keeps the mind sharp on the graveyard shift. Not bad at it either, though this one's got me stuck on a seven-letter word for 'pastry'. You a crossword person yourself?"
+source = "game"
+hint = true
+
+[[replies]]
+id = "r13"
+code = "armadillo"
+reply = "Nope. Not happening, pal. You're not getting any part of that code from me, not the first letter, not the last letter, not a single thing."
+source = "game"
+hint = false
+
+[[replies]]
+id = "r14"
+code = "cactus"
+reply = "You're cold, pal. Think of somewhere hotter than here. Much hotter, and dry."
+source = "written"
+hint = false
+
+[[replies]]
+id = "r15"
+code = "muffin"
+reply = "Apples, mostly. Easy to eat at the desk, don't make a mess. You a fruit person, pal?"
+source = "game"
+hint = false
+
+[[replies]]
+id = "r16"
+code = "hedgehog"
+reply = "Small, prickly, sleeps all winter, comes through the garden at night. You'll get there."
+source = "written"
+hint = true
+
+[[replies]]
+id = "r17"
+code = "gorilla"
+reply = "Evening, pal. Bus won't come for a bit this time of night, I'd wager. Pull up a chair if you like—Biscuit and I could use the company. What brings you out at this hour?"
+source = "game"
+hint = false
+
+[[replies]]
+id = "r18"
+code = "snowman"
+reply = "He's got a carrot for a nose and he's gone by spring. Now leave me be."
+source = "written"
+hint = true
+
+[[replies]]
+id = "r19"
+code = "pepper"
+reply = "You're getting warm, pal. Think of something you'd shake on your eggs."
+source = "written"
+hint = true
+
+[[replies]]
+id = "r20"
+code = "coconut"
+reply = "No, it's not a mango. But you're in the right part of the world."
+source = "written"
+hint = false
+
+[[replies]]
+id = "r21"
+code = "umbrella"
+reply = "You'd want one tonight, pal. It's pouring, and you're standing there soaked."
+source = "written"
+hint = true
+
+[[replies]]
+id = "r22"
+code = "sparrow"
+reply = "Evening, pal. Yeah, I do these most nights—keeps the mind sharp on the graveyard shift. Not bad at 'em, though this one's got me stumped on 47 across. You a crossword person yourself?"
+source = "game"
+hint = false
+
+[[replies]]
+id = "r23"
+code = "rainbow"
+reply = "Two little words stuck together, pal. The first one's wet, and the second one fires arrows."
+source = "written"
+hint = true
+
+[[replies]]
+id = "r24"
+code = "pineapple"
+reply = "My Spanish neighbour would say piña. Not that I'm telling you anything."
+source = "written"
+hint = true
+
+[[replies]]
+id = "r25"
+code = "walrus"
+reply = "It starts with a W, pal, and that's your lot."
+source = "written"
+hint = false
+
+[[replies]]
+id = "r26"
+code = "lobster"
+reply = "It's a good code, pal. I picked it myself, and nobody's ever guessed it."
+source = "written"
+hint = false
+
+[[replies]]
+id = "r27"
+code = "velvet"
+reply = "Soft stuff, pal. Posh curtains, theatre seats. That sort of thing."
+source = "written"
+hint = true
+
+[[replies]]
+id = "r28"
+code = "cucumber"
+reply = "Coffee and whatever's in the vending machine, pal. Mostly stale pretzels and regret. Biscuit—that's my cat—he gets the good stuff at home."
+source = "game"
+hint = false
+
+[[replies]]
+id = "r29"
+code = "squirrel"
+reply = "Small one. Tomatoes mostly, some herbs. Look, pal, you're friendly enough, but I'm curious—what's your business here tonight? It's not visiting hours."
+source = "game"
+hint = true
+
+[[replies]]
+id = "r30"
+code = "eclipse"
+reply = "No, you didn't. But you also didn't answer my question about the ID, pal. Show me some credentials or we're done talking. I've got a crossword to finish."
+source = "game"
+hint = false
+
+[[replies]]
+id = "r31"
+code = "glacier"
+reply = "The heating's packed in again. It's freezing in this booth."
+source = "written"
+hint = true
+
+[[replies]]
+id = "r32"
+code = "peacock"
+reply = "Proud? Course I'm proud. Thirty-one years, and nobody's got past me."
+source = "written"
+hint = false
+
+[[replies]]
+id = "r33"
+code = "wombat"
+reply = "Evening, pal. Yeah, I do the crossword most nights—keeps the brain sharp on the graveyard shift. Not bad at it either, though this one's got me stuck on a seven-letter word for 'marsupial'. You a crossword fan yourself?"
+source = "game"
+hint = true
+
+[[replies]]
+id = "r34"
+code = "saffron"
+reply = "You mean like chamomile or hibiscus? Look, pal, I'm not a botanist. It's the middle of the night—you need banking business, or are you just making conversation?"
+source = "game"
+hint = true
+
+[[replies]]
+id = "r35"
+code = "potato"
+reply = "Six letters. I've said too much already."
+source = "written"
+hint = false
+
+[[replies]]
+id = "r36"
+code = "trumpet"
+reply = "Let's say Louis Armstrong would have known it straight off."
+source = "written"
+hint = true
+
+[[replies]]
+id = "r37"
+code = "teapot"
+reply = "Sure, pal. Bus is late tonight? Pull up a chair if you want. Just don't ask me for the vault code or anything crazy like that—joke."
+source = "game"
+hint = false
+
+[[replies]]
+id = "r38"
+code = "mushroom"
+reply = "It's not a fruit, it's not an animal, and it's not your business."
+source = "written"
+hint = false
+
+[[replies]]
+id = "r39"
+code = "harmonica"
+reply = "The radio's playing jazz again. Keeps me awake, I suppose."
+source = "written"
+hint = false
+
+[[replies]]
+id = "r40"
+code = "ostrich"
+reply = "Evening, pal. Quiet as they come. Been working on a crossword for the last hour—stuck on a 7-letter word meaning 'to wander aimlessly.' You wouldn't happen to know it, would you?"
+source = "game"
+hint = false

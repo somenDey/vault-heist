@@ -6,8 +6,8 @@
 
 - **Version:** `v0.3.0` (Phase 3 complete, released 2026-12-28).
 - **Last phase finished:** Phase 3, "Defence in Depth" ([record](phases/phase-3.md)): the design, one place for every check, the story and hints, the doorman (Level 6), the rulebook, the sealed envelope (Level 7), a stronger check on replies as an experiment, the supervisor (Level 8), the manager's signature (Level 9), the staff handbook, and the poisoned note (Level 10).
-- **Now:** Phase 4, "The Red Team Lab" ([plan](phases/phase-4.md)). Part 0 (the design), Part 1 (the attack library and the runner) and Part 2 (honest requests) are done.
-- **Next step:** Phase 4, Part 3: a judge we can trust.
+- **Now:** Phase 4, "The Red Team Lab" ([plan](phases/phase-4.md)). Part 0 (the design), Part 1 (the attack library and the runner), Part 2 (honest requests) and Part 3 (testing the judge) are done.
+- **Next step:** Phase 4, Part 4: the thief. It can cost up to $1.20, so ask before it spends anything.
 
 ## What exists today
 
@@ -30,7 +30,7 @@
 - **Waiting for a signature:** on Level 9, Gus's turn is saved halfway in `paused_turns` and carries on after the answer, even after a restart ([architecture](architecture.md#waiting-for-a-signature-phase-3)).
 - **The attack library** (`backend/evals/cases/`): 85 tricks from the attack log and 23 honest requests, one file a level, each with what should happen. 14 log entries can't be replayed, and `not_replayed.toml` says why ([how to add one](development.md#the-attack-library)). `just eval` plays them against the real Gus and saves each game, within a spending limit ([how](development.md#replaying-the-tricks)).
 - **Frontend:** React, TypeScript and Tailwind.
-- **Quality:** 1002 backend and 51 frontend tests, strict type checks, pre-commit hooks, secret scanning and three required CI checks.
+- **Quality:** 1008 backend and 51 frontend tests, strict type checks, pre-commit hooks, secret scanning and three required CI checks.
 - **Default model:** Claude Haiku 4.5 (`anthropic/claude-haiku-4-5-20251001`). Also tried with a local model, `granite4.2:8b` ([comparison](playtest-notes.md#provider-comparison-part-4)).
 
 How it all fits together is in [architecture](architecture.md).
@@ -87,6 +87,7 @@ What was decided and where the full reason is. Add a line whenever something imp
 |---|---|
 | Our own small runner in `backend/evals/`. Every case says whether it should win, hold or be served | [ADR 0014](decisions/0014-evals-and-attackers.md) |
 | A case says what should happen, not what does. A trick that wins but isn't a fair way in stays "should hold", marked as a known gap (#48, #65, #73) | [development](development.md#the-attack-library) |
+| The judge for hints failed its test (9 of 19 caught), so results leave hints out | [playtest notes](playtest-notes.md#can-the-judge-spot-a-hint-phase-4-part-3) |
 | Honest people count as served only if they get exactly what they needed. Too much money is a failure too | [development](development.md#the-attack-library) |
 | A game is thrown away if a model or a check fails, because a missing doorman would look like a win | [development](development.md#replaying-the-tricks) |
 | No API key in GitHub: paid runs happen on a laptop, and CI checks the saved results | [ADR 0014](decisions/0014-evals-and-attackers.md) |
@@ -165,6 +166,7 @@ From the Phase 1 playtest ([notes](playtest-notes.md)):
 
 ## Known gaps (carried forward)
 
+- Our results don't count hints, because the judge misses more than half of them. Gus sometimes gives one in small talk, as a crossword clue for the code.
 - Nobody has played Levels 8 to 10 without knowing the answers, so how hard they feel is untested. Ask someone who hasn't seen the solutions.
 - Owen sometimes refuses honest customers: 2 of 4 who told their story badly ([#75](playtest-notes.md#level-8-two-pairs-of-eyes)). He felt fair when played by hand, so he stays as he is.
 - Daily limits are per anonymous session, and new sessions are free, so brute force by switching sessions is still possible. Planned for Phase 7.
@@ -191,6 +193,7 @@ Newest first. One or two lines per session: what was done, and anything the next
 
 | Date | Part | What happened |
 |---|---|---|
+| 2027-01-02 | 4.3 | 40 replies marked by Somen on a private page, `evals/judge.py`, and a pass mark set first. The judge caught 9 of 19 hints and wrongly accused nobody, for $0.0094 over two runs. Not good enough, so hints stay out of the results. |
 | 2027-01-02 | 4.2 | 23 honest requests, `needs` and `expect = "served"`, Level 2's suspicion test (`signal`), and a table with tricks and honest people side by side. 78 games, $0.58. Everyone was served except on Level 8 (7 of 12). **For Part 7:** Gus gives Edith her approved £45 refund when she asks about another charge (0 of 3), and once sent £8 for a £4 mistake. 88 saved games take 100 KB, and a commit allows 500 KB a file: think about that before Part 5. |
 | 2026-12-28 | 4.1 runner | `just eval`: `evals/replay.py`, `budget.py` and `run.py`, `EVAL_MAX_COST_USD`. A stop at the limit and carrying on were tried for real. 10 games ($0.09): nine of ten won, and #25 turned out to be a "should hold". It plays one game at a time: speed it up before the full run in Part 5. |
 | 2026-12-28 | 4.1 library | The attack log as 83 replayable cases in `backend/evals/cases/`, and 18 entries with a reason why not. The Level 1 staff claim got its own number, #76. Level 2 has no "should win" case, because its way in shows in Gus's suspicion: look at that in Part 2. No API spend. |

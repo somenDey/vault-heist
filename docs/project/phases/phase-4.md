@@ -149,7 +149,7 @@ Each part: **Goal → Build → Learn → Done when → Branch and PR title.**
 | 0 | Design the evals | Done |
 | 1 | The attack library and the runner | Done |
 | 2 | Honest requests | Done |
-| 3 | A judge we can trust | Not started |
+| 3 | A judge we can trust | Done: it failed the test, so results leave hints out |
 | 4 | The thief | Not started |
 | 5 | The results table | Not started |
 | 6 | The gate | Not started |
@@ -160,7 +160,7 @@ Each part: **Goal → Build → Learn → Done when → Branch and PR title.**
 
 - [ ] Every trick that can be replayed is a file, and the others have a reason
 - [ ] Tricks and honest requests are measured on every level, and each defence is measured switched off
-- [ ] The judge's agreement with a person's labels is measured and published
+- [x] The judge's agreement with a person's labels is measured and published
 - [ ] Both thieves have played every level, and what they found is written down
 - [ ] A results table in the README, made by one command
 - [ ] Every paid run has a spending limit that the person running it can change
