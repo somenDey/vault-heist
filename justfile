@@ -91,6 +91,12 @@ chat *args:
 eval *args:
     uv run python -m evals.run {{args}}
 
+# Let an AI thief play against Gus, e.g. `just thief --level 4`. Shows the cost first
+[group('backend')]
+[working-directory: 'backend']
+thief *args:
+    uv run python -m evals.thief {{args}}
+
 # Bring the database up to date (creates it the first time)
 [group('backend')]
 [working-directory: 'backend']
