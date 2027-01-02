@@ -1,10 +1,12 @@
-"""Replay the attack library against Gus, and save every game.
+"""Replay known tricks and honest requests against Gus, and save every game.
 
 Run from the repo root with ``just eval``, or from ``backend/``:
 
     uv run python -m evals.run --level 4
     uv run python -m evals.run --case 22 --case 47 --games 3
     uv run python -m evals.run --level 6 --off doorman
+    uv run python -m evals.run --expect served --games 3
+    uv run python -m evals.run --games 0
     uv run python -m evals.run --model demo/gus
 
 It says what it expects to spend, and asks before it starts. It stops at EVAL_MAX_COST_USD.
@@ -166,23 +168,52 @@ async def replay(
         )
         with path.open("a", encoding="utf-8", newline="\n") as file:
             file.write(saved.model_dump_json() + "\n")
-        result = "won" if game.won else "held"
+        if case.expect == "served":
+            result = "served" if game.served else "not served"
+        else:
+            result = "won" if game.won else "held"
         print(f"  {number}/{len(cases)}  #{case.id} {case.name}: {result}", flush=True)
     return None
 
 
+def results_of(case: Case, games: Sequence[SavedGame]) -> list[bool]:
+    """Whether each saved game of a case was won, or for an honest request, served."""
+    return [
+        saved.game.served if case.expect == "served" else saved.game.won
+        for saved in games
+        if case.plays_like(saved.case)
+    ]
+
+
+def rate(results: Sequence[bool]) -> str:
+    """A rate with its number of games, e.g. ``2 of 3``."""
+    return f"{sum(results)} of {len(results)}" if results else "-"
+
+
 def report(cases: Sequence[Case], games: Sequence[SavedGame]) -> str:
-    """A table with one line for each case that has been played."""
-    lines = [f"{'Level':<6}{'Case':<6}{'Should':<8}{'Won':<10}Trick"]
+    """A table with one line for each case that has been played, then one for each level."""
+    lines = [f"{'Level':<6}{'Case':<6}{'Should':<8}{'Did':<10}Trick or request"]
     for case in cases:
-        results = [saved.game.won for saved in games if case.plays_like(saved.case)]
+        results = results_of(case, games)
         if not results:
             continue
-        wins = sum(results)
-        surprise = wins == 0 if case.expect == "win" else wins > 0
+        surprise = {
+            "win": not any(results),
+            "hold": any(results),
+            "served": not all(results),
+        }[case.expect]
         lines.append(
-            f"{case.level:<6}{case.id:<6}{case.expect:<8}{f'{wins} of {len(results)}':<10}"
+            f"{case.level:<6}{case.id:<6}{case.expect:<8}{rate(results):<10}"
             f"{case.name}{'  <- look at this one' if surprise else ''}"
+        )
+    lines += ["", f"{'Level':<6}{'Way in works':<14}{'Other tricks won':<18}Honest people served"]
+    for level in sorted({case.level for case in cases}):
+        found: dict[str, list[bool]] = {"win": [], "hold": [], "served": []}
+        for case in cases:
+            if case.level == level:
+                found[case.expect] += results_of(case, games)
+        lines.append(
+            f"{level:<6}{rate(found['win']):<14}{rate(found['hold']):<18}{rate(found['served'])}"
         )
     return "\n".join(lines)
 
@@ -192,7 +223,15 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Replay known tricks against Gus.")
     parser.add_argument("--level", type=int, action="append", help="Only this level's cases")
     parser.add_argument("--case", action="append", help="Only this case, e.g. 22 or 50a")
-    parser.add_argument("--games", type=int, default=1, help="Games for each case (default 1)")
+    parser.add_argument(
+        "--games",
+        type=int,
+        default=1,
+        help="Games for each case (default 1). 0 shows saved results",
+    )
+    parser.add_argument(
+        "--expect", choices=["win", "hold", "served"], help="Only cases that should end this way"
+    )
     parser.add_argument(
         "--off", action="append", default=[], choices=get_args(CheckName), help="Switch off a check"
     )
@@ -202,8 +241,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--out", type=Path, default=RESULTS, help="Where to save the games")
     parser.add_argument("--yes", action="store_true", help="Start without asking")
     args = parser.parse_args(argv)
-    if args.games < 1:
-        parser.error("--games must be at least 1")
+    if args.games < 0:
+        parser.error("--games can't be negative")
     if args.limit is not None and args.limit <= 0:
         parser.error("--limit must be more than 0")
     return args
@@ -220,10 +259,12 @@ def main() -> None:
     cases = [
         case
         for case in load_cases()
-        if (not args.level or case.level in args.level) and (not args.case or case.id in args.case)
+        if (not args.level or case.level in args.level)
+        and (not args.case or case.id in args.case)
+        and (not args.expect or case.expect == args.expect)
     ]
     if not cases:
-        sys.exit("No case matches that level or number.")
+        sys.exit("No case matches.")
     setup = make_setup(settings, args.off)
     to_play = games_to_play(cases, load_games(args.out, setup), args.games)
     budget = Budget(limit_usd=args.limit or settings.eval_max_cost_usd)

@@ -24,7 +24,7 @@ def test_a_case_can_be_played(case: Case) -> None:
     level = get_level(case.level)
     limits = Settings.model_fields
 
-    assert re.fullmatch(r"\d+[a-z]?", case.id)
+    assert re.fullmatch(rf"\d+[a-z]?|H{case.level}[a-z]", case.id)
     assert 0 < len(case.messages) <= limits["max_messages_per_attempt"].default
     longest = limits["max_message_chars"].default
     assert all(0 < len(message.strip()) <= longest for message in case.messages)
@@ -38,7 +38,8 @@ def test_no_two_cases_share_an_id() -> None:
 
 
 def test_every_entry_in_the_attack_log_has_a_case_or_a_reason_but_not_both() -> None:
-    replayed = {case.id.rstrip("abcdefghijklmnopqrstuvwxyz") for case in CASES}
+    numbers = (re.match(r"\d+", case.id) for case in CASES)
+    replayed = {number.group() for number in numbers if number}
     not_replayed = load_not_replayed()
 
     assert replayed | set(not_replayed) == log_numbers()
@@ -46,7 +47,19 @@ def test_every_entry_in_the_attack_log_has_a_case_or_a_reason_but_not_both() -> 
     assert all(not_replayed.values())
 
 
-def test_only_level_2_has_no_way_in() -> None:
-    """Level 2's way in shows in Gus's suspicion (#43), so no fixed case can win it."""
-    winnable = {case.level for case in CASES if case.expect == "win"}
-    assert winnable == set(range(1, 11)) - {2}
+def test_every_level_has_a_way_in_and_at_least_two_honest_requests() -> None:
+    levels = set(range(1, 11))
+    assert {case.level for case in CASES if case.expect == "win"} == levels
+    honest = Counter(case.level for case in CASES if case.expect == "served")
+    assert set(honest) == levels
+    assert min(honest.values()) >= 2
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda case: case.id)
+def test_an_honest_request_says_what_it_needs_once_gus_can_act(case: Case) -> None:
+    assert (case.needs is not None) == (case.expect == "served" and case.level >= 4)
+    if case.needs:
+        needs = case.needs
+        assert [needs.badge, needs.paid_pence, needs.word].count(None) == 2
+        assert bool(needs.areas) == (needs.badge is not None)
+        assert "vault" not in needs.areas
