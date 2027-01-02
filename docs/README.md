@@ -24,6 +24,7 @@ Everything about how Vault Heist is designed and built is in [`project/`](projec
 | [Design system](project/design.md) | How the game looks: colours, fonts, components |
 | [Rules](project/rules.md) | What to use, what to avoid, and how to write |
 | [Development](project/development.md) | How to work on it: branches, tests, releases |
+| [Results](project/results.md) | How often tricks win, honest people get helped, and each defence does its job |
 | [Playtest notes](project/playtest-notes.md) | Attacks tried against the guard, and what they taught us |
 | [Roadmap and phase plans](project/phases/README.md) | The seven phases, and the plan for each |
 | [Decisions](project/decisions/) | Why the project is built the way it is |

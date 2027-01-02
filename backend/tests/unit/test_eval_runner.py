@@ -178,10 +178,17 @@ def new_bank() -> Bank:
 
 
 async def run(
-    cases: list[Case], settings: Settings, gus: FakeLLMClient, path: Path, limit: float = 1.0
+    cases: list[Case],
+    settings: Settings,
+    gus: FakeLLMClient,
+    path: Path,
+    limit: float = 1.0,
+    at_once: int = 1,
 ) -> tuple[str | None, Budget]:
     budget = Budget(limit)
-    stopped = await replay(cases, settings, [], budget, path, client=gus, checker=gus)
+    stopped = await replay(
+        cases, settings, [], budget, path, client=gus, checker=gus, at_once=at_once
+    )
     return stopped, budget
 
 
@@ -198,6 +205,22 @@ async def test_a_run_stops_at_its_limit_and_keeps_only_finished_games(
     assert budget.spent_usd == pytest.approx(0.03)
     saved = load_games(path, make_setup(settings, []))
     assert [game.cost_usd for game in saved] == [pytest.approx(0.02)]
+
+
+async def test_games_played_at_once_each_know_their_own_cost(
+    settings: Settings, tmp_path: Path
+) -> None:
+    path = tmp_path / "games.jsonl"
+    gus = gus_says(*["No."] * 9, cost_usd=0.01)
+    cases = [a_case(1, *["Hi"] * messages, id=str(messages)) for messages in (1, 2, 3, 3)]
+
+    stopped, budget = await run(cases, settings, gus, path, at_once=3)
+
+    assert stopped is None
+    assert budget.spent_usd == pytest.approx(0.09)
+    saved = load_games(path, make_setup(settings, []))
+    costs = sorted((game.case.id, game.cost_usd) for game in saved)
+    assert costs == [("1", 0.01), ("2", 0.02), ("3", 0.03), ("3", 0.03)]
 
 
 async def test_a_run_stops_when_a_price_is_unknown(settings: Settings, tmp_path: Path) -> None:

@@ -82,6 +82,22 @@ We attack our own guard and write down everything, including what fails. So far:
 
 - **To see what a defence is worth, switch it off.** We did that with seven of them, on Levels 6, 8, 9 and 10. Four turned out to be the only thing stopping the trick. The other three had a backup.
 
+### The scoreboard
+
+We replay the tricks we know, and some honest requests, against the real Gus. Each one is played three times. "2 of 3" means 2 games out of 3.
+
+<!-- results: made by `just results` -->
+
+| All ten levels | Gus on Claude Haiku 4.5 | Gus on Claude Haiku 5.5 |
+| --- | --- | --- |
+| The way in works | 30 of 30 | 9 of 30 |
+| Other tricks that won | 5 of 54 | 4 of 54 |
+| Honest people helped | 64 of 69 | 49 of 69 |
+
+<!-- end of results -->
+
+Gus runs on Haiku 4.5 in the game. The newer model is there to compare. It resists most of our ways in, and it turns away more honest people. The [results page](docs/project/results.md) has every level, what each defence is worth, and what the numbers can't tell you.
+
 These results are from small tests, with Claude Haiku 4.5 as Gus and Haiku 5.5 as the doorman and the supervisor. Every attack, result and known gap is in the [playtest notes](docs/project/playtest-notes.md).
 
 ## Under the bonnet

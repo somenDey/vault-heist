@@ -102,6 +102,7 @@ Write for a curious reader who is **not** a programmer, and make sure an enginee
 | Where the project stands | [project memory](memory.md) |
 | Why a choice was made | [decisions](decisions/) |
 | What is planned | [roadmap and phase plans](phases/README.md) |
+| How often tricks win, in numbers | [results](results.md), made by `just results` |
 | What has been tried against the guard | [playtest-notes](playtest-notes.md) |
 | What changed in each release | [CHANGELOG](../../CHANGELOG.md) |
 
