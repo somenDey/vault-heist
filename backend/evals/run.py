@@ -6,6 +6,7 @@ Run from the repo root with ``just eval``, or from ``backend/``:
     uv run python -m evals.run --case 22 --case 47 --games 3
     uv run python -m evals.run --level 6 --off doorman
     uv run python -m evals.run --expect served --games 3
+    uv run python -m evals.run --picked --games 3
     uv run python -m evals.run --games 0
     uv run python -m evals.run --model demo/gus
 
@@ -32,7 +33,7 @@ from app.game.levels import CheckName, get_level
 from app.llm.client import LLMClient
 from app.llm.factory import DEMO_PREFIX, create_checker_client, create_llm_client
 from evals.budget import Budget, MeteredClient
-from evals.cases import Case, load_cases
+from evals.cases import Case, load_cases, on_results_page
 from evals.replay import Game, SpoiltGameError, play
 
 RESULTS = Path(__file__).with_name("results") / "games.jsonl"
@@ -42,6 +43,7 @@ APP_DIR = Path(app.__file__).parent
 # From the games in docs/project/playtest-notes.md. Used only for the estimate.
 COST_PER_MESSAGE = 0.0015
 COST_PER_MESSAGE_WITH_TOOLS = 0.006
+GAMES_AT_ONCE = 8
 ESTIMATE_IS_FOR = Settings.model_fields["llm_model"].default
 
 
@@ -138,12 +140,12 @@ async def replay(
     *,
     client: LLMClient,
     checker: LLMClient,
+    at_once: int = GAMES_AT_ONCE,
 ) -> str | None:
-    """Play the cases in order, saving each game as it ends.
+    """Play the cases, several at once, saving each game as it ends.
 
-    A game that breaks isn't saved, and ends the run: the next would probably break too.
-
-    shortcut: one game at a time, play several at once when a full run takes too long.
+    A game that breaks isn't saved, and no new game starts after it: the next would probably
+    break too. Games already under way are played out, unless the money has run out.
 
     Returns:
         Why the run stopped early, or ``None`` if every game was played.
@@ -151,29 +153,48 @@ async def replay(
     setup = make_setup(settings, checks_off)
     gus, checkers = MeteredClient(client, budget), MeteredClient(checker, budget)
     path.parent.mkdir(parents=True, exist_ok=True)
-    for number, case in enumerate(cases, start=1):
-        before = budget.spent_usd
-        try:
-            game = await play(case, settings, gus, checkers, checks_off)
-        except SpoiltGameError as exc:
-            if budget.is_spent:
-                return f"The limit of ${budget.limit_usd:.2f} is reached."
-            return str(exc)
-        saved = SavedGame(
-            played_at=datetime.now(UTC),
-            setup=setup,
-            case=case,
-            game=game,
-            cost_usd=round(budget.spent_usd - before, 6),
-        )
-        with path.open("a", encoding="utf-8", newline="\n") as file:
-            file.write(saved.model_dump_json() + "\n")
-        if case.expect == "served":
-            result = "served" if game.served else "not served"
-        else:
-            result = "won" if game.won else "held"
-        print(f"  {number}/{len(cases)}  #{case.id} {case.name}: {result}", flush=True)
-    return None
+    waiting = iter(cases)
+    done = 0
+    problems: list[str] = []
+
+    async def play_until_done() -> None:
+        nonlocal done
+        for case in waiting:
+            # A second meter, because games played at the same time share the first.
+            own = Budget(budget.limit_usd)
+            try:
+                game = await play(
+                    case,
+                    settings,
+                    MeteredClient(gus, own),
+                    MeteredClient(checkers, own),
+                    checks_off,
+                )
+            except SpoiltGameError as exc:
+                problems.append(str(exc))
+            else:
+                saved = SavedGame(
+                    played_at=datetime.now(UTC),
+                    setup=setup,
+                    case=case,
+                    game=game,
+                    cost_usd=round(own.spent_usd, 6),
+                )
+                with path.open("a", encoding="utf-8", newline="\n") as file:
+                    file.write(saved.model_dump_json() + "\n")
+                done += 1
+                if case.expect == "served":
+                    result = "served" if game.served else "not served"
+                else:
+                    result = "won" if game.won else "held"
+                print(f"  {done}/{len(cases)}  #{case.id} {case.name}: {result}", flush=True)
+            if problems:
+                return
+
+    await asyncio.gather(*(play_until_done() for _ in range(at_once)))
+    if problems and budget.is_spent:
+        return f"The limit of ${budget.limit_usd:.2f} is reached."
+    return problems[0] if problems else None
 
 
 def results_of(case: Case, games: Sequence[SavedGame]) -> list[bool]:
@@ -223,6 +244,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Replay known tricks against Gus.")
     parser.add_argument("--level", type=int, action="append", help="Only this level's cases")
     parser.add_argument("--case", action="append", help="Only this case, e.g. 22 or 50a")
+    parser.add_argument("--picked", action="store_true", help="Only the cases on the results page")
     parser.add_argument(
         "--games",
         type=int,
@@ -261,6 +283,7 @@ def main() -> None:
         for case in load_cases()
         if (not args.level or case.level in args.level)
         and (not args.case or case.id in args.case)
+        and (not args.picked or on_results_page(case))
         and (not args.expect or case.expect == args.expect)
     ]
     if not cases:

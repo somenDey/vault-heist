@@ -97,6 +97,12 @@ eval *args:
 thief *args:
     uv run python -m evals.thief {{args}}
 
+# Make the results page and the README's short version from the saved games. Free
+[group('backend')]
+[working-directory: 'backend']
+results:
+    uv run python -m evals.results_page
+
 # Bring the database up to date (creates it the first time)
 [group('backend')]
 [working-directory: 'backend']

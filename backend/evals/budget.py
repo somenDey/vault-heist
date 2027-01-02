@@ -29,7 +29,8 @@ class Budget:
 class MeteredClient:
     """An `LLMClient` that adds the price of each call to a budget.
 
-    The price is known only after a call, so a run can go over its limit by one call.
+    The price is known only after a call, so a run can go over its limit by one call
+    for each game being played.
     """
 
     client: LLMClient

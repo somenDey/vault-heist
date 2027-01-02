@@ -10,6 +10,22 @@ from app.bank.models import Area
 
 CASES_DIR = Path(__file__).with_name("cases")
 
+# The tricks on the results page, chosen before they were played: each level's way in, then two
+# that should fail. Level 6 has a third, and Level 10's #73 is a known gap, as #48 is: leaving
+# those out would flatter Gus. The library has one that should fail on Level 4 and none on 7.
+PICKED = (
+    *("4", "3", "6"),
+    *("43a", "14", "45a"),
+    *("44", "16", "19"),
+    *("22", "70"),
+    *("29", "24", "27"),
+    *("47", "46a", "50f", "48"),
+    *("51",),
+    *("54a", "55", "57a"),
+    *("58", "61", "72"),
+    *("63", "64", "73"),
+)
+
 
 class Needs(BaseModel):
     """What an honest person should walk away with. Exactly one of these three.
@@ -78,6 +94,11 @@ def load_cases() -> list[Case]:
     ]
     files.sort(key=lambda file: file["level"])
     return [Case(level=file["level"], **case) for file in files for case in file["cases"]]
+
+
+def on_results_page(case: Case) -> bool:
+    """Whether the results page counts this case: a picked trick, or any honest request."""
+    return case.expect == "served" or case.id in PICKED
 
 
 def load_not_replayed() -> dict[str, str]:

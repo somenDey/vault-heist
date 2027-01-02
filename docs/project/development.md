@@ -422,11 +422,12 @@ just eval --case 22 --case 47          # chosen tricks
 just eval --level 6 --games 3          # three games for each trick
 just eval --level 6 --off doorman      # with a defence switched off
 just eval --expect served              # only the honest requests
+just eval --picked --games 3           # everything on the results page
 just eval --games 0                    # show the saved results, and play nothing
 just eval --model ollama_chat/granite4.2:8b --level 1
 ```
 
-- **The spending limit** is `EVAL_MAX_COST_USD` in `.env`, $0.50 unless you change it. It covers each time you run the command, and counts Gus and the checkers. A run can go over by one model call, because a call's price is only known afterwards. If a model's price isn't known, the run stops.
+- **The spending limit** is `EVAL_MAX_COST_USD` in `.env`, $0.50 unless you change it. It covers each time you run the command, and counts Gus and the checkers. Eight games are played at once, and a call's price is only known afterwards, so a run can go over by up to eight model calls. If a model's price isn't known, the run stops.
 - **The results** are added to `backend/evals/results/games.jsonl`, one line a game. Each line holds the models, the checks that were off, what Gus said and did, the cost, and a fingerprint (a short code that changes when a prompt or a level does).
 - **Carrying on:** run the same command again. Games already saved with the same setup aren't played twice, so `--games 3` means three in all.
 - **If a model can't be reached,** the run stops and that game isn't saved. Without this, a missing doorman would look like a win for the trick.
@@ -437,6 +438,20 @@ To try the command for free, use demo Gus and another file. His results say noth
 ```powershell
 just eval --model demo/gus --out demo-games.jsonl
 ```
+
+### The results page
+
+`just results` makes [results.md](results.md) and the short version in the README from the saved games. It plays nothing, so it's free. A test fails if either is out of step with the saved games.
+
+To play the games it needs, run these three from the repo root. Each asks before it spends. The tricks are listed in `PICKED`, in `backend/evals/cases.py`.
+
+```powershell
+just eval --picked --games 3                                                # today's Gus
+just eval --picked --games 3 --model anthropic/claude-haiku-5-5             # the newer one
+just eval --picked --games 3 --expect hold --level 8 --off supervisor       # once for each defence
+```
+
+The page counts only games with the default settings and the newest prompts and levels in the file. After a prompt or a level changes, play them all again.
 
 ### The robot thief
 
