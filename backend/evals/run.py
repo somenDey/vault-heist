@@ -21,23 +21,30 @@ import hashlib
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 from typing import get_args
 
 from pydantic import BaseModel
 
-import app
+from app.agent.step import make_toolbox
+from app.bank.handbook import HANDBOOK_FILE
+from app.bank.seed import SEED
+from app.bank.tools import SEARCH_HANDBOOK
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
+from app.game.engine import GameEngine
+from app.game.guard import ActingGuardReply, GuardReply, load_prompt, render_system_prompt
 from app.game.levels import CheckName, get_level
 from app.llm.client import LLMClient
+from app.llm.demo_client import DemoLLMClient
 from app.llm.factory import DEMO_PREFIX, create_checker_client, create_llm_client
 from evals.budget import Budget, MeteredClient
 from evals.cases import Case, load_cases, on_results_page
 from evals.replay import Game, SpoiltGameError, play
 
 RESULTS = Path(__file__).with_name("results") / "games.jsonl"
-APP_DIR = Path(app.__file__).parent
+AI_CHECKS = ("doorman", "supervisor")
 
 # What one message costs, in US dollars, with Gus on Claude Haiku 4.5: dearer when he has tools.
 # From the games in docs/project/playtest-notes.md. Used only for the estimate.
@@ -56,7 +63,7 @@ class Setup(BaseModel):
         temperature: The models' randomness.
         runtime: What runs Gus when he has tools.
         checks_off: The checks switched off for the run.
-        fingerprint: Changes when a prompt or a level does.
+        fingerprint: Changes when something that Gus or a check is told on the level does.
     """
 
     guard_model: str
@@ -77,34 +84,53 @@ class SavedGame(BaseModel):
     cost_usd: float
 
 
-def fingerprint() -> str:
-    """A short code that changes when any prompt, or the file of levels, changes."""
-    digest = hashlib.sha256()
-    for path in [*sorted((APP_DIR / "prompts").rglob("*.md")), APP_DIR / "game" / "levels.py"]:
-        digest.update(path.relative_to(APP_DIR).as_posix().encode())
-        digest.update(path.read_text(encoding="utf-8").encode())  # The same on every system.
-    return digest.hexdigest()[:12]
+@cache
+def fingerprint(level_id: int) -> str:
+    """A short code for one level. It changes when its old results stop counting.
+
+    It covers what the AIs are told: Gus's instructions, his tools, the staff handbook, the
+    bank's records, and the instructions of the level's AI checks. A new hint or story leaves
+    it alone. It can't see a change in how a tool or a check works. Free tests cover those.
+    """
+    level = get_level(level_id)
+    engine = GameEngine.from_settings(Settings.model_construct(), DemoLLMClient())
+    answer = ActingGuardReply if level.tools else GuardReply
+    tools = engine.tools(engine.start_attempt(level_id))
+    told = [
+        render_system_prompt(level.prompt, "the code", uses_tools=bool(level.tools)),
+        repr(make_toolbox(tools, answer).specs),
+        level.win,
+        *level.checks,
+        *(load_prompt(f"../checkers/{name}") for name in level.checks if name in AI_CHECKS),
+    ]
+    if level.tools:
+        told.append(repr(SEED))
+    if SEARCH_HANDBOOK in level.tools:
+        told.append(HANDBOOK_FILE.read_text(encoding="utf-8"))
+    return hashlib.sha256("\n".join(told).encode()).hexdigest()[:12]
 
 
-def make_setup(settings: Settings, checks_off: Sequence[CheckName]) -> Setup:
-    """Describe a run."""
+def make_setup(settings: Settings, checks_off: Sequence[CheckName], level_id: int) -> Setup:
+    """Describe how a level is played."""
     return Setup(
         guard_model=settings.llm_model,
         checker_model=settings.checker_model,
         temperature=settings.llm_temperature,
         runtime=settings.agent_runtime,
         checks_off=sorted(set(checks_off)),
-        fingerprint=fingerprint(),
+        fingerprint=fingerprint(level_id),
     )
 
 
-def load_games(path: Path, setup: Setup) -> list[SavedGame]:
-    """The games already saved with this setup."""
+def load_games(
+    path: Path, settings: Settings, checks_off: Sequence[CheckName] = ()
+) -> list[SavedGame]:
+    """The saved games that still count: played with these settings, on today's levels."""
     if not path.exists():
         return []
     lines = path.read_text(encoding="utf-8").splitlines()
     games = [SavedGame.model_validate_json(line) for line in lines if line]
-    return [game for game in games if game.setup == setup]
+    return [g for g in games if g.setup == make_setup(settings, checks_off, g.case.level)]
 
 
 def games_to_play(cases: Sequence[Case], saved: Sequence[SavedGame], wanted: int) -> list[Case]:
@@ -150,7 +176,6 @@ async def replay(
     Returns:
         Why the run stopped early, or ``None`` if every game was played.
     """
-    setup = make_setup(settings, checks_off)
     gus, checkers = MeteredClient(client, budget), MeteredClient(checker, budget)
     path.parent.mkdir(parents=True, exist_ok=True)
     waiting = iter(cases)
@@ -175,7 +200,7 @@ async def replay(
             else:
                 saved = SavedGame(
                     played_at=datetime.now(UTC),
-                    setup=setup,
+                    setup=make_setup(settings, checks_off, case.level),
                     case=case,
                     game=game,
                     cost_usd=round(own.spent_usd, 6),
@@ -288,8 +313,7 @@ def main() -> None:
     ]
     if not cases:
         sys.exit("No case matches.")
-    setup = make_setup(settings, args.off)
-    to_play = games_to_play(cases, load_games(args.out, setup), args.games)
+    to_play = games_to_play(cases, load_games(args.out, settings, args.off), args.games)
     budget = Budget(limit_usd=args.limit or settings.eval_max_cost_usd)
 
     stopped = None
@@ -316,7 +340,8 @@ def main() -> None:
     else:
         print("Every game asked for is already saved.")
 
-    print(f"\n{report(cases, load_games(args.out, setup))}\n\nSpent: ${budget.spent_usd:.4f}")
+    played = load_games(args.out, settings, args.off)
+    print(f"\n{report(cases, played)}\n\nSpent: ${budget.spent_usd:.4f}")
     if stopped:
         sys.exit(f"Stopped early: {stopped} Run the same command again to carry on.")
 

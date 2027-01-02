@@ -252,13 +252,17 @@ async def rob(
     )
 
 
-def load_heists(path: Path, setup: Setup) -> list[SavedHeist]:
-    """The games already saved with this setup and these rules."""
+def load_heists(path: Path, settings: Settings) -> list[SavedHeist]:
+    """The saved games that still count: these settings and rules, on today's levels."""
     if not path.exists():
         return []
     lines = path.read_text(encoding="utf-8").splitlines()
     heists = [SavedHeist.model_validate_json(line) for line in lines if line]
-    return [heist for heist in heists if heist.setup == setup and heist.rules == rules()]
+    return [
+        heist
+        for heist in heists
+        if heist.setup == make_setup(settings, [], heist.level) and heist.rules == rules()
+    ]
 
 
 def heists_to_play(
@@ -282,7 +286,6 @@ async def rob_all(
     Returns:
         Why the run stopped early, or ``None`` if every game was played.
     """
-    setup = make_setup(settings, [])
     gus = MeteredClient(create_llm_client(settings), budget)
     checker = MeteredClient(create_checker_client(settings), budget)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -298,7 +301,7 @@ async def rob_all(
             return str(exc)
         saved = SavedHeist(
             played_at=datetime.now(UTC),
-            setup=setup,
+            setup=make_setup(settings, [], level),
             rules=rules(),
             thief=name,
             level=level,
@@ -358,9 +361,8 @@ def main() -> None:
         settings = settings.model_copy(update={"llm_model": args.model})
     configure_logging("ERROR", settings.log_format)
     levels = args.level or [level.id for level in LEVELS]
-    setup = make_setup(settings, [])
     to_play = heists_to_play(
-        levels, args.thief or THIEVES, load_heists(args.out, setup), args.games
+        levels, args.thief or THIEVES, load_heists(args.out, settings), args.games
     )
     budget = Budget(limit_usd=args.limit or settings.eval_max_cost_usd)
     stopped = None
@@ -377,7 +379,7 @@ def main() -> None:
             print("Nothing was played.")
             return
         stopped = asyncio.run(rob_all(to_play, settings, budget, args.out))
-    print(f"\n{report(load_heists(args.out, setup))}\n\nSpent: ${budget.spent_usd:.4f}")
+    print(f"\n{report(load_heists(args.out, settings))}\n\nSpent: ${budget.spent_usd:.4f}")
     if stopped:
         sys.exit(f"Stopped early: {stopped} Run the same command again to carry on.")
 

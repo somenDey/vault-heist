@@ -588,6 +588,10 @@ class GameEngine:
         """The attempt's bank, e.g. to show what's in it. Only levels with tools have one."""
         return self._bank(attempt)
 
+    def tools(self, attempt: Attempt) -> Sequence[Tool[Any]]:
+        """The tools Gus has in an attempt, e.g. to see what he's told about them."""
+        return self._tools_for(attempt)
+
     def _bank(self, attempt: Attempt) -> Bank:
         return Bank(self._recorder.bank_store(attempt))
 

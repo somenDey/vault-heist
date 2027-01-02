@@ -152,7 +152,7 @@ Each part: **Goal → Build → Learn → Done when → Branch and PR title.**
 | 3 | A judge we can trust | Done: it failed the test, so results leave hints out |
 | 4 | The thief | Done: 5 wins in 40 games, no new trick |
 | 5 | The results table | Done: [the results page](../results.md) |
-| 6 | The gate | Not started |
+| 6 | The gate | Done: [how it works](../development.md#the-gate) |
 | 7 | Fix what the evals found | Not started |
 | 8 | Documentation and `v0.4.0` | Not started |
 
@@ -164,6 +164,6 @@ Each part: **Goal → Build → Learn → Done when → Branch and PR title.**
 - [x] Both thieves have played every level, and what they found is written down
 - [x] A results table in the README, made by one command
 - [ ] Every paid run has a spending limit that the person running it can change
-- [ ] CI fails when results are out of date or clearly worse
+- [x] CI fails when results are out of date or clearly worse
 - [ ] Each problem chosen for fixing has before and after numbers, or a reason to leave it
 - [ ] All docs updated; `v0.4.0` released

@@ -415,7 +415,7 @@ vault-heist/
 │   │                             #   spending limit), run.py (`just eval`), results/ (saved games),
 │   │                             #   judge.py and hints.toml (tests the judge against a person),
 │   │                             #   thief.py and thief.md (the robot thief, `just thief`),
-│   │                             #   results_page.py (`just results`)
+│   │                             #   results_page.py (`just results`), gate.py (`just gate`)
 │   ├── scripts/chat_cli.py       # play the game in the terminal
 │   └── tests/                    # unit/ and api/
 └── frontend/

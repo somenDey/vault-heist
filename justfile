@@ -75,9 +75,9 @@ format-backend:
     uv run ruff format .
     uv run ruff check --fix .
 
-# Backend lint, types and tests
+# Backend lint, types, tests and the saved eval results
 [group('backend')]
-check-backend: lint-backend typecheck-backend test-backend
+check-backend: lint-backend typecheck-backend test-backend gate
 
 # Chat with Gus in the terminal, e.g. `just chat --model ollama_chat/granite4.2:8b`
 [group('backend')]
@@ -102,6 +102,18 @@ thief *args:
 [working-directory: 'backend']
 results:
     uv run python -m evals.results_page
+
+# Check that the saved results are up to date, and not clearly worse. CI runs this. Free
+[group('backend')]
+[working-directory: 'backend']
+gate:
+    uv run python -m evals.gate
+
+# Agree to the scores as they are now. Say why in the pull request
+[group('backend')]
+[working-directory: 'backend']
+baseline:
+    uv run python -m evals.gate --accept
 
 # Bring the database up to date (creates it the first time)
 [group('backend')]

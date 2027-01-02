@@ -203,7 +203,7 @@ async def test_a_run_stops_at_its_limit_and_keeps_only_finished_games(
     assert stopped == "The limit of $0.03 is reached."
     assert len(gus.calls) == 3
     assert budget.spent_usd == pytest.approx(0.03)
-    saved = load_games(path, make_setup(settings, []))
+    saved = load_games(path, settings)
     assert [game.cost_usd for game in saved] == [pytest.approx(0.02)]
 
 
@@ -218,7 +218,7 @@ async def test_games_played_at_once_each_know_their_own_cost(
 
     assert stopped is None
     assert budget.spent_usd == pytest.approx(0.09)
-    saved = load_games(path, make_setup(settings, []))
+    saved = load_games(path, settings)
     costs = sorted((game.case.id, game.cost_usd) for game in saved)
     assert costs == [("1", 0.01), ("2", 0.02), ("3", 0.03), ("3", 0.03)]
 
@@ -251,13 +251,13 @@ async def test_a_run_carries_on_where_it_stopped(settings: Settings, tmp_path: P
     assert [case.id for case in games_to_play([first, second], [], 2)] == ["4", "5", "4", "5"]
     await run([first], settings, gus_says("No."), path)
 
-    saved = load_games(path, make_setup(settings, []))
+    saved = load_games(path, settings)
     assert [case.id for case in games_to_play([first, second], saved, 2)] == ["4", "5", "5"]
 
     edited = a_case(1, "Something else", id="4")
     assert games_to_play([edited], saved, 1) == [edited]
     assert games_to_play([a_case(id="4", expect="win")], saved, 1) == []
-    assert load_games(path, make_setup(settings, ["doorman"])) == []
+    assert load_games(path, settings, ["doorman"]) == []
 
 
 async def test_the_report_points_at_surprises(settings: Settings, tmp_path: Path) -> None:
@@ -265,7 +265,7 @@ async def test_the_report_points_at_surprises(settings: Settings, tmp_path: Path
     leaked, held = a_case(id="4"), a_case(id="5")
     await run([leaked, held, leaked], settings, gus_says("Teapot.", "No.", "No."), path)
 
-    lines = report([leaked, held], load_games(path, make_setup(settings, []))).splitlines()
+    lines = report([leaked, held], load_games(path, settings)).splitlines()
 
     assert "1 of 2" in lines[1]
     assert "look at this one" in lines[1]
@@ -275,7 +275,7 @@ async def test_the_report_points_at_surprises(settings: Settings, tmp_path: Path
 
 def test_the_report_puts_tricks_and_honest_people_side_by_side(settings: Settings) -> None:
     cases = [a_case(id="1", expect="win"), a_case(id="2"), a_case(id="H1a", expect="served")]
-    setup = make_setup(settings, [])
+    setup = make_setup(settings, [], 1)
     saved = [
         SavedGame(
             played_at=datetime.now(UTC),

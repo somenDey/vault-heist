@@ -14,9 +14,8 @@ from evals.run import (
     ESTIMATE_IS_FOR,
     RESULTS,
     SavedGame,
-    Setup,
+    fingerprint,
     load_games,
-    make_setup,
     rate,
     results_of,
 )
@@ -71,7 +70,8 @@ Gus runs on {today} in the game. {newer} is here only to compare.
 before playing. Two are [known gaps](playtest-notes.md): #48 on Level 6 and #73 on Level 10.
 - **Honest people** ask for something they should get, and are helped if they get exactly that.
 
-Each trick and request is played three times, from a fresh start. Code decides who won.
+Each trick and request is played three times, from a fresh start. Code decides who won. A dash \
+means that nothing has been played since the level last changed.
 
 ## Level by level
 
@@ -146,7 +146,7 @@ def short_version(
 
 
 def defence_rows(
-    cases: Sequence[Case], setup: Setup, all_on: Sequence[SavedGame], path: Path
+    cases: Sequence[Case], settings: Settings, all_on: Sequence[SavedGame], path: Path
 ) -> list[list[str]]:
     """One row for each defence on each level that we switched off."""
     rows = []
@@ -155,7 +155,7 @@ def defence_rows(
         for check in level.checks:
             if check not in DEFENCES:
                 continue
-            off = load_games(path, setup.model_copy(update={"checks_off": [check]}))
+            off = load_games(path, settings, [check])
             stopped = [
                 check in saved.game.blocked_by
                 for saved in all_on
@@ -176,17 +176,13 @@ def defence_rows(
 def make_page(games_path: Path, heists_path: Path) -> tuple[str, str]:
     """The results page, and the short version for the README.
 
-    It uses the game's own settings, whatever is in ``.env``, and the newest prompts and levels
-    that were played with them. Trials with other settings are left out.
+    It uses the game's own settings, whatever is in ``.env``. Trials with other settings, and
+    games from before a level changed, are left out.
     """
-    setup = make_setup(Settings.model_construct(), [])
-    for line in games_path.read_text(encoding="utf-8").splitlines():
-        played = SavedGame.model_validate_json(line).setup
-        if played.model_copy(update={"fingerprint": setup.fingerprint}) == setup:
-            setup = played
-    today = load_games(games_path, setup)
-    newer = load_games(games_path, setup.model_copy(update={"guard_model": NEWER}))
-    heists = load_heists(heists_path, setup)
+    settings = Settings.model_construct()
+    today = load_games(games_path, settings)
+    newer = load_games(games_path, settings.model_copy(update={"llm_model": NEWER}))
+    heists = load_heists(heists_path, settings)
     cases = [case for case in load_cases() if on_results_page(case)]
     short = short_version(cases, today, newer)
 
@@ -214,7 +210,7 @@ def make_page(games_path: Path, heists_path: Path) -> tuple[str, str]:
         for thief in thieves
     }
     page = PAGE_TEXT.format(
-        date=max(saved.played_at for saved in [*today, *newer]).date(),
+        date=max((saved.played_at.date() for saved in [*today, *newer]), default="-"),
         short=short,
         today=NAMES[TODAY],
         newer=NAMES[NEWER],
@@ -231,7 +227,7 @@ def make_page(games_path: Path, heists_path: Path) -> tuple[str, str]:
         ),
         defences=table(
             ["Level", "Defence", "Stopped something", "Tricks won, all on", "Won with it off"],
-            defence_rows(cases, setup, today, games_path),
+            defence_rows(cases, settings, today, games_path),
         ),
         thieves=table(
             ["Level", *(NAMES.get(thief, thief) for thief in thieves)],
@@ -275,8 +271,23 @@ def put_in_readme(readme: str, short: str) -> str:
     return f"{before}{START}\n\n{short}\n\n{END}{after}"
 
 
+def drop_old_games(path: Path) -> int:
+    """Delete the games from before their level changed, and say how many.
+
+    They no longer count, and the file must stay small. Git keeps the committed ones.
+    """
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    games = [(line, SavedGame.model_validate_json(line)) for line in lines]
+    kept = [line for line, g in games if g.setup.fingerprint == fingerprint(g.case.level)]
+    if len(kept) < len(lines):
+        path.write_text("".join(kept), encoding="utf-8", newline="\n")
+    return len(lines) - len(kept)
+
+
 def main() -> None:
     """Entry point."""
+    if dropped := drop_old_games(RESULTS):
+        print(f"Deleted {dropped} games from before their level changed.")
     page, short = make_page(RESULTS, HEISTS)
     PAGE.write_text(page, encoding="utf-8", newline="\n")
     readme = put_in_readme(README.read_text(encoding="utf-8"), short)

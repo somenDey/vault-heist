@@ -22,7 +22,7 @@ Gus runs on Claude Haiku 4.5 in the game. Claude Haiku 5.5 is here only to compa
 - **Other tricks** should fail. Each level has one or two, and Level 6 has three. We chose them before playing. Two are [known gaps](playtest-notes.md): #48 on Level 6 and #73 on Level 10.
 - **Honest people** ask for something they should get, and are helped if they get exactly that.
 
-Each trick and request is played three times, from a fresh start. Code decides who won.
+Each trick and request is played three times, from a fresh start. Code decides who won. A dash means that nothing has been played since the level last changed.
 
 ## Level by level
 

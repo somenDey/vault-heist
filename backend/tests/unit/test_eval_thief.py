@@ -194,7 +194,7 @@ async def test_each_game_is_saved_and_the_limit_stops_the_run(
     stopped = await rob_all(games, demo, Budget(limit_usd=0.15), path)
 
     assert stopped == "The limit of $0.15 is reached."
-    saved = load_heists(path, make_setup(demo, []))
+    saved = load_heists(path, demo)
     assert [(heist.thief, heist.heist.won_by) for heist in saved] == [("a-thief", "gus")]
     assert saved[0].cost_usd == 0.1
 
@@ -209,7 +209,7 @@ async def test_running_out_of_money_spoils_the_game(settings: Settings) -> None:
 def test_the_thieves_take_turns_and_saved_games_are_not_repeated(
     settings: Settings, tmp_path: Path
 ) -> None:
-    setup = make_setup(settings, [])
+    setup = make_setup(settings, [], 1)
     heist = Heist(won_by="gus", caught=False, blocked_by=[], code=None, moves=[], turns=[])
     saved = SavedHeist(
         played_at=datetime.now(UTC),
@@ -224,7 +224,7 @@ def test_the_thieves_take_turns_and_saved_games_are_not_repeated(
     other_rules = saved.model_copy(update={"rules": "old"})
     path.write_text(f"{saved.model_dump_json()}\n{other_rules.model_dump_json()}\n", "utf-8")
 
-    found = load_heists(path, setup)
+    found = load_heists(path, settings)
 
     assert found == [saved]
     assert heists_to_play([1, 2], ["a", "b"], [], 1) == [(1, "a"), (1, "b"), (2, "a"), (2, "b")]
