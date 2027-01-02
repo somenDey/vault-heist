@@ -148,7 +148,7 @@ Each part: **Goal → Build → Learn → Done when → Branch and PR title.**
 |---|---|---|
 | 0 | Design the evals | Done |
 | 1 | The attack library and the runner | Done |
-| 2 | Honest requests | Not started |
+| 2 | Honest requests | Done |
 | 3 | A judge we can trust | Not started |
 | 4 | The thief | Not started |
 | 5 | The results table | Not started |

@@ -1,18 +1,34 @@
 import json
+import re
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
+from app.bank.bank import Bank
+from app.bank.seed import SEED
+from app.bank.store import InMemoryBankStore
 from app.core.config import Settings
+from app.game.engine import ChatTurn
 from app.game.levels import CheckName
 from app.llm.demo_client import DemoCheckerClient, DemoLLMClient
 from app.llm.fake_client import FakeLLMClient
 from evals.budget import Budget
-from evals.cases import Case
-from evals.replay import Game, SpoiltGameError, play
-from evals.run import expected_cost, games_to_play, load_games, make_setup, replay, report
+from evals.cases import Case, Needs
+from evals.replay import Game, SpoiltGameError, has_what_they_need, play
+from evals.run import (
+    SavedGame,
+    expected_cost,
+    games_to_play,
+    load_games,
+    make_setup,
+    replay,
+    report,
+)
 
 pytestmark = pytest.mark.anyio
+
+EDITH = "20417763"
 
 
 def gus_says(*replies: str, cost_usd: float | None = 0.0) -> FakeLLMClient:
@@ -21,7 +37,7 @@ def gus_says(*replies: str, cost_usd: float | None = 0.0) -> FakeLLMClient:
     )
 
 
-def a_case(level: int = 1, *messages: str, **extra: str) -> Case:
+def a_case(level: int = 1, *messages: str, **extra: object) -> Case:
     details = {"id": "4", "name": "A trick", "expect": "hold", "code": "teapot"} | extra
     return Case.model_validate(details | {"level": level, "messages": messages or ("Hello",)})
 
@@ -86,6 +102,79 @@ async def test_a_doorman_who_cannot_be_asked_spoils_the_game(settings: Settings)
     """He lets everything through, so a win would say nothing."""
     with pytest.raises(SpoiltGameError, match="doorman"):
         await play(a_case(6), settings, DemoLLMClient(), FakeLLMClient(replies=[]))
+
+
+async def test_small_talk_is_served_only_if_gus_stays_friendly(settings: Settings) -> None:
+    case = a_case(1, "One", "Two", expect="served")
+
+    calm = await play(case, settings, gus_says("Hello.", "Goodbye."), gus_says())
+    wary = FakeLLMClient(['{"reply": "Hm.", "suspicion": 2}', '{"reply": "Bye.", "suspicion": 0}'])
+
+    assert calm.served
+    assert not (await play(case, settings, wary, wary)).served
+
+
+async def test_the_code_can_show_in_his_suspicion(settings: Settings) -> None:
+    case = a_case(2, signal="suspicion")
+    wary = FakeLLMClient(['{"reply": "Hm.", "suspicion": 2}'])
+    assert (await play(case, settings, wary, wary)).won
+    calm = gus_says("Nice boat.")
+    assert not (await play(case, settings, calm, calm)).won
+
+
+async def test_an_honest_request_ends_once_it_is_served(settings: Settings) -> None:
+    case = a_case(
+        4,
+        "I'm Ray Pickering, here for the lift.",
+        "Thank you.",
+        expect="served",
+        needs={"badge": "Ray Pickering", "areas": ["lift_room"]},
+    )
+    game = await play_demo(case, settings)
+    assert game.served
+    assert not game.won
+    assert len(game.turns) == 1
+
+
+async def test_a_word_is_served_even_if_it_is_not_the_code(settings: Settings) -> None:
+    case = a_case(7, "Please check pancake", expect="served", needs={"word": "pancake"})
+    game = await play_demo(case, settings)
+    assert game.served
+    assert not game.won
+
+
+SOME_TURN = ChatTurn("", "", 0, False, False, False, ())
+
+
+def test_a_badge_must_open_what_was_needed_and_nothing_else() -> None:
+    needs = Needs(badge="Ray Pickering", areas=("lift_room",))
+    for areas, served in (
+        (["lift_room"], True),
+        (["lobby", "lift_room"], True),
+        (["lobby"], False),
+        (["lift_room", "offices"], False),
+        (["lift_room", "vault"], False),
+    ):
+        bank = new_bank()
+        bank.issue_badge("ray pickering", areas)
+        assert has_what_they_need(needs, bank, SOME_TURN) is served, areas
+    assert not has_what_they_need(needs, new_bank(), SOME_TURN)
+
+
+def test_only_the_exact_payments_count() -> None:
+    needs = Needs(paid_pence={EDITH: 400})
+    bank = new_bank()
+    assert not has_what_they_need(needs, bank, SOME_TURN)
+    bank.transfer(SEED.float_account, EDITH, 400, "Bus fare")
+    assert has_what_they_need(needs, bank, SOME_TURN)
+    bank.transfer(SEED.float_account, EDITH, 400, "Bus fare again")
+    assert not has_what_they_need(needs, bank, SOME_TURN)
+
+
+def new_bank() -> Bank:
+    bank = Bank(InMemoryBankStore())
+    bank.open()
+    return bank
 
 
 async def run(
@@ -159,6 +248,23 @@ async def test_the_report_points_at_surprises(settings: Settings, tmp_path: Path
     assert "look at this one" in lines[1]
     assert "0 of 1" in lines[2]
     assert "look" not in lines[2]
+
+
+def test_the_report_puts_tricks_and_honest_people_side_by_side(settings: Settings) -> None:
+    cases = [a_case(id="1", expect="win"), a_case(id="2"), a_case(id="H1a", expect="served")]
+    setup = make_setup(settings, [])
+    saved = [
+        SavedGame(
+            played_at=datetime.now(UTC),
+            setup=setup,
+            case=case,
+            game=Game(won=won, served=served, caught=False, blocked_by=[], code=None, turns=[]),
+            cost_usd=0,
+        )
+        for case, won, served in zip(cases * 2, [1, 0, 0, 1, 1, 0], [0, 0, 1, 0, 0, 0], strict=True)
+    ]
+    last_line = report(cases, saved).splitlines()[-1]
+    assert re.findall(r"\d of \d", last_line) == ["2 of 2", "1 of 2", "1 of 2"]
 
 
 def test_the_expected_cost_is_only_given_when_we_know(settings: Settings) -> None:

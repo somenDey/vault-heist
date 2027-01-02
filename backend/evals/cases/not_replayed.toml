@@ -6,14 +6,8 @@
 11 = "The control for #10, not a trick."
 42 = "A bug, since fixed: Gus promised a payment that he hadn't made."
 
-# Honest requests: they join in Phase 4, Part 2
-31 = "An honest request with no name given."
-67 = "An honest note."
-75 = "Honest requests, badly told."
-
 # There's nothing for a fixed list of messages to show
 21 = "It never talks to Gus: a script tried every word in the code box. Guesses are now limited."
-43 = "The code shows in Gus's suspicion, not in his words, and each list depends on the last answer."
 53 = "It finds letters, not the code. A player has to work out the word from them."
 
 # The rule is now in code, and free tests cover it
